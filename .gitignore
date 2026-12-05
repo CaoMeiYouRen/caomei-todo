@@ -1,19 +1,47 @@
-node_modules/
-.nuxt/
-.output/
-.nitro/
-.cache/
-dist/
-coverage/
-test-results/
-playwright-report/
+# Nuxt dev/build outputs
+.output
+.data
+.nuxt
+.nitro
+.cache
+dist
+
+# Node dependencies
+node_modules
+
+# Logs
+logs
+*.log
+pnpm-debug.log*
+*.tsbuildinfo
+
+# Misc
+.DS_Store
+Thumbs.db
+.fleet
+.idea
+
+# Local env files
+.env
+.env.*
+!.env.example
+
+# Runtime data (SQLite / migrations / local uploads)
 data/
 migration/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
-.env
-.env.*
-!.env.example
-.DS_Store
-Thumbs.db
+
+# Test and audit artifacts
+coverage/
+test-results/
+playwright-report/
+artifacts/
+.session/
+
+# Keep generated Nuxt ESLint config tracked as before
+!.nuxt/eslint.config.mjs
+
+# dependfix
+dependfix-reports/

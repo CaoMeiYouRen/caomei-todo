@@ -1,7 +1,16 @@
 # caomei-todo 开发约定
 
 > 本文件是项目级约定，补充全局 `~/.config/opencode/AGENTS.md`。冲突时以本文件的项目特有条款为准。
-> 当前阶段：设计与脚手架准备；命令与目录在 M0 落地后补齐。
+> 当前阶段：模板与 AI 基建已初始化（2026-12-06），应用骨架从 M0 开始；已落地的命令见 §2.1。
+
+## 0. AI 资产与规范入口
+
+- **唯一权威**：`AGENTS.md`；`CLAUDE.md` 与 `.github/copilot-instructions.md` 只做平台适配，不并列定义规则。
+- **规范索引**：[docs/standards/index.md](docs/standards/index.md)。
+- **技能 / 代理**：`.github/skills/`、`.github/agents/` 是上游 `CaoMeiYouRen/cmyr-skills-agents` 的快照，不手工改；更新用 `npx cmyr-template-cli ai-update -p .`。
+- **项目覆盖**：`.ai/overrides/skills/`；只写项目差异，冲突时以覆盖层为准。
+- **平台镜像**：`.claude/`、`.agents/`、`.opencode/` 指向 `.github/`，不手工维护副本。
+- **协作流程**：[docs/standards/ai-collaboration.md](docs/standards/ai-collaboration.md)；**审计**：[docs/standards/audit.md](docs/standards/audit.md)。
 
 ## 1. 先读什么
 
@@ -21,6 +30,19 @@
 - ORM 用 TypeORM；一期只实现 SQLite，Postgres / MySQL 二期接入，实体与查询保持可移植；不写只有单一数据库支持的 SQL。
 - 时间统一存 UTC ISO 文本；禁止在 SQL 里做时区转换。
 - 主键用 UUIDv7；排序用整数间隙（步长 1024）。
+
+### 2.1 常用命令
+
+| 用途 | 命令 |
+| --- | --- |
+| 开发 | `pnpm dev` |
+| 构建 / 预览 | `pnpm build` / `pnpm preview` |
+| ESLint | `pnpm lint`（自动修复）/ `pnpm lint:check` |
+| Stylelint | `pnpm lint:css`（自动修复）/ `pnpm lint:css:check` |
+| Markdown | `pnpm lint:md`（自动修复）/ `pnpm lint:md:check` |
+| 类型检查 | `pnpm typecheck` |
+| 单元测试 | `pnpm test` / `pnpm test:coverage` |
+| 全量质量门 | `pnpm check` |
 
 ## 3. 不可违反的规则
 
@@ -51,12 +73,12 @@
 
 ## 5. 质量门
 
-M0 落地后，以下命令必须存在且全绿：
+以下命令必须全绿（当前已可用）：
 
 ```bash
-pnpm lint
-pnpm lint:css
-pnpm lint:md
+pnpm lint:check
+pnpm lint:css:check
+pnpm lint:md:check
 pnpm typecheck
 pnpm test
 pnpm build
@@ -72,7 +94,8 @@ pnpm build
 - Conventional Commits：`feat` / `fix` / `docs` / `refactor` / `test` / `chore` / `perf` / `ci`。
 - 一个提交一个逻辑变更；文档修正与代码实现分开提交。
 - 提交消息用中文或用户使用的语言。
-- 开始改动前检查 `git status`；有未提交改动先处理。
+- 开始改动前检查 `git status` 与远程分支；有未提交改动或远程新提交先处理。
+- 未经用户明确要求不得 `git push`；推送后监控 Actions，失败先修复再重试。
 
 ## 7. 文档维护
 
@@ -92,7 +115,9 @@ pnpm build
 
 ## 9. 当前待办
 
-- [ ] 创建 M0 脚手架（见 [里程碑](docs/04-roadmap.md) §3）。
+- [x] Git 初始化与 `nuxt-latest-template` 项目骨架（2026-12-06）。
+- [x] AI 基建：`.github/skills` / `.github/agents` 快照、平台链接、`.ai/overrides`、`docs/standards`（2026-12-06）。
+- [ ] M0 应用骨架：本地账号、SQLite / TypeORM、PWA、Docker、基础布局（见 [里程碑](docs/04-roadmap.md) §3）。
 - [ ] 按 [To Do P0 清单](docs/07-microsoft-todo-parity.md) 补齐需求与验收（已加入 FR-TASK-15 ~ 17、FR-UI-01 ~ 10、FR-SHARE-06/07；UI 审计修正已回写 FR-TASK-14、FR-UI-01/03/05 ~ 09）。
 - [ ] 按 [UI 设计审计](docs/08-ui-design-audit.md) 的 finding 建立 M0 视觉基线并做渲染层复查（320 / 390 / 768 / 1024 / 1440 / 1920，亮 / 暗，200% 缩放）。
 - [ ] 跑一次 Microsoft Graph 迁移 spike，确认个人账号与 `Tasks.Read` 可用（见 [迁移调研](docs/05-migration-microsoft-todo.md)）。

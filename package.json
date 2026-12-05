@@ -1,0 +1,100 @@
+{
+  "name": "caomei-todo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.5",
+  "scripts": {
+    "dev": "nuxt dev -o",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "lint": "cross-env NODE_ENV=production eslint . --fix",
+    "lint:check": "cross-env NODE_ENV=production eslint .",
+    "lint:css": "stylelint \"./**/*.{css,scss,sass,vue}\" --fix",
+    "lint:css:check": "stylelint \"./**/*.{css,scss,sass,vue}\"",
+    "lint:md": "lint-md \"*.md\" \"docs/**/*.md\" \".github/**/*.md\" \".ai/**/*.md\" --fix",
+    "lint:md:check": "lint-md \"*.md\" \"docs/**/*.md\" \".github/**/*.md\" \".ai/**/*.md\"",
+    "typecheck": "nuxt typecheck",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "ai:check": "node scripts/ai/check-ai-assets.mjs",
+    "check": "pnpm ai:check && pnpm lint:check && pnpm lint:css:check && pnpm lint:md:check && pnpm typecheck && pnpm test && pnpm build",
+    "commit": "cz",
+    "prepare": "husky",
+    "release": "semantic-release"
+  },
+  "dependencies": {
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.46",
+    "vue-router": "^5.6.1"
+  },
+  "devDependencies": {
+    "@lint-md/cli": "^2.5.1",
+    "@nuxt/eslint": "^1.17.0",
+    "@nuxt/eslint-config": "^1.17.0",
+    "@nuxt/test-utils": "^4.4.0",
+    "@vue/compiler-sfc": "3.5.46",
+    "commitizen": "^5.1.0",
+    "commitlint": "^21.3.0",
+    "commitlint-config-cmyr": "^1.0.1",
+    "cross-env": "^10.0.0",
+    "cz-conventional-changelog-cmyr": "^2.0.1",
+    "eslint": "^9.34.0",
+    "eslint-config-cmyr": "^2.4.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "happy-dom": "^21.0.4",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "magic-string": "1.4.5",
+    "postcss": "^8.5.34",
+    "sass": "^1.108.2",
+    "semantic-release": "^26.0.1",
+    "semantic-release-cmyr-config": "^1.1.1",
+    "stylelint": "^18.2.0",
+    "stylelint-config-cmyr": "^1.1.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  },
+  "author": "CaoMeiYouRen",
+  "description": "Microsoft To Do 的精神续作：自己拥有、AI 原生的个人任务管理器。",
+  "keywords": [
+    "todo",
+    "task",
+    "pwa",
+    "nuxt",
+    "ai",
+    "docker",
+    "vue",
+    "vue3"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "homepage": "https://github.com/CaoMeiYouRen/caomei-todo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CaoMeiYouRen/caomei-todo.git"
+  },
+  "bugs": {
+    "url": "https://github.com/CaoMeiYouRen/caomei-todo/issues"
+  },
+  "config": {},
+  "changelog": {
+    "language": "zh"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,vue}": [
+      "cross-env NODE_ENV=production eslint --fix"
+    ],
+    "*.{css,scss,sass,vue}": [
+      "stylelint --fix"
+    ],
+    "*.md": [
+      "lint-md --fix"
+    ]
+  }
+}

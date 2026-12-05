@@ -1,0 +1,45 @@
+name: Release
+
+# 发布只手动触发：CI（Test）全绿后再由维护者决定。
+on:
+  workflow_dispatch:
+
+# Release 作业不取消，确保版本发布 / 回推完整
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "latest"
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v5
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm run ai:check
+      - run: pnpm run lint:check
+      - run: pnpm run lint:css:check
+      - run: pnpm run lint:md:check
+      - run: pnpm run typecheck
+      - run: pnpm run build
+      - run: pnpm run test
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm run release

@@ -1,0 +1,60 @@
+# 项目规范索引
+
+> 版本：v1.0 │ 日期：2026-12-06
+> 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
+
+## 1. 权威顺序
+
+1. `AGENTS.md` 及其显式引用的 `docs/standards/*`、`docs/0*-*.md`。
+2. 平台适配文件：`CLAUDE.md`、`.github/copilot-instructions.md`、`opencode.json`。
+3. 入口说明：`README.md`、`docs/04-roadmap.md` 的导览部分。
+
+平台适配文件只补工具差异、加载顺序与回退路径，不并列定义核心规则。
+
+## 2. 文档地图
+
+| 文档 | 内容 |
+| --- | --- |
+| [立项文件](../00-charter.md) | 定位、目标、非目标、成功判据、退出条件 |
+| [需求与验收](../01-requirements.md) | 需求编号、优先级、验收要点 |
+| [技术架构](../02-architecture.md) | 选型、数据模型、同步、提醒、MCP、部署 |
+| [决策记录](../03-decisions.md) | ADR、事实修正、待验证清单 |
+| [里程碑](../04-roadmap.md) | M0–M5 范围、依赖、验收、停止点 |
+| [迁移调研](../05-migration-microsoft-todo.md) | Graph 可行性、字段映射、限制 |
+| [caomei-ui 评估](../06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
+| [To Do 对标](../07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
+| [UI 设计审计](../08-ui-design-audit.md) | 设计阶段 blocker / warning 与修复闭环 |
+
+## 3. 规范文件
+
+| 文件 | 管什么 |
+| --- | --- |
+| [ai-collaboration.md](./ai-collaboration.md) | 任务开局、PDTFC、角色矩阵、交接与 Review Gate |
+| [ai-governance.md](./ai-governance.md) | 技能 / 代理快照、覆盖层、审计节奏、上游反馈 |
+| [development.md](./development.md) | TypeScript、Nuxt、Vue、样式、数据与校验约定 |
+| [testing.md](./testing.md) | Vitest / Playwright、核心用例与质量门 |
+| [git.md](./git.md) | 分支、提交、推送与破坏性变更 |
+| [security.md](./security.md) | 密钥、鉴权、MCP、提醒、备份与日志 |
+| [documentation.md](./documentation.md) | 文档事实源、ADR、变更记录与链接 |
+| [planning.md](./planning.md) | 里程碑、待办、范围冻结与插队规则 |
+| [audit.md](./audit.md) | 安全 / UI 审计等级、周期、证据与门禁 |
+
+## 4. 常用命令
+
+```bash
+pnpm dev            # 开发服务器
+pnpm build          # 生产构建
+pnpm lint           # ESLint（自动修复）
+pnpm lint:check     # ESLint（只检查）
+pnpm lint:css       # Stylelint（自动修复）
+pnpm lint:css:check # Stylelint（只检查）
+pnpm lint:md        # lint-md（自动修复）
+pnpm lint:md:check  # lint-md（只检查）
+pnpm typecheck      # vue-tsc 类型检查
+pnpm test           # Vitest
+pnpm check          # 上述质量门的串联
+```
+
+## 5. 当前阶段
+
+项目处于 M0 之前：模板与 AI 基建已初始化，应用代码尚未开始。任何实现工作先按 [规划规范](./planning.md) 进入 M0，不在初始化阶段提前实现业务功能。

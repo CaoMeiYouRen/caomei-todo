@@ -1,0 +1,107 @@
+{
+    "version": 1,
+    "generatedAt": "2026-12-05T17:40:52.601Z",
+    "source": {
+        "type": "github",
+        "repository": "CaoMeiYouRen/cmyr-skills-agents",
+        "commit": "84eb07de8f96a0fdb9d719a8ab087660ccf4e85f"
+    },
+    "l0Selection": {
+        "files": [
+            "global/AGENTS.template.md",
+            "global/AGENTS.md"
+        ],
+        "skills": [
+            "code-reviewer",
+            "context-analyzer",
+            "conventional-committer",
+            "documentation-specialist",
+            "full-stack-master",
+            "quality-guardian",
+            "requirement-analyst",
+            "security-guardian",
+            "technical-architect",
+            "test-engineer",
+            "ui-validator"
+        ],
+        "agents": [
+            "full-stack-master",
+            "product-manager",
+            "ui-validator"
+        ]
+    },
+    "links": [
+        {
+            "linkRelPath": ".claude/skills",
+            "targetRelPath": ".github/skills",
+            "method": "symlink"
+        },
+        {
+            "linkRelPath": ".claude/agents",
+            "targetRelPath": ".github/agents",
+            "method": "symlink"
+        },
+        {
+            "linkRelPath": ".opencode/skills",
+            "targetRelPath": ".github/skills",
+            "method": "symlink"
+        },
+        {
+            "linkRelPath": ".opencode/agents",
+            "targetRelPath": ".github/agents",
+            "method": "symlink"
+        },
+        {
+            "linkRelPath": ".agents/skills",
+            "targetRelPath": ".github/skills",
+            "method": "symlink"
+        },
+        {
+            "linkRelPath": ".agents/agents",
+            "targetRelPath": ".github/agents",
+            "method": "symlink"
+        },
+        {
+            "linkRelPath": "CLAUDE.md",
+            "targetRelPath": "AGENTS.md",
+            "method": "symlink"
+        }
+    ],
+    "hashes": {
+        ".github/skills/code-reviewer/SKILL.md": "1e870a371ef94f3a0fce529f456d8ffbc38020f8ab3ce309e0b99cc3a86781e6",
+        ".github/skills/code-reviewer/agents/agent.yaml": "671c4df6e1421874ce364a87398738b0be0575d9565d0b9620c882b5bf0dc1b0",
+        ".github/skills/code-reviewer/references/code-quality-checklist.md": "ab2345ac67e6cf03ae3d591423a7ebc1e4c092f57551a7ee692f00b16ea5a6bc",
+        ".github/skills/code-reviewer/references/evidence-template.md": "ea3f11be798a359d7f2d6fb5efe80b046a826f571259a2aca432fbdc09e93d90",
+        ".github/skills/code-reviewer/references/rationale.md": "6840ac636335de8b4b0541a36c712dc386d356fc4b8c1881f086379f31b2c65e",
+        ".github/skills/code-reviewer/references/removal-plan.md": "c95015c5173a75b0258b5389c051e119176f00aaa1db35a2ce592ed8bf2c1baa",
+        ".github/skills/code-reviewer/references/security-checklist.md": "4a21a530a1b8700de465056ffe31d0d22b508538c24ec858c38d37990f1bdb87",
+        ".github/skills/code-reviewer/references/solid-checklist.md": "6694927efce212bc36dc5bb9f3532404db9030784ce26d1972df671211d8db6d",
+        ".github/skills/context-analyzer/SKILL.md": "e1db8eb13be6d23bf30ba1d27be7da1c243693acb4cf5e124c143d9fa2f40abd",
+        ".github/skills/conventional-committer/SKILL.md": "da6b02a4657e4a6752a9450f22ec6e22789ca1a84ad9ad814815cef683e7b797",
+        ".github/skills/conventional-committer/references/commit-splitting.md": "de7ae5524770108dd62694a03215b89b1d0843f0f331c7341662c0eac1af4e2a",
+        ".github/skills/documentation-specialist/SKILL.md": "5a2d61bf9bf053cdfcba7dfb4bf83333463a1e58ea7afe69d068fabdb5a2f303",
+        ".github/skills/full-stack-master/SKILL.md": "2236bffcfef645476a2ef057d178c53b37b59b5e824928298ee6309493ac4a04",
+        ".github/skills/full-stack-master/references/rationale.md": "2d8e4d7382b60b0f5bf0e03a48afaff7017204dfbb692abe4b3f8ef44cb54767",
+        ".github/skills/full-stack-master/references/standards-reference.md": "4dfdfcd2ea48d5ec793b6dca06a8f13ff1ff808cc6750425a3764e367a0aaaeb",
+        ".github/skills/full-stack-master/references/task-start.md": "1e6a0e87288e8006dbf8cf8c5ab7d3a0aef65868988f3931025a27b629ac13ac",
+        ".github/skills/quality-guardian/SKILL.md": "29e648d7508ccd907d5bf322dff6b7509ac662709c3e65c40d5477403d1c4200",
+        ".github/skills/requirement-analyst/SKILL.md": "eacdd1eca956fbffb9547e2733b6bd21864b37ad2beaf7ab9dc7740dfaeb7ef8",
+        ".github/skills/security-guardian/SKILL.md": "e02961cdb659f928bf9bc4172d3f4b0ab5a661202c2d1fec653f2757504e1364",
+        ".github/skills/security-guardian/references/runtime-cve-impact-check.md": "715375ed059c98eec548cac9798e8a6b7aaa283aa28a48369158e4f7cfd69009",
+        ".github/skills/security-guardian/references/security-alert-authoring.md": "bb0f43b174aac5ea161cb9ddc8da24b0482ac333952382dc12a4e441a0d1f4fa",
+        ".github/skills/security-guardian/references/security-fix-playbook.md": "e118d90b39fe04d1083c9ffb3dcd5eb6d468f3d2bbc65e6ffc990c343cdc5b0d",
+        ".github/skills/security-guardian/references/vulnerability-patterns.md": "c7ada56b9f408b333344277db18f8859cdcd6c907b6f386047b30461ab73469c",
+        ".github/skills/technical-architect/SKILL.md": "b8a87941469a998678a406bef912204e462fe8018a1adad76caa169b9b36d8f5",
+        ".github/skills/test-engineer/SKILL.md": "4dc012a6de52e5e3851bd102c7d3ba96d300b86e2447b132b71c5e18b998f290",
+        ".github/skills/ui-validator/SKILL.md": "b5e2d4d0009c67f00fe6dcc4994611b7fae4d78e82ce84aeee593dcaafdcb126",
+        ".github/skills/ui-validator/references/component-contracts.md": "71083e477c4dbbc3b0e1ff346911446e01831a957c6f953db6118bde3fecc124",
+        ".github/skills/ui-validator/references/design-standards.md": "906a36bbaf1ae1d5c46683d41a401edad5817e31487b535ffe6d01165f4d73a4",
+        ".github/skills/ui-validator/references/rationale.md": "4d4308bfdb20591bbdf022adb0943457af4ff61610a2873f155d26279e8e8f45",
+        ".github/skills/ui-validator/references/report-template.md": "0c0cd931bd61a3b9bb024e7595d24d0520d0bf6d80ecd143c7429d005b10da68",
+        ".github/skills/ui-validator/references/static-audit.md": "5ac7cf10aacbe08ce904d18a0bd526e3b00ab2800b38bd9fb0d92e89710e679f",
+        ".github/skills/ui-validator/references/visual-matrix.md": "c3b36dff4e6cf88485b6431fd8b09b9cebdf31fd16554208fe7ce9747748fc15",
+        ".github/agents/full-stack-master.agent.md": "bffd757a509bb42f5aacd629ad120e1f3c2f7e4094238673169d4485ee18d1f9",
+        ".github/agents/product-manager.agent.md": "a03bf32abf8e55490f15b9fb656ed032d50be00eb044c99915be1fdaf0877a9c",
+        ".github/agents/ui-validator.agent.md": "328a341cc460b418de3297394808e6eb6bf4184223a00fb051a7b2124beb095b"
+    }
+}

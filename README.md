@@ -1,7 +1,7 @@
 # caomei-todo
 
 > 自己拥有的个人任务管理器：Microsoft To Do 的精神续作 + AI 原生。
-> 当前阶段：**立项与设计（v2.4）**。代码尚未创建，本仓库先固定"为什么做、做什么、不做什么"。
+> 当前阶段：**M0 脚手架就绪**（模板与 AI 基建已初始化，2026-12-06）；业务代码按[里程碑](docs/04-roadmap.md)推进。
 
 ## 为什么做
 
@@ -24,7 +24,33 @@
 | [caomei-ui 重新评估](docs/06-caomei-ui-reevaluation.md) | 1.6.0 的移动组件、手势与列表、虚拟列表、主题与剩余缺口 |
 | [Microsoft To Do 功能与视觉对标](docs/07-microsoft-todo-parity.md) | 核心功能盘点、最小替代集 P0、样式基线与差距 |
 | [UI 设计审计](docs/08-ui-design-audit.md) | 设计阶段的 blocker / warning、证据与修复闭环 |
-| [AGENTS.md](AGENTS.md) | 本项目的 agent / 开发约定（代码阶段生效） |
+| [规范索引](docs/standards/index.md) | AI 协作、开发、测试、Git、安全、审计等项目规范 |
+| [AGENTS.md](AGENTS.md) | 本项目的 AI 行为准则与开发约定 |
+
+## 开发
+
+```bash
+pnpm i              # 安装依赖
+pnpm dev            # 开发服务器
+pnpm build          # 生产构建
+pnpm lint:check     # ESLint
+pnpm lint:css:check # Stylelint
+pnpm lint:md:check  # lint-md
+pnpm typecheck      # 类型检查
+pnpm test           # Vitest
+pnpm check          # 全量质量门
+```
+
+- 开发基线：Node.js `>=22`（`.nvmrc` 为 26.13.1）、pnpm 11。
+- 容器：`docker compose up -d --build`；SQLite 数据卷挂到 `/data`。
+- 未经用户明确要求不推送；CI 全绿后再考虑 Release。
+
+## AI 协作
+
+- 唯一权威是 [AGENTS.md](AGENTS.md)；平台文件 `CLAUDE.md`、`.github/copilot-instructions.md` 只做适配。
+- 技能 / 代理快照在 `.github/skills`、`.github/agents`，由 `CaoMeiYouRen/cmyr-skills-agents` 生成；项目差异在 `.ai/overrides/skills`。
+- 更新快照：`npx cmyr-template-cli ai-update -p .`。
+- 规范与审计：见[规范索引](docs/standards/index.md)与[审计规范](docs/standards/audit.md)。
 
 ## 已确认的六项基础决策
 
@@ -54,5 +80,5 @@
 ## 下一步
 
 1. 跑一次 Microsoft Graph 迁移 spike（个人账号 + 只读应用），确认字段映射；官方导出工具发布后补差异。
-2. 按[里程碑](docs/04-roadmap.md)执行 M0 脚手架；M1 以 [To Do P0 清单](docs/07-microsoft-todo-parity.md)为对齐基线。
+2. 按[里程碑](docs/04-roadmap.md)完成 M0 剩余骨架（本地账号、SQLite / TypeORM、PWA、Docker、基础布局）；M1 以 [To Do P0 清单](docs/07-microsoft-todo-parity.md)为对齐基线。
 3. 任何架构改动先写 ADR，再改[技术架构](docs/02-architecture.md)。

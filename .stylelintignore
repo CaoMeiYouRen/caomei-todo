@@ -1,0 +1,15 @@
+/dist/
+/test/
+/test-results/
+/playwright-report/
+/coverage/
+/node_modules/
+/.nuxt/
+/.output/
+/.nitro/
+/.cache/
+/artifacts/
+/.session/
+*.min.css
+*.js
+*.ts

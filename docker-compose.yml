@@ -1,0 +1,14 @@
+services:
+  server:
+    build: .
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TZ: Asia/Shanghai
+      # 一期只支持 SQLite；数据库文件落在 /data，随卷持久化
+      DATABASE_URL: sqlite:///data/caomei-todo.sqlite
+    volumes:
+      - ./data:/data
