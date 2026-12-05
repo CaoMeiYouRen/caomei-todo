@@ -194,4 +194,4 @@ Copyright © 2026 [CaoMeiYouRen](https://github.com/CaoMeiYouRen)。<br />
 
 ---
 
-README 结构参考 [cmyr-template-cli](https://github.com/CaoMeiYouRen/cmyr-template-cli) 模板。
+本项目由 [cmyr-template-cli](https://github.com/CaoMeiYouRen/cmyr-template-cli) 初始化项目。
