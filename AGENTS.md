@@ -113,12 +113,9 @@ pnpm build
 - AI 上下文默认排除附件正文与疑似密钥；成本可审计。
 - Microsoft Graph 迁移工具只读、本机运行；token 与原始导出不入库、不提交；不把 Graph 作为运行时依赖。
 
-## 9. 当前待办
+## 9. 当前阶段与规划
 
-- [x] Git 初始化与 `nuxt-latest-template` 项目骨架（2026-12-06）。
-- [x] AI 基建：`.github/skills` / `.github/agents` 快照、平台链接、`.ai/overrides`、`docs/standards`（2026-12-06）。
-- [ ] M0 应用骨架：本地账号、SQLite / TypeORM、PWA、Docker、基础布局（见 [里程碑](docs/04-roadmap.md) §3）。
-- [ ] 按 [To Do P0 清单](docs/07-microsoft-todo-parity.md) 补齐需求与验收（已加入 FR-TASK-15 ~ 17、FR-UI-01 ~ 10、FR-SHARE-06/07；UI 审计修正已回写 FR-TASK-14、FR-UI-01/03/05 ~ 09）。
-- [ ] 按 [UI 设计审计](docs/08-ui-design-audit.md) 的 finding 建立 M0 视觉基线并做渲染层复查（320 / 390 / 768 / 1024 / 1440 / 1920，亮 / 暗，200% 缩放）。
-- [ ] 跑一次 Microsoft Graph 迁移 spike，确认个人账号与 `Tasks.Read` 可用（见 [迁移调研](docs/05-migration-microsoft-todo.md)）。
-- [ ] 确认首用户创建方式与 `ALLOW_REGISTRATION` 默认值。
+- 当前阶段：**M0 脚手架**（模板与 AI 基建已完成，应用骨架进行中）；进度与原子条目见 [docs/plan/todo.md](docs/plan/todo.md)。
+- 未授权候选见 [Backlog](docs/plan/backlog.md)；阶段状态见 [阶段路线图索引](docs/plan/roadmap.md)；已收口阶段见 [待办归档](docs/plan/todo-archive.md)。
+- 规划准入、双轴优先级、粒度与归档规则见 [规划规范](docs/standards/planning.md)；长期范围与验收见 [里程碑](docs/04-roadmap.md)。
+- 未经用户明确授权，不把 backlog 候选写入当前阶段，不擅自规划下一阶段。

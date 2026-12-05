@@ -1,84 +1,194 @@
-# caomei-todo
+<h1 align="center">🍓 caomei-todo</h1>
+<p align="center">
+  <strong>自己拥有的个人任务管理器 · Microsoft To Do 的精神续作 · AI 原生</strong>
+</p>
 
-> 自己拥有的个人任务管理器：Microsoft To Do 的精神续作 + AI 原生。
-> 当前阶段：**M0 脚手架就绪**（模板与 AI 基建已初始化，2026-12-06）；业务代码按[里程碑](docs/04-roadmap.md)推进。
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/github/package-json/v/CaoMeiYouRen/caomei-todo.svg" />
+  <a href="https://github.com/CaoMeiYouRen/caomei-todo/actions?query=workflow%3ATest" target="_blank">
+    <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/CaoMeiYouRen/caomei-todo/test.yml?branch=master" />
+  </a>
+  <img src="https://img.shields.io/badge/node-%3E%3D22-blue.svg" />
+  <img src="https://img.shields.io/badge/status-M0%20scaffold-orange.svg" />
+  <a href="https://github.com/CaoMeiYouRen/caomei-todo/graphs/commit-activity" target="_blank">
+    <img alt="Maintenance" src="https://img.shields.io/badge/Maintained%3F-yes-green.svg" />
+  </a>
+  <a href="https://github.com/CaoMeiYouRen/caomei-todo/blob/master/LICENSE" target="_blank">
+    <img alt="License: MIT" src="https://img.shields.io/github/license/CaoMeiYouRen/caomei-todo?color=yellow" />
+  </a>
+</p>
+
+> 一个自己拥有、可自托管、AI 原生的个人任务管理器。目标不是做一个“更好的待办”，而是在 Microsoft To Do 退役后，把任务数据、提醒与自动化重新握在自己手里。
+
+## ⚠️ 当前状态
+
+项目处于 **M0 脚手架阶段**，尚不可用于日常任务管理。
+
+已经落地：
+
+- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架。
+- `nuxt-latest-template` 生成的基础工程、Dockerfile / Compose 骨架与 Test workflow。
+- AI 协作基建：`AGENTS.md`、`.github/skills` / `.github/agents` 快照、`.ai/overrides`、`docs/standards`。
+- 质量门：ESLint / Stylelint / lint-md / typecheck / test / build。
+
+正在建设：
+
+- 本地账号、SQLite / TypeORM、PWA、基础布局与视觉基线。
+- 任务、列表、我的一天、智能清单、重复与提醒。
+- AI / MCP 可指派执行者。
+
+> 路线图与验收见 [M0–M5 里程碑](docs/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
 
-- Microsoft To Do 应用将于 **2027-06-30** 全平台退役（含个人账号）；个人账号没有官方替代品，现有任务不会自动迁移。
-- 这是 Wunderlist → To Do 之后的**第三次平台迁移**。本次的目标不是"做一个更好的待办"，而是消除再次被平台锁定的可能。
-- 现有开源替代（Vikunja、Todoist、Super Productivity、Tasks.org + CalDAV）已能覆盖大部分需求。本项目只在两点上做差异化：**复刻 To Do 的具体交互**，以及**把 AI 当作可被指派的执行者**。
+- Microsoft To Do 将于 **2027-06-30** 全平台退役，个人账号没有官方替代品，现有任务不会自动迁移。
+- 这是 Wunderlist → To Do 之后的**第三次平台迁移**。本次目标不是“再换一个 SaaS”，而是消除再次被平台锁定的可能。
+- 本项目只在两点上做差异化：**复刻 To Do 的具体交互**，以及**把 AI 当作可被指派的执行者**。其余能力尽量用成熟方案。
 
-如果这两点最终不成立，应当停止自研，改用 Vikunja + CalDAV。退出条件写在[立项文件](docs/00-charter.md)第 3 节。
+如果这两点最终不成立，应当停止自研，改用 Vikunja + CalDAV。退出条件见[立项文件](docs/00-charter.md)第 3 节。
 
-## 文档
+## ✨ 目标能力
 
-| 文档 | 内容 |
-| --- | --- |
-| [立项文件](docs/00-charter.md) | 定位、目标与非目标、平台边界、成功判据、退出条件、风险 |
-| [需求与验收](docs/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
-| [技术架构](docs/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署、测试 |
-| [决策记录](docs/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
-| [里程碑](docs/04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点 |
-| [Microsoft To Do 迁移调研](docs/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制与支持建议 |
-| [caomei-ui 重新评估](docs/06-caomei-ui-reevaluation.md) | 1.6.0 的移动组件、手势与列表、虚拟列表、主题与剩余缺口 |
-| [Microsoft To Do 功能与视觉对标](docs/07-microsoft-todo-parity.md) | 核心功能盘点、最小替代集 P0、样式基线与差距 |
-| [UI 设计审计](docs/08-ui-design-audit.md) | 设计阶段的 blocker / warning、证据与修复闭环 |
-| [规范索引](docs/standards/index.md) | AI 协作、开发、测试、Git、安全、审计等项目规范 |
-| [AGENTS.md](AGENTS.md) | 本项目的 AI 行为准则与开发约定 |
+- **To Do 核心替代**：列表 / 分组 / 步骤 / 备注 / 重要 / 到期 / 重复 / 标签 / 搜索 / 排序 / 我的一天 / 智能清单。
+- **低摩擦捕获**：列表底部连续添加、基础自然语言日期、应用内快捷键。
+- **可靠提醒**：服务端计算、发送前 claim、多通道、失败重试与人工升级。
+- **数据主权**：一期 SQLite 单文件、软删除 + 回收站、JSON / ICS 导出、`sqlite3 .backup` 备份。
+- **AI 原生但可控**：MCP 薄客户端调用 REST API，agent 不能直接把任务置为完成，必须经过 `awaiting_human`。
+- **桌面 + 移动**：桌面三栏、移动单栏；`caomei-ui` 组件库，不复制私有组件。
 
-## 开发
-
-```bash
-pnpm i              # 安装依赖
-pnpm dev            # 开发服务器
-pnpm build          # 生产构建
-pnpm lint:check     # ESLint
-pnpm lint:css:check # Stylelint
-pnpm lint:md:check  # lint-md
-pnpm typecheck      # 类型检查
-pnpm test           # Vitest
-pnpm check          # 全量质量门
-```
-
-- 开发基线：Node.js `>=22`（`.nvmrc` 为 26.13.1）、pnpm 11。
-- 容器：`docker compose up -d --build`；SQLite 数据卷挂到 `/data`。
-- 未经用户明确要求不推送；CI 全绿后再考虑 Release。
-
-## AI 协作
-
-- 唯一权威是 [AGENTS.md](AGENTS.md)；平台文件 `CLAUDE.md`、`.github/copilot-instructions.md` 只做适配。
-- 技能 / 代理快照在 `.github/skills`、`.github/agents`，由 `CaoMeiYouRen/cmyr-skills-agents` 生成；项目差异在 `.ai/overrides/skills`。
-- 更新快照：`npx cmyr-template-cli ai-update -p .`。
-- 规范与审计：见[规范索引](docs/standards/index.md)与[审计规范](docs/standards/audit.md)。
-
-## 已确认的六项基础决策
-
-| 事项 | 结论 |
-| --- | --- |
-| 数据库 | 一期仅 SQLite；Postgres / MySQL 二期作为可选 |
-| 账号 | 先做本地账号，二期接 caomei-auth OIDC |
-| 平台 | Windows / Android / Web 为硬性验收；iOS 尽力而为，不承诺推送到达率 |
-| 移动 UI | 应用层实现移动壳；移动端组件优先用 caomei-ui 1.6.0 现成能力，剩余组合缺口再提上游 |
-| 许可 | MIT |
-| 旧数据 | 尚未导出；先按字段映射设计，导出后再核对 |
-
-## 技术栈（规划）
+## 🧱 技术栈
 
 | 层 | 选型 |
 | --- | --- |
-| 前端 | Nuxt 4 + Vue 3 + TypeScript + caomei-ui `^1.6.0`（不再引入 PrimeVue） |
-| PWA / 离线 | `@vite-pwa/nuxt`、IndexedDB（Dexie）、操作队列 |
-| 后端 | Nitro（Docker 自托管），Zod 校验 |
-| 数据 | TypeORM；一期仅 SQLite（better-sqlite3，WAL）；二期 Postgres / MySQL |
-| 提醒 | 服务端计算 + 外部 cron 触发 + 幂等 claim + Web Push / push-all-in-one 降级 |
-| AI | `@modelcontextprotocol/server` 2.x 自建 MCP（stdio + HTTP），薄客户端访问 REST API |
-| 互操作 | ICS 导出先行，CalDAV VTODO 分级推进（见架构文档） |
-| 部署 | 单镜像 Docker + 反向代理（HTTPS 必需），卷 `/data` |
-| 质量 | ESLint / stylelint / lint-md / `tsc --noEmit` / Vitest / Playwright / 构建 |
+| 前端 | Nuxt 4 + Vue 3 + TypeScript strict + caomei-ui `^1.6.0` |
+| 状态 | Pinia |
+| 样式 | SCSS + BEM + CSS 变量（不使用 Tailwind / UnoCSS） |
+| 后端 | Nitro Server Routes |
+| 数据 | TypeORM + SQLite（better-sqlite3，WAL）；二期可选 Postgres / MySQL |
+| 校验 | Zod（API / 表单 / MCP 共用 schema） |
+| 提醒 | 服务端计算 + 外部 cron + 幂等 claim + Web Push 降级 |
+| AI | `@modelcontextprotocol/server` 2.x，自建 MCP（stdio + HTTP） |
+| 部署 | Docker + 反向代理（HTTPS 必需），数据卷 `/data` |
+| 质量 | ESLint / Stylelint / lint-md / vue-tsc / Vitest / GitHub Actions；Playwright 于 M0.4 接入 |
 
-## 下一步
+## 🚀 快速开始
 
-1. 跑一次 Microsoft Graph 迁移 spike（个人账号 + 只读应用），确认字段映射；官方导出工具发布后补差异。
-2. 按[里程碑](docs/04-roadmap.md)完成 M0 剩余骨架（本地账号、SQLite / TypeORM、PWA、Docker、基础布局）；M1 以 [To Do P0 清单](docs/07-microsoft-todo-parity.md)为对齐基线。
-3. 任何架构改动先写 ADR，再改[技术架构](docs/02-architecture.md)。
+### 环境要求
+
+- Node.js **>= 22**（版本以 `.nvmrc` 为准）
+- pnpm 11（版本以 `package.json` 的 `packageManager` 为准）
+- 可选：Docker / Docker Compose
+
+### 安装与开发
+
+```bash
+git clone https://github.com/CaoMeiYouRen/caomei-todo.git
+cd caomei-todo
+
+pnpm install
+cp .env.example .env
+# 编辑 .env，至少设置 SESSION_SECRET 与 DATABASE_URL
+
+pnpm dev
+```
+
+访问 <http://localhost:3000>。
+
+### 质量门
+
+```bash
+pnpm ai:check       # AI 资产快照 / 镜像 / 覆盖层
+pnpm lint:check     # ESLint
+pnpm lint:css:check # Stylelint
+pnpm lint:md:check  # lint-md
+pnpm typecheck      # Nuxt / vue-tsc
+pnpm test           # Vitest
+pnpm build          # 生产构建
+pnpm check          # 以上串联
+```
+
+## 🐳 部署
+
+```bash
+docker compose up -d --build
+```
+
+- 默认监听 `3000`；SQLite 数据落 `/data`，Compose 挂载 `./data`。
+- 生产环境必须设置 `SESSION_SECRET`，并通过反向代理启用 HTTPS。
+- 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件。
+- 部署细节见[技术架构 §14](docs/02-architecture.md#14-部署)。
+
+## 📚 文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [立项文件](docs/00-charter.md) | 定位、目标与非目标、平台边界、成功判据、退出条件 |
+| [需求与验收](docs/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
+| [技术架构](docs/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署 |
+| [决策记录](docs/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
+| [里程碑](docs/04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点 |
+| [迁移调研](docs/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
+| [caomei-ui 评估](docs/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
+| [To Do 对标](docs/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
+| [UI 设计审计](docs/08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
+| [规范索引](docs/standards/index.md) | 协作、开发、测试、Git、安全、审计、规划规范 |
+| [规划索引](docs/plan/roadmap.md) | 阶段状态、当前待办与 Backlog |
+
+## 🤖 AI 协作
+
+- **唯一权威**：[AGENTS.md](AGENTS.md)。`CLAUDE.md` 与 `.github/copilot-instructions.md` 只做平台适配。
+- **技能 / 代理**：`.github/skills`、`.github/agents` 由 [`CaoMeiYouRen/cmyr-skills-agents`](https://github.com/CaoMeiYouRen/cmyr-skills-agents) 生成；项目差异在 `.ai/overrides/skills`。
+- **更新快照**：`npx cmyr-template-cli ai-update -p .`。
+- **协作流程**：PDTFC + Review Gate，见[协作规范](docs/standards/ai-collaboration.md)；审计节奏见[审计规范](docs/standards/audit.md)。
+- **不自动推送**：未经维护者明确要求，不执行 `git push`。
+
+## 📂 项目结构
+
+```text
+.
+├─ app.vue / pages/          # Nuxt 页面
+├─ components/               # 应用层组件（M0 起）
+├─ layouts/                  # 页面布局（M0 起）
+├─ server/                   # Nitro API、数据库、服务
+├─ shared/                   # 前后端共享类型与 Zod schema
+├─ docs/                     # 设计、决策、规范、规划与审计
+│  ├─ standards/             # 项目规范
+│  └─ plan/                  # roadmap / todo / backlog / archive
+├─ .github/                  # workflows、skills、agents、模板
+├─ .ai/                      # AI 资产清单与项目覆盖层
+└─ tests/                    # Vitest / Playwright
+```
+
+## 🗺️ 路线图
+
+- 当前阶段：**M0 脚手架**；剩余条目见[当前阶段待办](docs/plan/todo.md)。
+- 中期：M1 核心 CRUD + 离线 + 迁移；M2 提醒；M3 AI + MCP；M4 互操作与打磨；M5 共享与打磨。
+- 未授权候选：见[Backlog](docs/plan/backlog.md)。
+- 已收口阶段：见[待办归档](docs/plan/todo-archive.md)。
+
+## 🤝 贡献
+
+欢迎贡献、提问或提出新功能。
+
+- 提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与[开发规范](docs/standards/development.md)。
+- Bug / 功能请求请使用 [Issues](https://github.com/CaoMeiYouRen/caomei-todo/issues)。
+- 安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告，不要公开 Issue。
+
+## 💰 支持
+
+如果这个项目对你有用，欢迎点一颗 ⭐️，或把它部署起来试用并反馈问题。
+
+## 🌟 Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=CaoMeiYouRen/caomei-todo&type=Date)](https://star-history.com/#CaoMeiYouRen/caomei-todo&Date)
+
+## 📝 License
+
+Copyright © 2026 [CaoMeiYouRen](https://github.com/CaoMeiYouRen)。<br />
+本项目基于 [MIT](https://github.com/CaoMeiYouRen/caomei-todo/blob/master/LICENSE) 许可开源。
+
+> 本项目与 Microsoft 无关联，不是 Microsoft To Do 的官方替代品或分支；“Microsoft To Do”仅用于说明兼容与迁移目标。
+
+---
+
+README 结构参考 [cmyr-template-cli](https://github.com/CaoMeiYouRen/cmyr-template-cli) 模板。

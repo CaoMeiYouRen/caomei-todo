@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v1.0 │ 日期：2026-12-06
+> 版本：v1.1 │ 日期：2026-12-06
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -24,6 +24,10 @@
 | [caomei-ui 评估](../06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
 | [To Do 对标](../07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
 | [UI 设计审计](../08-ui-design-audit.md) | 设计阶段 blocker / warning 与修复闭环 |
+| [阶段索引](../plan/roadmap.md) | M0–M5 状态索引 |
+| [当前阶段待办](../plan/todo.md) | M0 进度与原子条目 |
+| [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
+| [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 
 ## 3. 规范文件
 
@@ -36,7 +40,7 @@
 | [git.md](./git.md) | 分支、提交、推送与破坏性变更 |
 | [security.md](./security.md) | 密钥、鉴权、MCP、提醒、备份与日志 |
 | [documentation.md](./documentation.md) | 文档事实源、ADR、变更记录与链接 |
-| [planning.md](./planning.md) | 里程碑、待办、范围冻结与插队规则 |
+| [planning.md](./planning.md) | 规划载体、准入、双轴优先级、阶段粒度与归档 |
 | [audit.md](./audit.md) | 安全 / UI 审计等级、周期、证据与门禁 |
 
 ## 4. 常用命令
@@ -57,4 +61,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目处于 M0 之前：模板与 AI 基建已初始化，应用代码尚未开始。任何实现工作先按 [规划规范](./planning.md) 进入 M0，不在初始化阶段提前实现业务功能。
+项目处于 **M0 脚手架**：模板与 AI 基建已完成，应用骨架（依赖、数据层、本地账号、基础布局、PWA / Docker）进行中。阶段进度见 [当前阶段待办](../plan/todo.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权，不在初始化阶段提前实现业务功能。

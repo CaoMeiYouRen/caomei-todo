@@ -1,89 +1,84 @@
 # 贡献指南
 
-在为此存储库做出贡献时，请首先通过 issue、电子邮件或任何其他方法与此存储库的所有者讨论您希望进行的更改，然后再进行更改。
+感谢你愿意参与 caomei-todo。项目仍处于 M0 脚手架阶段，接口、数据模型与 UI 都可能调整；提交较大改动前，请先开 Issue 讨论方向，避免重复劳动。
 
-**建议阅读过 [贡献者公约](https://www.contributor-covenant.org/zh-cn/version/2/0/code_of_conduct/) 后再来参与贡献**
+## 开始之前
 
-**注意**:
+- 阅读 [README](README.md)、[AGENTS.md](AGENTS.md) 与 [规范索引](docs/standards/index.md)。
+- 搜索已有 [Issues](https://github.com/CaoMeiYouRen/caomei-todo/issues) 与 [Pull Requests](https://github.com/CaoMeiYouRen/caomei-todo/pulls)。
+- 安全问题不要公开 Issue，按 [SECURITY.md](SECURITY.md) 私下报告。
+- 参与即表示同意遵守[贡献者公约](CODE_OF_CONDUCT.md)。
 
-- 提问之前请三思，不要浪费我们的时间
-- 不要问那些你自己就能搞清楚的问题
-- 不要问在文档中提过的问题
+## 开发环境
 
-## 开发环境设置
+要求：
 
-要设置开发环境，请按照以下步骤操作：
+- Node.js >= 22（以 `.nvmrc` 为准）
+- pnpm 11（以 `package.json` 的 `packageManager` 为准）
 
-1. Clone 本项目
+```bash
+git clone https://github.com/CaoMeiYouRen/caomei-todo.git
+cd caomei-todo
 
-   ```sh
-   git clone https://github.com/CaoMeiYouRen/caomei-todo.git
-   ```
+pnpm install
+cp .env.example .env
+# 编辑 .env，至少设置 SESSION_SECRET 与 DATABASE_URL
 
-2.  安装依赖
+pnpm dev
+```
 
-   ```sh
-   npm i
-   # 或 yarn
-   # 或 pnpm i
-   ```
-3.  运行开发环境
+## 提交前检查
 
-    ```sh
-    npm run dev
-    ```
+```bash
+pnpm check
+```
 
-## 问题和功能请求
+等价于：
 
-你在源代码中发现了一个错误，文档中有一个错误，或者你想要一个新功能？ 看看[GitHub 讨论](https://github.com/CaoMeiYouRen/caomei-todo/discussions)看看它是否已经在讨论中。您可以通过[在 GitHub 上提交问题](https://github.com/CaoMeiYouRen/caomei-todo/issues)来帮助我们。在创建问题之前，请确保搜索[问题存档](https://github.com/CaoMeiYouRen/caomei-todo/issues?q=is%3Aissue+is%3Aclosed) - 您的问题可能已经得到解决！
+```bash
+pnpm ai:check
+pnpm lint:check
+pnpm lint:css:check
+pnpm lint:md:check
+pnpm typecheck
+pnpm test
+pnpm build
+```
 
-请尝试创建以下错误报告：
+- UI 改动需附真实浏览器截图或可复现的验证步骤；没有渲染证据不宣称 UI 合格。
+- 数据库变更必须带 migration。
+- 文档变更跑 `pnpm lint:md:check`，链接使用相对路径。
+- 不提交 `.env`、token、密码、频道密钥或原始迁移导出。
 
-- *可重现*。包括重现问题的步骤。
-- *具体的*。包括尽可能多的细节：哪个版本，什么环境等。
-- *独特的*。不要复制现有的已打开问题。
-- *范围仅限于单个错误*。每个报告一个错误。
+## 提交规范
 
-**更好的是：提交带有修复或新功能的 Pull Requests！**
+- 使用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/v1.0.0/)：`feat` / `fix` / `docs` / `refactor` / `test` / `chore` / `perf` / `ci`。
+- 一个提交一个逻辑变更；文档修正与代码实现分开提交。
+- 项目使用 commitizen + commitlint + husky，推荐 `pnpm commit`。
+- 禁止 `--no-verify` 跳过钩子。
+- 未经维护者明确要求，不要执行 `git push`。
 
-**如果是反馈 BUG，请提供一个最小的、可稳定复现 BUG 的 repo，否则将直接关闭 issue**
+## Pull Request
 
-### 如何提交拉取请求
+1. 从最新 `master` 切出分支：`feat/<topic>` / `fix/<topic>` / `docs/<topic>`。
+2. 保持改动聚焦；超出范围的想法先登记 Issue / Backlog。
+3. 在 PR 描述中写清：改了什么、为什么、验证命令与结果、未覆盖边界。
+4. UI / 交互改动附截图或录屏；安全相关改动说明影响面与回滚方式。
+5. 等待 CI 全绿与 Review；blocker 未修复不合入。
 
-1. 在我们的存储库中搜索 与您的提交相关的开放或关闭的 [Pull Requests](https://github.com/CaoMeiYouRen/caomei-todo/pulls)，如果你不想重复努力。
+## 报告 Bug
 
-2. Fork 本项目
+请提供：
 
-3. 创建您的功能分支 ( `git checkout -b feat/your_feature`)
+- 最小可复现步骤与预期 / 实际结果。
+- 版本、运行环境（Node / pnpm / 浏览器 / 操作系统）、部署方式。
+- 相关日志（先脱敏）或截图。
+- 如果是数据问题，说明是否可导出最小样本；不要附带真实任务正文或密钥。
 
-4. 提交您的更改
+## 功能请求
 
-   本项目使用 [约定式提交](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，因此请遵循提交消息中的规范。
-   
-   git commit 将用于自动化生成日志，所以请勿直接提交 git commit。
-   
-   非常建议使用 [commitizen](https://github.com/commitizen/cz-cli) 工具来生成 git commit，使用 husky 约束 git commit
+请描述使用场景、当前替代方案与期望结果。项目优先做 To Do 核心替代与 AI 可指派执行者；与这两点无关的功能可能进入 Backlog 或不做。
 
-    ```sh
-    git add .
-    git cz # 使用 commitizen 提交！
-    git push # 请合并最新代码并解决冲突后提交！
-    #请勿直接提交git commit
-    #若觉得修改太多也可分开提交。先 git add 一部分，执行 git cz 提交后再提交另外一部分
-    ```
+## 行为准则
 
-    关于选项，参考 [semantic-release](https://github.com/semantic-release/semantic-release) 的文档
-
-    -   若为 BUG 修复，则选择 `fix`
-    -   若为新增功能，则选择 `feat`
-    -   若为性能优化，则选择 `perf`
-    -   若为移除某些功能，则选择 `BREAKING CHANGE`
-        -    `BREAKING CHANGE` 和其他破坏性更新，若不是为了修复 BUG，原则上将拒绝该 PR
-
-
-5. 推送到分支 ( `git push origin feat/your_feature`)
-
-6. [打开一个新的 Pull Request](https://github.com/CaoMeiYouRen/caomei-todo/compare?expand=1)
-
-***
-_This CONTRIBUTING was generated with ❤️ by [cmyr-template-cli](https://github.com/CaoMeiYouRen/cmyr-template-cli)_
+请保持友善、具体、可执行。人身攻击、骚扰、泄露他人隐私或发布未脱敏数据会被移出协作。
