@@ -30,7 +30,7 @@
 
 ## 3. 证据与交接
 
-- 设计阶段：按 [UI 设计审计](../../../docs/08-ui-design-audit.md) 的 finding 台账执行；设计变更后复查对应项。
+- 设计阶段：按 [UI 设计审计](../../../docs/design/08-ui-design-audit.md) 的 finding 台账执行；设计变更后复查对应项。
 - 实现阶段：摘要写 `docs/audits/YYYY-MM-DD-ui-<scope>.md`；截图 / JSON / trace 写 `artifacts/ui/`（gitignored）。
 - 每条 finding 必须有：位置、期望、实际、证据、修复方向、状态（open / fixed / verified / deferred）。
 - blocker 不得 deferred；`verified` 必须有 before / after 证据。

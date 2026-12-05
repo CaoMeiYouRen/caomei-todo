@@ -1,7 +1,7 @@
 # caomei-todo 开发约定
 
 > 本文件是项目级约定，补充全局 `~/.config/opencode/AGENTS.md`。冲突时以本文件的项目特有条款为准。
-> 当前阶段：模板与 AI 基建已初始化（2026-12-06），应用骨架从 M0 开始；已落地的命令见 §2.1。
+> 本文件只写规范；当前阶段、待办与候选见 [docs/plan/](docs/plan/)。任何 `AGENTS.md` 改动必须获得用户单独授权。
 
 ## 0. AI 资产与规范入口
 
@@ -14,10 +14,10 @@
 
 ## 1. 先读什么
 
-- 改需求：先读 [立项文件](docs/00-charter.md) 与 [需求与验收](docs/01-requirements.md)。
-- 改实现：先读 [技术架构](docs/02-architecture.md) 与 [决策记录](docs/03-decisions.md)。
-- 改移动端 / 视觉：先读 [caomei-ui 评估](docs/06-caomei-ui-reevaluation.md) 与 [To Do 对标](docs/07-microsoft-todo-parity.md)。
-- 排期：看 [里程碑](docs/04-roadmap.md)。
+- 改需求：先读 [立项文件](docs/design/00-charter.md) 与 [需求与验收](docs/design/01-requirements.md)。
+- 改实现：先读 [技术架构](docs/design/02-architecture.md) 与 [决策记录](docs/design/03-decisions.md)。
+- 改移动端 / 视觉：先读 [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) 与 [To Do 对标](docs/design/07-microsoft-todo-parity.md)。
+- 排期：看 [里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。
 - 任何"文档说 A、代码做 B"的情况，先停下来确认，不要默默按代码走。
 
 ## 2. 技术栈约束
@@ -69,7 +69,7 @@
   3. 在本应用至少 2 个高频页面复用。
 - 满足条件时：先在 `caomei-ui` 提 issue / 需求，附使用场景与截图；不要在应用层先复制一套。
 - 手势类（滑动、下拉刷新、拖拽）用库内 `SwipeAction` / `PullRefresh` / `DragSort`；仍保留可见按钮兜底；同一行不同时启用横滑与拖拽。
-- 视觉以 [To Do 对标](docs/07-microsoft-todo-parity.md) 的语义与层级为准，不做像素复刻；设计阶段结论见 [UI 设计审计](docs/08-ui-design-audit.md)。
+- 视觉以 [To Do 对标](docs/design/07-microsoft-todo-parity.md) 的语义与层级为准，不做像素复刻；设计阶段结论见 [UI 设计审计](docs/design/08-ui-design-audit.md)。
 
 ## 5. 质量门
 
@@ -99,10 +99,12 @@ pnpm build
 
 ## 7. 文档维护
 
-- 新增需求：先改 `docs/01-requirements.md`，带编号与验收要点。
-- 架构变更：先写 ADR（`docs/03-decisions.md`），再改 `docs/02-architecture.md`。
-- 事实变更：更新 `docs/03-decisions.md` 的"事实修正"表，不把过时说法留在正文。
+- 新增需求：先改 `docs/design/01-requirements.md`，带编号与验收要点。
+- 架构变更：先写 ADR（`docs/design/03-decisions.md`），再改 `docs/design/02-architecture.md`。
+- 事实变更：更新 `docs/design/03-decisions.md` 的"事实修正"表，不把过时说法留在正文。
+- 当前阶段、待办与候选只写在 `docs/plan/`；`AGENTS.md` 不写状态、进度或待办。
 - 文档之间用相对链接；不要复制大段内容造成多份事实源。
+- 任何 `AGENTS.md` 改动必须获得用户单独授权；未经授权的格式化、措辞调整也不做。
 
 ## 8. 安全与隐私
 
@@ -112,10 +114,3 @@ pnpm build
 - MCP HTTP 必须鉴权、限流、可撤销；不允许匿名。
 - AI 上下文默认排除附件正文与疑似密钥；成本可审计。
 - Microsoft Graph 迁移工具只读、本机运行；token 与原始导出不入库、不提交；不把 Graph 作为运行时依赖。
-
-## 9. 当前阶段与规划
-
-- 当前阶段：**M0 脚手架**（模板与 AI 基建已完成，应用骨架进行中）；进度与原子条目见 [docs/plan/todo.md](docs/plan/todo.md)。
-- 未授权候选见 [Backlog](docs/plan/backlog.md)；阶段状态见 [阶段路线图索引](docs/plan/roadmap.md)；已收口阶段见 [待办归档](docs/plan/todo-archive.md)。
-- 规划准入、双轴优先级、粒度与归档规则见 [规划规范](docs/standards/planning.md)；长期范围与验收见 [里程碑](docs/04-roadmap.md)。
-- 未经用户明确授权，不把 backlog 候选写入当前阶段，不擅自规划下一阶段。

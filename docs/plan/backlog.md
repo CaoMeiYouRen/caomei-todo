@@ -47,4 +47,4 @@
 - [当前阶段待办](./todo.md)
 - [阶段路线图索引](./roadmap.md)
 - [规划规范](../standards/planning.md)
-- [立项文件 §3 退出条件](../00-charter.md)
+- [立项文件 §3 退出条件](../design/00-charter.md)

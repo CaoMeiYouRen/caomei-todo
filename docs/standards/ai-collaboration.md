@@ -5,10 +5,10 @@
 
 ## 1. 任务开局
 
-1. 读 `AGENTS.md` 与本次任务相关的 `docs/0*-*.md`；UI 任务先读 [UI 设计审计](../08-ui-design-audit.md)。
+1. 读 `AGENTS.md` 与本次任务相关的 `docs/design/0*-*.md`；UI 任务先读 [UI 设计审计](../design/08-ui-design-audit.md)。
 2. 检查 `git status`；有未提交改动先处理或说明，不在脏工作区上叠加无关改动。
 3. 检查远程与 CI：`git fetch`、`git log HEAD..@{u}`、最近一次 Actions 结论；有失败先判断是否阻塞当前任务。
-4. 涉及范围变化时，先在 `docs/04-roadmap.md` 或 `AGENTS.md §9` 登记，不静默扩写。
+4. 涉及范围变化时，先在 `docs/design/04-roadmap.md` 或 `docs/plan/todo.md` 登记，不静默扩写。
 5. 需要外部事实（库版本、API 行为、平台限制）时先查官方文档，不凭训练记忆下结论。
 
 ## 2. PDTFC 循环

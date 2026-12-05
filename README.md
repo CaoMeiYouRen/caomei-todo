@@ -37,7 +37,7 @@
 - 任务、列表、我的一天、智能清单、重复与提醒。
 - AI / MCP 可指派执行者。
 
-> 路线图与验收见 [M0–M5 里程碑](docs/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
+> 路线图与验收见 [M0–M5 里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
 
@@ -45,7 +45,7 @@
 - 这是 Wunderlist → To Do 之后的**第三次平台迁移**。本次目标不是“再换一个 SaaS”，而是消除再次被平台锁定的可能。
 - 本项目只在两点上做差异化：**复刻 To Do 的具体交互**，以及**把 AI 当作可被指派的执行者**。其余能力尽量用成熟方案。
 
-如果这两点最终不成立，应当停止自研，改用 Vikunja + CalDAV。退出条件见[立项文件](docs/00-charter.md)第 3 节。
+如果这两点最终不成立，应当停止自研，改用 Vikunja + CalDAV。退出条件见[立项文件](docs/design/00-charter.md)第 3 节。
 
 ## ✨ 目标能力
 
@@ -116,21 +116,22 @@ docker compose up -d --build
 - 默认监听 `3000`；SQLite 数据落 `/data`，Compose 挂载 `./data`。
 - 生产环境必须设置 `SESSION_SECRET`，并通过反向代理启用 HTTPS。
 - 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件。
-- 部署细节见[技术架构 §14](docs/02-architecture.md#14-部署)。
+- 部署细节见[技术架构 §14](docs/design/02-architecture.md#14-部署)。
 
 ## 📚 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [立项文件](docs/00-charter.md) | 定位、目标与非目标、平台边界、成功判据、退出条件 |
-| [需求与验收](docs/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
-| [技术架构](docs/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署 |
-| [决策记录](docs/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
-| [里程碑](docs/04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点 |
-| [迁移调研](docs/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
-| [caomei-ui 评估](docs/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
-| [To Do 对标](docs/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
-| [UI 设计审计](docs/08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
+| [设计参考](docs/design/index.md) | 立项、需求、架构、决策、迁移、To Do 对标与 UI 审计 |
+| [立项文件](docs/design/00-charter.md) | 定位、目标与非目标、平台边界、成功判据、退出条件 |
+| [需求与验收](docs/design/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
+| [技术架构](docs/design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署 |
+| [决策记录](docs/design/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
+| [里程碑](docs/design/04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点 |
+| [迁移调研](docs/design/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
+| [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
+| [To Do 对标](docs/design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
+| [UI 设计审计](docs/design/08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
 | [规范索引](docs/standards/index.md) | 协作、开发、测试、Git、安全、审计、规划规范 |
 | [规划索引](docs/plan/roadmap.md) | 阶段状态、当前待办与 Backlog |
 
@@ -152,8 +153,10 @@ docker compose up -d --build
 ├─ server/                   # Nitro API、数据库、服务
 ├─ shared/                   # 前后端共享类型与 Zod schema
 ├─ docs/                     # 设计、决策、规范、规划与审计
+│  ├─ design/                # 立项 / 需求 / 架构 / 决策 / 迁移 / UI 设计
 │  ├─ standards/             # 项目规范
-│  └─ plan/                  # roadmap / todo / backlog / archive
+│  ├─ plan/                  # roadmap / todo / backlog / archive
+│  └─ audits/                # 审计摘要
 ├─ .github/                  # workflows、skills、agents、模板
 ├─ .ai/                      # AI 资产清单与项目覆盖层
 └─ tests/                    # Vitest / Playwright

@@ -5,9 +5,9 @@
 
 ## 1. 权威顺序
 
-1. `AGENTS.md` 及其显式引用的 `docs/standards/*`、`docs/0*-*.md`。
+1. `AGENTS.md` 及其显式引用的 `docs/standards/*`、`docs/design/0*-*.md`。
 2. 平台适配文件：`CLAUDE.md`、`.github/copilot-instructions.md`、`opencode.json`。
-3. 入口说明：`README.md`、`docs/04-roadmap.md` 的导览部分。
+3. 入口说明：`README.md`、`docs/design/04-roadmap.md` 的导览部分。
 
 平台适配文件只补工具差异、加载顺序与回退路径，不并列定义核心规则。
 
@@ -15,15 +15,16 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [立项文件](../00-charter.md) | 定位、目标、非目标、成功判据、退出条件 |
-| [需求与验收](../01-requirements.md) | 需求编号、优先级、验收要点 |
-| [技术架构](../02-architecture.md) | 选型、数据模型、同步、提醒、MCP、部署 |
-| [决策记录](../03-decisions.md) | ADR、事实修正、待验证清单 |
-| [里程碑](../04-roadmap.md) | M0–M5 范围、依赖、验收、停止点 |
-| [迁移调研](../05-migration-microsoft-todo.md) | Graph 可行性、字段映射、限制 |
-| [caomei-ui 评估](../06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
-| [To Do 对标](../07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
-| [UI 设计审计](../08-ui-design-audit.md) | 设计阶段 blocker / warning 与修复闭环 |
+| [设计参考索引](../design/index.md) | 立项、需求、架构、决策、迁移、To Do 对标与 UI 审计 |
+| [立项文件](../design/00-charter.md) | 定位、目标、非目标、成功判据、退出条件 |
+| [需求与验收](../design/01-requirements.md) | 需求编号、优先级、验收要点 |
+| [技术架构](../design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、部署 |
+| [决策记录](../design/03-decisions.md) | ADR、事实修正、待验证清单 |
+| [里程碑](../design/04-roadmap.md) | M0–M5 范围、依赖、验收、停止点 |
+| [迁移调研](../design/05-migration-microsoft-todo.md) | Graph 可行性、字段映射、限制 |
+| [caomei-ui 评估](../design/06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
+| [To Do 对标](../design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
+| [UI 设计审计](../design/08-ui-design-audit.md) | 设计阶段 blocker / warning 与修复闭环 |
 | [阶段索引](../plan/roadmap.md) | M0–M5 状态索引 |
 | [当前阶段待办](../plan/todo.md) | M0 进度与原子条目 |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |

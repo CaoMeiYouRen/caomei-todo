@@ -16,4 +16,4 @@
 4. 未覆盖边界与残余风险。
 5. 证据路径（原始文件在 `artifacts/` 下的相对路径）。
 
-设计阶段的样例见 [UI 设计审计](../08-ui-design-audit.md)。
+设计阶段的样例见 [UI 设计审计](../design/08-ui-design-audit.md)。

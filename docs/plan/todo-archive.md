@@ -13,4 +13,4 @@
 
 - M0 仍在进行中；收口后在本表追加一行，并把阶段正文迁入归档分片。
 - 已闭环内容不得在 [todo](./todo.md) 或 [backlog](./backlog.md) 保留交付摘要。
-- 归档时同步 `docs/plan/roadmap.md` 状态、`docs/04-roadmap.md` 对应小节与 `AGENTS.md §9`。
+- 归档时同步 `docs/plan/roadmap.md` 状态、`docs/design/04-roadmap.md` 对应小节与 `docs/plan/todo.md`。

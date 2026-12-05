@@ -7,13 +7,13 @@
 
 | 载体 | 文件 | 职责 |
 | --- | --- | --- |
-| 路线图 | [docs/04-roadmap.md](../04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点；长期方向的唯一事实源 |
+| 路线图 | [docs/design/04-roadmap.md](../design/04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点；长期方向的唯一事实源 |
 | 阶段索引 | [docs/plan/roadmap.md](../plan/roadmap.md) | 只做阶段状态索引与链接，不复制范围 / 验收正文 |
 | 待办 | [docs/plan/todo.md](../plan/todo.md) | 当前已授权阶段的进度表与原子条目 |
 | Backlog | [docs/plan/backlog.md](../plan/backlog.md) | 已评估但未授权的候选、长期主线与冻结项 |
 | 归档索引 | [docs/plan/todo-archive.md](../plan/todo-archive.md) | 已收口阶段的索引；阶段正文后续按需分片到 `archive/` |
 
-> 不新增与上表职责重叠的规划文件。设计 / 决策文档仍在 `docs/0*-*.md`，规划文档只回答“现在做什么、接下来做什么、什么不做”。
+> 不新增与上表职责重叠的规划文件。设计 / 决策文档仍在 `docs/design/0*-*.md`，规划文档只回答“现在做什么、接下来做什么、什么不做”。
 
 ## 2. 流转
 
@@ -35,7 +35,7 @@
    - 已确认的安全漏洞 / 依赖 CVE；
    - 破坏构建、发布或下游兼容的 blocker；
    - 直接影响可用性的生产故障 / 已确认回归。
-6. **范围冻结**：一期范围以 [立项文件](../00-charter.md) 与 M0–M5 为准；未登记的功能默认不做。
+6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M5 为准；未登记的功能默认不做。
 7. **合规核验**：`code-reviewer` 在 Review Gate 检查准入与载体同步；违规即 Reject。
 
 ## 4. Backlog 双轴优先级
@@ -84,12 +84,12 @@
 
 - 阶段收口后，把阶段正文迁入 `todo-archive.md`（后续按需拆 `archive/todo-archive-phases-*.md`），`todo.md` 只保留“当前无进行中阶段”或下一阶段。
 - 已闭环 / 已归档内容不得在 `todo.md` 与 `backlog.md` 保留交付摘要。
-- 归档时同步：`roadmap` 状态、ADR / 架构文档、`AGENTS.md §9`、审计记录。
+- 归档时同步：`roadmap` 状态、ADR / 架构文档、`docs/plan/todo.md`、审计记录。
 - 未闭环项必须有载体（issue / backlog / 待办），不能只留在会话里。
 
 ## 9. 本项目当前映射
 
-- M0–M5 的范围与验收：`docs/04-roadmap.md`。
+- M0–M5 的范围与验收：`docs/design/04-roadmap.md`。
 - 当前阶段（M0 剩余）：`docs/plan/todo.md`。
 - 未授权候选：`docs/plan/backlog.md`。
 - 已归档阶段：`docs/plan/todo-archive.md`（当前为空）。

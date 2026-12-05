@@ -88,7 +88,7 @@
     - 交付物：`tests/visual/`、基线图、运行说明。
     - 依赖：M0.4.1。
 - **M0.4.3 UI 审计渲染层复查（P0）**
-    - 目标：按 [UI 设计审计](../08-ui-design-audit.md) 的 5 blocker / 10 warning 逐条复查。
+    - 目标：按 [UI 设计审计](../design/08-ui-design-audit.md) 的 5 blocker / 10 warning 逐条复查。
     - 验收：每条 finding 有 before / after 或明确未覆盖边界；blocker 不得 deferred。
     - 交付物：`docs/audits/2026-12-*-ui-m0.md`、`artifacts/ui/` 原始证据。
     - 依赖：M0.4.2。
@@ -106,7 +106,7 @@
     - 交付物：`Dockerfile`、`docker-compose.yml`、健康检查脚本。
     - 依赖：M0.2.2。
 - **M0.5.3 M0 验收与阶段收口（P0）**
-    - 目标：对照 [04 §3](../04-roadmap.md#3-m0-脚手架) 的 M0-A1 ~ A7 逐项验收；归档本阶段。
+    - 目标：对照 [04 §3](../design/04-roadmap.md#3-m0-脚手架) 的 M0-A1 ~ A7 逐项验收；归档本阶段。
     - 验收：三端登录同一账号、PWA 可安装、Docker 健康检查、备份可恢复、六档无溢出、UI 审计复查完成。
     - 交付物：验收记录、`todo-archive.md` 索引、roadmap 状态更新。
     - 依赖：M0.1 ~ M0.5 其余条目。
@@ -116,4 +116,4 @@
 - [阶段路线图索引](./roadmap.md)
 - [Backlog](./backlog.md)
 - [规划规范](../standards/planning.md)
-- [里程碑 M0–M5](../04-roadmap.md)
+- [里程碑 M0–M5](../design/04-roadmap.md)
