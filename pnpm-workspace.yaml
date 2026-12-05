@@ -4,7 +4,9 @@ overrides:
   "@vitejs/plugin-vue": 6.0.4
   "@vitejs/plugin-vue-jsx": ^5.1.5
   "@babel/core": ^7.29.6
-  ajv: ^6.14.0
+  # 只约束 Ajv 6（ESLint 依赖链）；全局 ajv 覆盖会把 commitlint 的 Ajv 8 也降到 6，
+  # 触发 "Keyword [object Object] is not a valid identifier"。
+  "ajv@^6": ^6.14.0
   brace-expansion: ^2.1.2
   esbuild: ^0.28.1
   glob: ^14.0.6
