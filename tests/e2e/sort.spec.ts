@@ -31,12 +31,13 @@ test('列表排序模式与拖拽持久化', async ({ page }) => {
         await page.goto(`/lists/${listId}`)
         await expect(page.locator('.task-item__title')).toHaveText(['任务 A', '任务 B', '任务 C'])
 
-        await page.locator('.list-toolbar').getByRole('combobox').click()
+        const sortSelect = page.locator('.list-toolbar__sort').filter({ hasText: '排序' }).getByRole('combobox')
+        await sortSelect.click()
         await page.getByRole('option', { name: '重要' }).click()
         await expect(page.locator('.task-item__title')).toHaveText(['任务 B', '任务 A', '任务 C'])
         await expect(page.locator('.drag-handle')).toHaveCount(0)
 
-        await page.locator('.list-toolbar').getByRole('combobox').click()
+        await sortSelect.click()
         await page.getByRole('option', { name: '手动' }).click()
         await expect(page.locator('.task-item__title')).toHaveText(['任务 A', '任务 B', '任务 C'])
 
