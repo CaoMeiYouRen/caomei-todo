@@ -1,0 +1,216 @@
+export interface ParsedQuickAdd {
+    title: string
+    dueAt: string | null
+    dueTz: string | null
+    importance: number | null
+    tagNames: string[]
+}
+
+interface ParseOptions {
+    now?: Date
+    timeZone?: string
+}
+
+interface DateMatch {
+    key: string
+    index: number
+    length: number
+    date: Date
+}
+
+function startOfDay(date: Date): Date {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0)
+}
+
+function addDays(date: Date, days: number): Date {
+    const next = new Date(date)
+    next.setDate(next.getDate() + days)
+    return next
+}
+
+function dateKey(date: Date): string {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+}
+
+function matchDate(text: string, now: Date): DateMatch | null {
+    const relative: Array<[RegExp, number]> = [
+        [/今天/, 0],
+        [/明天/, 1],
+        [/后天/, 2],
+        [/大后天/, 3],
+    ]
+    for (const [pattern, offset] of relative) {
+        const match = pattern.exec(text)
+        if (match) {
+            return {
+                key: match[0],
+                index: match.index,
+                length: match[0].length,
+                date: addDays(startOfDay(now), offset),
+            }
+        }
+    }
+
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+    const nextWeek = /下(?:周|星期)([一二三四五六日天])/.exec(text)
+    if (nextWeek) {
+        const target = weekdays.indexOf(nextWeek[1] === '天' ? '日' : nextWeek[1] ?? '')
+        if (target >= 0) {
+            const today = startOfDay(now)
+            const current = today.getDay()
+            let delta = (7 - current + target) % 7
+            if (delta === 0) {
+                delta = 7
+            }
+            return {
+                key: nextWeek[0],
+                index: nextWeek.index,
+                length: nextWeek[0].length,
+                date: addDays(today, delta),
+            }
+        }
+    }
+
+    const monthDay = /(\d{1,2})月(\d{1,2})日/.exec(text)
+    if (monthDay) {
+        const date = new Date(now.getFullYear(), Number(monthDay[1]) - 1, Number(monthDay[2]))
+        return { key: monthDay[0], index: monthDay.index, length: monthDay[0].length, date }
+    }
+
+    const iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text)
+    if (iso) {
+        const date = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
+        return { key: iso[0], index: iso.index, length: iso[0].length, date }
+    }
+
+    return null
+}
+
+interface TimeMatch {
+    key: string
+    index: number
+    length: number
+    hours: number
+    minutes: number
+}
+
+function matchTime(text: string): TimeMatch | null {
+    const pattern = /(上午|早上|中午|下午|晚上)?\s*(\d{1,2})\s*(?:点|:|：)\s*(\d{1,2})?\s*分?/
+    const match = pattern.exec(text)
+    if (!match) {
+        return null
+    }
+    let hours = Number(match[2])
+    const minutes = Number(match[3] ?? 0)
+    if (Number.isNaN(hours) || Number.isNaN(minutes) || hours > 23 || minutes > 59) {
+        return null
+    }
+    const meridiem = match[1]
+    if ((meridiem === '下午' || meridiem === '晚上') && hours < 12) {
+        hours += 12
+    }
+    if (meridiem === '中午' && hours < 11) {
+        hours += 12
+    }
+    if (meridiem === '上午' || meridiem === '早上') {
+        if (hours === 12) {
+            hours = 0
+        }
+    }
+    return {
+        key: match[0],
+        index: match.index,
+        length: match[0].length,
+        hours,
+        minutes,
+    }
+}
+
+function removeToken(text: string, token: string): string {
+    return text.replace(token, ' ')
+}
+
+/**
+ * 快速添加解析：日期 / 时间 / #标签 / !重要。
+ *
+ * `#名称` 作为标签处理；任务仍创建在当前列表，避免与列表名冲突。
+ * 解析失败时保留原始标题，不阻塞创建。
+ */
+export function parseQuickAdd(input: string, options: ParseOptions = {}): ParsedQuickAdd {
+    const original = input.trim()
+    const now = options.now ?? new Date()
+    const timeZone = options.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+
+    let working = original
+    let importance: number | null = null
+    if (/!重要|!高优先级|!important/i.test(working)) {
+        importance = 1
+        working = working.replace(/!重要|!高优先级|!important/gi, ' ')
+    }
+
+    const tagNames: string[] = []
+    working = working.replace(/(?:^|\s)#([^\s#!，。；、]+)/g, (full, name: string) => {
+        if (!tagNames.some((item) => item.toLowerCase() === name.toLowerCase())) {
+            tagNames.push(name)
+        }
+        return ' '
+    })
+
+    const dateMatch = matchDate(working, now)
+    const timeMatch = matchTime(working)
+
+    let dueAt: string | null = null
+    if (dateMatch || timeMatch) {
+        const base = dateMatch ? new Date(dateMatch.date) : startOfDay(now)
+        if (timeMatch) {
+            base.setHours(timeMatch.hours, timeMatch.minutes, 0, 0)
+        }
+        dueAt = base.toISOString()
+        if (dateMatch) {
+            working = removeToken(working, dateMatch.key)
+        }
+        if (timeMatch) {
+            working = removeToken(working, timeMatch.key)
+        }
+    }
+
+    const title = working
+        .replace(/\s+/g, ' ')
+        .trim()
+
+    return {
+        title: title || original,
+        dueAt,
+        dueTz: dueAt ? timeZone : null,
+        importance,
+        tagNames,
+    }
+}
+
+/**
+ * 供 UI 展示解析结果摘要。
+ */
+export function describeQuickAdd(parsed: ParsedQuickAdd): string[] {
+    const parts: string[] = []
+    if (parsed.dueAt) {
+        const date = new Date(parsed.dueAt)
+        parts.push(new Intl.DateTimeFormat('zh-CN', {
+            month: 'numeric',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        }).format(date))
+    }
+    for (const tag of parsed.tagNames) {
+        parts.push(`#${tag}`)
+    }
+    if (parsed.importance) {
+        parts.push('重要')
+    }
+    return parts
+}
+
+export { dateKey }

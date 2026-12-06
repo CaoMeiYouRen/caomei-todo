@@ -33,6 +33,7 @@
 <script setup lang="ts">
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput } from '~~/shared/validation/tasks'
+import { describeQuickAdd, parseQuickAdd } from '~~/shared/quick-add'
 
 const props = withDefaults(defineProps<{
     listId: string
@@ -47,8 +48,15 @@ const emit = defineEmits<{
 }>()
 
 const { create } = useTasks(() => props.listId)
+const { refresh: refreshTags, create: createTag, findByName, assignToTask } = useTags()
 
 const title = ref('')
+const preview = computed(() => {
+    if (!title.value.trim()) {
+        return []
+    }
+    return describeQuickAdd(parseQuickAdd(title.value))
+})
 const saving = ref(false)
 const error = ref('')
 const inputRef = ref<HTMLInputElement | null>(null)
@@ -61,7 +69,25 @@ async function submit(): Promise<void> {
     saving.value = true
     error.value = ''
     try {
-        const created = await create({ ...props.defaults, title: value })
+        const parsed = parseQuickAdd(value)
+        let created = await create({
+            ...props.defaults,
+            title: parsed.title,
+            importance: parsed.importance ?? props.defaults?.importance,
+            dueAt: parsed.dueAt ?? props.defaults?.dueAt,
+            dueTz: parsed.dueAt ? parsed.dueTz : props.defaults?.dueTz,
+        })
+        if (parsed.tagNames.length) {
+            await refreshTags(true)
+            const tagIds: string[] = []
+            for (const name of parsed.tagNames) {
+                let tag = findByName(name)
+                tag ??= await createTag({ name })
+                tagIds.push(tag.id)
+            }
+            const tags = await assignToTask(created.id, tagIds)
+            created = { ...created, tags }
+        }
         emit('created', created)
         title.value = ''
         await nextTick()
@@ -122,6 +148,14 @@ defineExpose({ focus })
 
 .add-task-row__input::placeholder {
     color: var(--caomei-color-text-muted);
+}
+
+.add-task-row__preview {
+    width: 100%;
+    margin: 0;
+    padding-left: 48px;
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
 }
 
 .add-task-row__error {

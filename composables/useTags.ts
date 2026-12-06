@@ -44,9 +44,18 @@ export function useTags() {
         tags.value = tags.value.filter((tag) => tag.id !== id)
     }
 
+    async function assignToTask(taskId: string, tagIds: string[]): Promise<TagDto[]> {
+        const applied = await requestFetch<TagDto[]>(`/api/tasks/${taskId}/tags`, {
+            method: 'PUT',
+            body: { tagIds },
+        })
+        await refresh(true)
+        return applied
+    }
+
     function findByName(name: string): TagDto | undefined {
         return tags.value.find((tag) => tag.name === name)
     }
 
-    return { tags, loaded, loading, refresh, create, update, remove, findByName }
+    return { tags, loaded, loading, refresh, create, update, remove, assignToTask, findByName }
 }
