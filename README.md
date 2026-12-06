@@ -22,23 +22,24 @@
 
 ## ⚠️ 当前状态
 
-项目处于 **M0 收口阶段**：应用骨架已跑通，尚不可用于日常任务管理；剩余真实 Windows / Android 设备与远端 CI 验收。
+项目处于 **M2 提醒阶段**：M1 核心 CRUD、搜索、同步 / 离线与导出已归档；M2 提醒、Web Push 与外部通道已实现，剩余 72 小时 soak、样本确认与真实设备验收。
 
 已经落地：
 
 - Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.6.0` + Pinia + Zod。
 - 本地账号：better-auth 邮箱密码登录 / 注册 / 会话、首用户 CLI、全局路由守卫。
-- SQLite / TypeORM：WAL、初始 migration、`/api/health`、`VACUUM INTO` 备份脚本。
+- SQLite / TypeORM：WAL、migration、`/api/health`、`VACUUM INTO` 备份脚本。
 - PWA：manifest、图标、Service Worker、断网回退 `/offline`。
-- 基础壳层：桌面侧栏、移动 NavBar / Tabbar / Drawer / ActionSheet、任务行 / 列表头 / 详情占位。
-- Docker：`.output` 运行时、健康检查、`/data` 数据卷。
-- 视觉基线：任务行 / 列表头 / 详情 / 应用壳，亮暗 × 320–1920 六档。
-- AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / build。
+- 基础壳层：桌面侧栏、移动 NavBar / Tabbar / Drawer / ActionSheet。
+- M1：列表 / 任务 / 步骤 / 标签 / 智能清单 / 搜索 / 排序 / 批量 / 回收站；RRULE + occurrence；增量同步与离线 outbox；JSON / ICS 导出。
+- M2：服务端提醒物化、内部 tick + claim、Web Push、外部通道、测试提醒与投递记录、每日 Markdown 镜像。
+- Docker：`.output` 运行时、健康检查、`/data` 数据卷、cron 提醒容器。
+- 视觉基线：任务行 / 列表头 / 详情 / 应用壳 / 提醒卡片，亮暗 × 320–1440+。
+- AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / e2e / visual / build。
 
 正在建设：
 
-- 任务、列表、我的一天、智能清单、重复与提醒（M1 / M2）。
-- 搜索、拖拽、离线同步与 Graph 迁移（M1）。
+- M2 收口：72 小时提醒 soak、提醒规则样本确认、桌面 Chrome 通知与 E1 退出检查。
 - AI / MCP 可指派执行者（M3）。
 
 > 路线图与验收见 [M0–M5 里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
@@ -119,7 +120,9 @@ docker compose up -d --build
 ```
 
 - 默认监听 `3000`；SQLite 数据落 `/data`，Compose 挂载 `./data`。
-- 生产环境必须设置 `SESSION_SECRET`，并通过反向代理启用 HTTPS。
+- 生产环境必须设置 `SESSION_SECRET` 与 `CRON_SECRET`，并通过反向代理启用 HTTPS。
+- Web Push 需要 `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`；外部通道配置需要 `ENCRYPTION_KEY`。
+- `cron` 服务每分钟调用 `/api/internal/tick`；也可运行 `pnpm reminder:soak` 做长时间巡检。
 - 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件。
 - 部署细节见[技术架构 §14](docs/design/02-architecture.md#14-部署)。
 

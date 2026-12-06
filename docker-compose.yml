@@ -13,6 +13,12 @@ services:
       DATABASE_URL: sqlite:///data/caomei-todo.sqlite
       # 必填：至少 32 字符；不要提交真实值
       SESSION_SECRET: ${SESSION_SECRET:?请设置 SESSION_SECRET（至少 32 字符）}
+      CRON_SECRET: ${CRON_SECRET:?请设置 CRON_SECRET（至少 16 字符）}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      MARKDOWN_MIRROR_PATH: ${MARKDOWN_MIRROR_PATH:-/data/tasks.md}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
@@ -23,3 +29,19 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
+
+  cron:
+    image: curlimages/curl:latest
+    restart: always
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?请设置 CRON_SECRET（至少 16 字符）}
+    entrypoint: ["sh", "-c"]
+    command: >
+      while true; do
+        curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET"
+        http://server:3000/api/internal/tick || echo "tick failed";
+        sleep 60;
+      done
