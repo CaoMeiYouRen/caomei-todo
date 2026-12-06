@@ -1,3 +1,4 @@
+export { NotificationChannelSchema, type NotificationChannel, type NotificationChannelKind } from './channels'
 export { PushSubscriptionSchema, type PushSubscription } from './push'
 export { ListGroupSchema, TodoListSchema, type ListGroup, type TodoList } from './lists'
 export {
