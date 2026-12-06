@@ -1,4 +1,6 @@
-export type NotificationChannelKind = 'feishu' | 'serverchan' | 'email' | 'ntfy'
+import type { NotificationChannelKind } from '../channels/registry'
+
+export type { NotificationChannelKind }
 
 export interface NotificationChannelDto {
     id: string

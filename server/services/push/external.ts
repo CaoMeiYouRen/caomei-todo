@@ -1,5 +1,25 @@
 import type { DataSource } from 'typeorm'
-import { CustomEmail, Feishu, Ntfy, ServerChanV3, type SendResponse } from 'push-all-in-one'
+import {
+    CustomEmail,
+    Dingtalk,
+    Discord,
+    Feishu,
+    IGot,
+    Ntfy,
+    OneBot,
+    PushDeer,
+    PushPlus,
+    Qmsg,
+    ServerChanTurbo,
+    ServerChanV3,
+    Telegram,
+    WPush,
+    WechatApp,
+    WechatRobot,
+    WxPusher,
+    XiZhi,
+    type SendResponse,
+} from 'push-all-in-one'
 import type { NotificationChannelKind } from '../../../shared/types/channels'
 import { listEnabledChannels, type EnabledChannel } from '../channels'
 import { resolveReminderReceiver } from '../reminders'
@@ -9,6 +29,75 @@ interface ChannelSendResult {
     ok: boolean
     retryable: boolean
     error: string
+}
+
+function text(config: Record<string, unknown>, key: string, fallback = ''): string {
+    const value = config[key]
+    if (value === undefined || value === null) {
+        return fallback
+    }
+    return typeof value === 'string' ? value : String(value)
+}
+
+function numberValue(config: Record<string, unknown>, key: string, fallback = 0): number {
+    const value = config[key]
+    const parsed = typeof value === 'number' ? value : Number(value)
+    return Number.isFinite(parsed) ? parsed : fallback
+}
+
+function booleanValue(config: Record<string, unknown>, key: string, fallback = false): boolean {
+    const value = config[key]
+    if (typeof value === 'boolean') {
+        return value
+    }
+    if (value === 'true' || value === 1 || value === '1') {
+        return true
+    }
+    if (value === 'false' || value === 0 || value === '0') {
+        return false
+    }
+    return fallback
+}
+
+/**
+ * 兼容 M2 早期四个通道的 camelCase 配置；新通道直接使用 push-all-in-one 的键名。
+ */
+function normalizeConfig(kind: NotificationChannelKind, config: Record<string, unknown>): Record<string, unknown> {
+    if (kind === 'feishu') {
+        return {
+            ...config,
+            FEISHU_APP_ID: config.FEISHU_APP_ID ?? config.appId,
+            FEISHU_APP_SECRET: config.FEISHU_APP_SECRET ?? config.appSecret,
+            receive_id_type: config.receive_id_type ?? config.receiveIdType,
+            receive_id: config.receive_id ?? config.receiveId,
+        }
+    }
+    if (kind === 'serverchan') {
+        return {
+            ...config,
+            SERVER_CHAN_V3_SENDKEY: config.SERVER_CHAN_V3_SENDKEY ?? config.sendKey,
+        }
+    }
+    if (kind === 'ntfy') {
+        return {
+            ...config,
+            NTFY_URL: config.NTFY_URL ?? config.url,
+            NTFY_TOPIC: config.NTFY_TOPIC ?? config.topic,
+            NTFY_AUTH: config.NTFY_AUTH ?? config.auth,
+        }
+    }
+    if (kind === 'email') {
+        return {
+            ...config,
+            EMAIL_TO_ADDRESS: config.EMAIL_TO_ADDRESS ?? config.toAddress,
+            EMAIL_AUTH_USER: config.EMAIL_AUTH_USER ?? config.authUser,
+            EMAIL_AUTH_PASS: config.EMAIL_AUTH_PASS ?? config.authPass,
+            EMAIL_HOST: config.EMAIL_HOST ?? config.host,
+            EMAIL_PORT: config.EMAIL_PORT ?? config.port,
+            EMAIL_SECURE: config.EMAIL_SECURE ?? config.secure,
+        }
+    }
+    return config
 }
 
 function responseResult(response: SendResponse): ChannelSendResult {
@@ -33,41 +122,133 @@ function errorResult(error: unknown): ChannelSendResult {
 }
 
 async function sendWithChannel(channel: EnabledChannel, title: string, desp: string): Promise<ChannelSendResult> {
+    const config = normalizeConfig(channel.kind, channel.config)
     try {
         switch (channel.kind) {
             case 'feishu': {
                 const client = new Feishu({
-                    FEISHU_APP_ID: channel.config.appId,
-                    FEISHU_APP_SECRET: channel.config.appSecret,
+                    FEISHU_APP_ID: text(config, 'FEISHU_APP_ID'),
+                    FEISHU_APP_SECRET: text(config, 'FEISHU_APP_SECRET'),
                 })
                 return responseResult(await client.send(title, desp, {
-                    receive_id_type: channel.config.receiveIdType,
-                    receive_id: channel.config.receiveId,
+                    receive_id_type: text(config, 'receive_id_type', 'open_id') as 'open_id' | 'union_id' | 'user_id' | 'email' | 'chat_id',
+                    receive_id: text(config, 'receive_id'),
                     msg_type: 'text',
                 }))
             }
+            case 'dingtalk': {
+                const client = new Dingtalk({
+                    DINGTALK_ACCESS_TOKEN: text(config, 'DINGTALK_ACCESS_TOKEN'),
+                    DINGTALK_SECRET: text(config, 'DINGTALK_SECRET'),
+                })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'wechat-app': {
+                const client = new WechatApp({
+                    WECHAT_APP_CORPID: text(config, 'WECHAT_APP_CORPID'),
+                    WECHAT_APP_SECRET: text(config, 'WECHAT_APP_SECRET'),
+                    WECHAT_APP_AGENTID: numberValue(config, 'WECHAT_APP_AGENTID'),
+                })
+                return responseResult(await client.send(title, desp, {
+                    msgtype: 'text',
+                    touser: text(config, 'touser', '@all'),
+                }))
+            }
+            case 'wechat-robot': {
+                const client = new WechatRobot({ WECHAT_ROBOT_KEY: text(config, 'WECHAT_ROBOT_KEY') })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'telegram': {
+                const client = new Telegram({
+                    TELEGRAM_BOT_TOKEN: text(config, 'TELEGRAM_BOT_TOKEN'),
+                    TELEGRAM_CHAT_ID: numberValue(config, 'TELEGRAM_CHAT_ID'),
+                })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'discord': {
+                const client = new Discord({ DISCORD_WEBHOOK: text(config, 'DISCORD_WEBHOOK') })
+                return responseResult(await client.send(title, desp))
+            }
             case 'serverchan': {
-                const client = new ServerChanV3({ SERVER_CHAN_V3_SENDKEY: channel.config.sendKey })
+                const client = new ServerChanV3({ SERVER_CHAN_V3_SENDKEY: text(config, 'SERVER_CHAN_V3_SENDKEY') })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'serverchan-turbo': {
+                const client = new ServerChanTurbo({ SERVER_CHAN_TURBO_SENDKEY: text(config, 'SERVER_CHAN_TURBO_SENDKEY') })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'ntfy': {
+                const client = new Ntfy({
+                    NTFY_URL: text(config, 'NTFY_URL'),
+                    NTFY_TOPIC: text(config, 'NTFY_TOPIC'),
+                    NTFY_AUTH: text(config, 'NTFY_AUTH') || undefined,
+                })
                 return responseResult(await client.send(title, desp))
             }
             case 'email': {
                 const client = new CustomEmail({
                     EMAIL_TYPE: 'text',
-                    EMAIL_TO_ADDRESS: channel.config.toAddress,
-                    EMAIL_AUTH_USER: channel.config.authUser,
-                    EMAIL_AUTH_PASS: channel.config.authPass,
-                    EMAIL_HOST: channel.config.host,
-                    EMAIL_PORT: channel.config.port,
-                    EMAIL_SECURE: channel.config.secure,
+                    EMAIL_TO_ADDRESS: text(config, 'EMAIL_TO_ADDRESS'),
+                    EMAIL_AUTH_USER: text(config, 'EMAIL_AUTH_USER'),
+                    EMAIL_AUTH_PASS: text(config, 'EMAIL_AUTH_PASS'),
+                    EMAIL_HOST: text(config, 'EMAIL_HOST'),
+                    EMAIL_PORT: numberValue(config, 'EMAIL_PORT', 465),
+                    EMAIL_SECURE: booleanValue(config, 'EMAIL_SECURE', true),
                 })
                 return responseResult(await client.send(title, desp))
             }
-            case 'ntfy': {
-                const client = new Ntfy({
-                    NTFY_URL: channel.config.url,
-                    NTFY_TOPIC: channel.config.topic,
-                    NTFY_AUTH: channel.config.auth,
+            case 'qmsg': {
+                const client = new Qmsg({ QMSG_KEY: text(config, 'QMSG_KEY') })
+                return responseResult(await client.send(title, desp, {
+                    type: text(config, 'type', 'send') as 'send' | 'group',
+                    qq: text(config, 'qq'),
+                    bot: text(config, 'bot') || undefined,
+                }))
+            }
+            case 'pushplus': {
+                const client = new PushPlus({ PUSH_PLUS_TOKEN: text(config, 'PUSH_PLUS_TOKEN') })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'pushdeer': {
+                const client = new PushDeer({
+                    PUSH_DEER_PUSH_KEY: text(config, 'PUSH_DEER_PUSH_KEY'),
+                    PUSH_DEER_ENDPOINT: text(config, 'PUSH_DEER_ENDPOINT') || undefined,
                 })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'xizhi': {
+                const client = new XiZhi({ XI_ZHI_KEY: text(config, 'XI_ZHI_KEY') })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'igot': {
+                const client = new IGot({ I_GOT_KEY: text(config, 'I_GOT_KEY') })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'wxpusher': {
+                const client = new WxPusher({
+                    WX_PUSHER_APP_TOKEN: text(config, 'WX_PUSHER_APP_TOKEN'),
+                    WX_PUSHER_UID: text(config, 'WX_PUSHER_UID'),
+                })
+                return responseResult(await client.send(title, desp))
+            }
+            case 'onebot': {
+                const client = new OneBot({
+                    ONE_BOT_BASE_URL: text(config, 'ONE_BOT_BASE_URL'),
+                    ONE_BOT_ACCESS_TOKEN: text(config, 'ONE_BOT_ACCESS_TOKEN') || undefined,
+                })
+                if (text(config, 'message_type', 'private') === 'group') {
+                    return responseResult(await client.send(title, desp, {
+                        message_type: 'group',
+                        group_id: numberValue(config, 'group_id'),
+                    }))
+                }
+                return responseResult(await client.send(title, desp, {
+                    message_type: 'private',
+                    user_id: numberValue(config, 'user_id'),
+                }))
+            }
+            case 'wpush': {
+                const client = new WPush({ WPUSH_APIKEY: text(config, 'WPUSH_APIKEY') })
                 return responseResult(await client.send(title, desp))
             }
             default:

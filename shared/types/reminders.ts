@@ -1,5 +1,7 @@
+import type { NotificationChannelKind } from './channels'
+
 export type ReminderAnchor = 'due' | 'scheduled_start' | 'absolute'
-export type ReminderChannel = 'webpush' | 'feishu' | 'serverchan' | 'email' | 'ntfy'
+export type ReminderChannel = 'webpush' | NotificationChannelKind
 export type ReminderFireState = 'pending' | 'sending' | 'sent' | 'failed' | 'acked' | 'skipped' | 'cancelled'
 
 /**

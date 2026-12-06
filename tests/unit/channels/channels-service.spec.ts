@@ -16,10 +16,10 @@ const feishuInput = {
     kind: 'feishu' as const,
     enabled: true,
     config: {
-        appId: 'cli_app_id',
-        appSecret: 'secret-value',
-        receiveId: 'ou_user',
-        receiveIdType: 'open_id' as const,
+        FEISHU_APP_ID: 'cli_app_id',
+        FEISHU_APP_SECRET: 'secret-value',
+        receive_id: 'ou_user',
+        receive_id_type: 'open_id',
     },
 }
 
@@ -69,11 +69,11 @@ describe('推送通道服务', () => {
         const updated = await updateChannel(dataSource, 'user-1', channel.id, {
             kind: 'ntfy',
             enabled: true,
-            config: { url: 'https://ntfy.example.test', topic: 'caomei' },
+            config: { NTFY_URL: 'https://ntfy.example.test', NTFY_TOPIC: 'caomei' },
         })
         expect(updated.kind).toBe('ntfy')
         const enabled = await listEnabledChannels(dataSource, 'user-1', 'ntfy')
-        expect(enabled[0]?.config).toEqual({ url: 'https://ntfy.example.test', topic: 'caomei' })
+        expect(enabled[0]?.config).toEqual({ NTFY_URL: 'https://ntfy.example.test', NTFY_TOPIC: 'caomei' })
     })
 
     it('跨用户不可更新或删除通道', async () => {
@@ -89,5 +89,27 @@ describe('推送通道服务', () => {
         await deleteChannel(dataSource, 'user-1', channel.id)
         expect(await listChannels(dataSource, 'user-1')).toEqual([])
         expect(await listEnabledChannels(dataSource, 'user-1', 'feishu')).toEqual([])
+    })
+
+    it('支持 push-all-in-one 新通道，并按注册表校验必填项', async () => {
+        const telegram = await createChannel(dataSource, 'user-1', {
+            kind: 'telegram',
+            enabled: true,
+            config: {
+                TELEGRAM_BOT_TOKEN: 'bot-token',
+                TELEGRAM_CHAT_ID: 123456,
+            },
+        })
+        expect(telegram.kind).toBe('telegram')
+        const enabled = await listEnabledChannels(dataSource, 'user-1', 'telegram')
+        expect(enabled[0]?.config).toEqual({
+            TELEGRAM_BOT_TOKEN: 'bot-token',
+            TELEGRAM_CHAT_ID: 123456,
+        })
+
+        await expect(createChannel(dataSource, 'user-1', {
+            kind: 'telegram',
+            config: { TELEGRAM_BOT_TOKEN: 'bot-token' },
+        })).rejects.toMatchObject({ statusCode: 400 })
     })
 })

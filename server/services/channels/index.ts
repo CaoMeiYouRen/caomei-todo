@@ -1,14 +1,8 @@
 import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
+import { validateChannelConfig } from '../../../shared/channels/registry'
 import type { NotificationChannelDto, NotificationChannelKind } from '../../../shared/types/channels'
-import {
-    emailChannelConfigSchema,
-    feishuChannelConfigSchema,
-    ntfyChannelConfigSchema,
-    serverChanChannelConfigSchema,
-    type DecryptedChannelConfig,
-    type NotificationChannelInput,
-} from '../../../shared/validation/channels'
+import type { NotificationChannelInput } from '../../../shared/validation/channels'
 import { encryptJson, decryptJson } from '../../utils/crypto'
 import { uuidv7 } from '../../utils/id'
 
@@ -22,10 +16,18 @@ interface ChannelRow {
     updated_at: string
 }
 
-export type EnabledChannel = DecryptedChannelConfig & { id: string }
+export interface EnabledChannel {
+    id: string
+    kind: NotificationChannelKind
+    config: Record<string, unknown>
+}
 
 function notFound(message: string): never {
     throw createError({ statusCode: 404, statusMessage: message })
+}
+
+function badRequest(message: string): never {
+    throw createError({ statusCode: 400, statusMessage: message })
 }
 
 function nowIso(): string {
@@ -43,18 +45,18 @@ function mapChannel(row: ChannelRow): NotificationChannelDto {
 }
 
 function decryptChannel(row: ChannelRow): EnabledChannel {
-    const raw: unknown = decryptJson(row.config_encrypted)
-    switch (row.kind) {
-        case 'feishu':
-            return { id: row.id, kind: 'feishu', config: feishuChannelConfigSchema.parse(raw) }
-        case 'serverchan':
-            return { id: row.id, kind: 'serverchan', config: serverChanChannelConfigSchema.parse(raw) }
-        case 'email':
-            return { id: row.id, kind: 'email', config: emailChannelConfigSchema.parse(raw) }
-        case 'ntfy':
-            return { id: row.id, kind: 'ntfy', config: ntfyChannelConfigSchema.parse(raw) }
-        default:
-            throw new Error('未知的推送通道类型')
+    const raw = decryptJson<Record<string, unknown>>(row.config_encrypted)
+    return {
+        id: row.id,
+        kind: row.kind,
+        config: raw && typeof raw === 'object' ? raw : {},
+    }
+}
+
+function assertConfig(kind: NotificationChannelKind, config: Record<string, unknown>): void {
+    const errors = validateChannelConfig(kind, config)
+    if (errors.length > 0) {
+        badRequest(errors[0] ?? '通道配置无效')
     }
 }
 
@@ -73,6 +75,7 @@ export async function createChannel(
     userId: string,
     input: NotificationChannelInput,
 ): Promise<NotificationChannelDto> {
+    assertConfig(input.kind, input.config)
     const id = uuidv7()
     const now = nowIso()
     await dataSource.query(
@@ -108,6 +111,7 @@ export async function updateChannel(
     id: string,
     input: NotificationChannelInput,
 ): Promise<NotificationChannelDto> {
+    assertConfig(input.kind, input.config)
     const existing = await selectOwnedChannel(dataSource, userId, id)
     const now = nowIso()
     await dataSource.query(

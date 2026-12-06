@@ -37,10 +37,10 @@ async function createFeishuChannel(enabled = true): Promise<void> {
         kind: 'feishu',
         enabled,
         config: {
-            appId: 'app-id',
-            appSecret: 'app-secret',
-            receiveId: 'ou_user',
-            receiveIdType: 'open_id',
+            FEISHU_APP_ID: 'app-id',
+            FEISHU_APP_SECRET: 'app-secret',
+            receive_id: 'ou_user',
+            receive_id_type: 'open_id',
         },
     })
 }

@@ -1,6 +1,7 @@
 import { EntitySchema } from 'typeorm'
+import type { NotificationChannelKind } from '../../../shared/types/channels'
 
-export type NotificationChannelKind = 'feishu' | 'serverchan' | 'email' | 'ntfy'
+export type { NotificationChannelKind }
 
 export interface NotificationChannel {
     id: string

@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { notificationChannelKinds } from '../channels/registry'
 
 export const reminderAnchorSchema = z.enum(['due', 'scheduled_start', 'absolute'])
-export const reminderChannelSchema = z.enum(['webpush', 'feishu', 'serverchan', 'email', 'ntfy'])
+export const reminderChannelSchema = z.enum(['webpush', ...notificationChannelKinds] as const)
 
 const timestampSchema = z.string()
     .trim()
