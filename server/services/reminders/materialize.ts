@@ -4,8 +4,8 @@ import timezone from 'dayjs/plugin/timezone.js'
 import utc from 'dayjs/plugin/utc.js'
 import { occurrencesBetween } from '../../../shared/recurrence'
 import type { ReminderAnchor, ReminderChannel } from '../../../shared/types/reminders'
-import { reminderChannelsSchema } from '../../../shared/validation/reminders'
 import { uuidv7 } from '../../utils/id'
+import { parseReminderChannels } from './channels'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
@@ -36,6 +36,9 @@ export interface ReminderRow {
     absolute_at: string | null
     channels: string
     enabled: boolean | number
+    escalate_after_seconds?: number
+    created_at?: string
+    updated_at?: string
 }
 
 export interface ReminderFireCandidate {
@@ -59,16 +62,6 @@ interface OccurrenceBase {
 function toIso(value: string): string | null {
     const milliseconds = Date.parse(value)
     return Number.isNaN(milliseconds) ? null : new Date(milliseconds).toISOString()
-}
-
-function parseChannels(raw: string): ReminderChannel[] {
-    try {
-        const parsed: unknown = JSON.parse(raw)
-        const result = reminderChannelsSchema.safeParse(parsed)
-        return result.success ? result.data : []
-    } catch {
-        return []
-    }
 }
 
 function isAllDay(dueAt: string | null, dueTz: string | null): boolean {
@@ -178,7 +171,7 @@ export function buildReminderFireCandidates(
         if (!reminder.enabled) {
             continue
         }
-        const channels = parseChannels(reminder.channels)
+        const channels = parseReminderChannels(reminder.channels)
         if (channels.length === 0) {
             continue
         }

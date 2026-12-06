@@ -2,6 +2,7 @@ import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
 import type { BatchTasksInput } from '../../../shared/validation/batch'
 import { logChange } from '../sync/change-log'
+import { materializeRemindersForTasks } from '../reminders/materialize'
 
 function badRequest(message: string): never {
     throw createError({ statusCode: 400, statusMessage: message })
@@ -116,6 +117,7 @@ export async function batchTasks(
             actorId: ownerId,
         })
     }
+    await materializeRemindersForTasks(dataSource, input.taskIds)
 
     return { updated: input.taskIds.length }
 }

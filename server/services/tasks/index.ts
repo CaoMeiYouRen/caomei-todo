@@ -6,6 +6,7 @@ import type { TagDto } from '../../../shared/types/tags'
 import { uuidv7 } from '../../utils/id'
 import { listTagsForTasks } from '../tags'
 import { logChange } from '../sync/change-log'
+import { materializeRemindersForTask } from '../reminders/materialize'
 import {
     firstOccurrence,
     isValidRRule,
@@ -271,6 +272,7 @@ export async function createTask(
         actorId: ownerId,
         payload: created,
     })
+    await materializeRemindersForTask(dataSource, id)
     return created
 }
 
@@ -349,6 +351,7 @@ export async function skipOccurrence(
         actorId: ownerId,
         payload: updated,
     })
+    await materializeRemindersForTask(dataSource, taskId)
     return updated
 }
 
@@ -483,6 +486,7 @@ export async function updateTask(
         actorId: ownerId,
         payload: updated,
     })
+    await materializeRemindersForTask(dataSource, taskId)
     return updated
 }
 
@@ -495,6 +499,7 @@ export async function deleteTask(dataSource: DataSource, ownerId: string, taskId
         [now, now, taskId],
     )
     await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'delete', actorId: ownerId })
+    await materializeRemindersForTask(dataSource, taskId)
 }
 
 export async function restoreTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskDto> {
@@ -516,6 +521,7 @@ export async function restoreTask(dataSource: DataSource, ownerId: string, taskI
         actorId: ownerId,
         payload: restored,
     })
+    await materializeRemindersForTask(dataSource, taskId)
     return restored
 }
 

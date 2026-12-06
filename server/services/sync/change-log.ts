@@ -1,6 +1,6 @@
 import type { DataSource, EntityManager } from 'typeorm'
 
-export type ChangeEntity = 'list' | 'list_group' | 'task' | 'step' | 'tag'
+export type ChangeEntity = 'list' | 'list_group' | 'task' | 'step' | 'tag' | 'reminder'
 export type ChangeOp = 'create' | 'update' | 'delete' | 'restore'
 
 interface ChangeInput {

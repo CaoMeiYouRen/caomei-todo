@@ -1,0 +1,275 @@
+import { createError } from 'h3'
+import type { DataSource } from 'typeorm'
+import type { ReminderDto } from '../../../shared/types/reminders'
+import type { CreateReminderInput, UpdateReminderInput } from '../../../shared/validation/reminders'
+import { uuidv7 } from '../../utils/id'
+import { logChange } from '../sync/change-log'
+import { parseReminderChannels, serializeReminderChannels } from './channels'
+import { materializeRemindersForTask, type ReminderRow } from './materialize'
+
+interface OwnedTaskRow {
+    id: string
+    owner_id: string
+    assignee_type: string | null
+    assignee_id: string | null
+}
+
+export interface ReminderReceiver {
+    userId: string
+    source: 'assignee' | 'owner'
+}
+
+function notFound(message: string): never {
+    throw createError({ statusCode: 404, statusMessage: message })
+}
+
+function badRequest(message: string): never {
+    throw createError({ statusCode: 400, statusMessage: message })
+}
+
+function nowIso(): string {
+    return new Date().toISOString()
+}
+
+function normalizeNullableTimestamp(value: string | null | undefined): string | null {
+    if (value === null || value === undefined) {
+        return null
+    }
+    return new Date(value).toISOString()
+}
+
+function assertAnchor(anchor: string, offsetSeconds: number | null, absoluteAt: string | null): void {
+    if (anchor === 'absolute') {
+        if (!absoluteAt) {
+            badRequest('绝对时间提醒需要 absoluteAt')
+        }
+        if (offsetSeconds !== null) {
+            badRequest('绝对时间提醒不能设置偏移量')
+        }
+        return
+    }
+    if (offsetSeconds === null) {
+        badRequest('相对提醒需要 offsetSeconds')
+    }
+    if (absoluteAt) {
+        badRequest('相对提醒不能设置绝对时间')
+    }
+}
+
+export function mapReminder(row: ReminderRow): ReminderDto {
+    return {
+        id: row.id,
+        taskId: row.task_id,
+        anchor: row.anchor,
+        offsetSeconds: row.offset_seconds === null ? null : Number(row.offset_seconds),
+        absoluteAt: row.absolute_at,
+        channels: parseReminderChannels(row.channels),
+        escalateAfterSeconds: Number(row.escalate_after_seconds ?? 300),
+        enabled: Boolean(row.enabled),
+        createdAt: row.created_at ?? '',
+        updatedAt: row.updated_at ?? '',
+    }
+}
+
+async function selectOwnedTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<OwnedTaskRow> {
+    const rows = await dataSource.query(
+        `SELECT t.id, l.owner_id, t.assignee_type, t.assignee_id
+         FROM tasks t
+         JOIN lists l ON l.id = t.list_id
+         WHERE t.id = ? AND l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
+        [taskId, ownerId],
+    ) as OwnedTaskRow[]
+    const row = rows[0]
+    if (!row) {
+        notFound('任务不存在')
+    }
+    return row
+}
+
+async function selectReminder(dataSource: DataSource, reminderId: string): Promise<ReminderDto> {
+    const rows = await dataSource.query(
+        `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, escalate_after_seconds, enabled,
+                created_at, updated_at
+         FROM reminders WHERE id = ?`,
+        [reminderId],
+    ) as ReminderRow[]
+    const row = rows[0]
+    if (!row) {
+        notFound('提醒不存在')
+    }
+    return mapReminder(row)
+}
+
+async function selectOwnedReminder(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+    reminderId: string,
+): Promise<ReminderRow> {
+    const rows = await dataSource.query(
+        `SELECT r.id, r.task_id, r.anchor, r.offset_seconds, r.absolute_at, r.channels,
+                r.escalate_after_seconds, r.enabled, r.created_at, r.updated_at
+         FROM reminders r
+         JOIN tasks t ON t.id = r.task_id
+         JOIN lists l ON l.id = t.list_id
+         WHERE r.id = ? AND r.task_id = ? AND l.owner_id = ?
+           AND r.enabled = 1 AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
+        [reminderId, taskId, ownerId],
+    ) as ReminderRow[]
+    const row = rows[0]
+    if (!row) {
+        notFound('提醒不存在')
+    }
+    return row
+}
+
+export async function listReminders(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+): Promise<ReminderDto[]> {
+    await selectOwnedTask(dataSource, ownerId, taskId)
+    const rows = await dataSource.query(
+        `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, escalate_after_seconds, enabled,
+                created_at, updated_at
+         FROM reminders WHERE task_id = ? AND enabled = 1
+         ORDER BY created_at ASC`,
+        [taskId],
+    ) as ReminderRow[]
+    return rows.map(mapReminder)
+}
+
+export async function createReminder(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+    input: CreateReminderInput,
+): Promise<ReminderDto> {
+    await selectOwnedTask(dataSource, ownerId, taskId)
+    const absoluteAt = normalizeNullableTimestamp(input.absoluteAt)
+    assertAnchor(input.anchor, input.offsetSeconds ?? null, absoluteAt)
+    const id = uuidv7()
+    const now = nowIso()
+    await dataSource.query(
+        `INSERT INTO reminders (id, task_id, anchor, offset_seconds, absolute_at, channels,
+                                escalate_after_seconds, enabled, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+            id,
+            taskId,
+            input.anchor,
+            input.offsetSeconds ?? null,
+            absoluteAt,
+            serializeReminderChannels(input.channels),
+            input.escalateAfterSeconds,
+            (input.enabled ?? true) ? 1 : 0,
+            now,
+            now,
+        ],
+    )
+    const created = await selectReminder(dataSource, id)
+    await logChange(dataSource, {
+        entity: 'reminder',
+        entityId: id,
+        op: 'create',
+        actorId: ownerId,
+        payload: created,
+    })
+    await materializeRemindersForTask(dataSource, taskId)
+    return created
+}
+
+export async function updateReminder(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+    reminderId: string,
+    input: UpdateReminderInput,
+): Promise<ReminderDto> {
+    const existing = await selectOwnedReminder(dataSource, ownerId, taskId, reminderId)
+    const anchor = input.anchor ?? existing.anchor
+    const offsetSeconds = input.offsetSeconds === undefined
+        ? existing.offset_seconds
+        : input.offsetSeconds
+    const absoluteAt = input.absoluteAt === undefined
+        ? existing.absolute_at
+        : normalizeNullableTimestamp(input.absoluteAt)
+    assertAnchor(anchor, offsetSeconds, absoluteAt)
+    const channels = input.channels ?? parseReminderChannels(existing.channels)
+    const escalateAfterSeconds = input.escalateAfterSeconds
+        ?? Number(existing.escalate_after_seconds ?? 300)
+    const enabled = input.enabled ?? Boolean(existing.enabled)
+    await dataSource.query(
+        `UPDATE reminders
+         SET anchor = ?, offset_seconds = ?, absolute_at = ?, channels = ?,
+             escalate_after_seconds = ?, enabled = ?, updated_at = ?
+         WHERE id = ?`,
+        [
+            anchor,
+            offsetSeconds,
+            absoluteAt,
+            serializeReminderChannels(channels),
+            escalateAfterSeconds,
+            enabled ? 1 : 0,
+            nowIso(),
+            reminderId,
+        ],
+    )
+    const updated = await selectReminder(dataSource, reminderId)
+    await logChange(dataSource, {
+        entity: 'reminder',
+        entityId: reminderId,
+        op: 'update',
+        actorId: ownerId,
+        payload: updated,
+    })
+    await materializeRemindersForTask(dataSource, taskId)
+    return updated
+}
+
+/**
+ * 提醒采用 enabled = 0 软删除：保留投递历史，pending fire 由重算取消。
+ */
+export async function deleteReminder(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+    reminderId: string,
+): Promise<void> {
+    const existing = await selectOwnedReminder(dataSource, ownerId, taskId, reminderId)
+    await dataSource.query(
+        'UPDATE reminders SET enabled = 0, updated_at = ? WHERE id = ?',
+        [nowIso(), existing.id],
+    )
+    await logChange(dataSource, {
+        entity: 'reminder',
+        entityId: reminderId,
+        op: 'delete',
+        actorId: ownerId,
+    })
+    await materializeRemindersForTask(dataSource, taskId)
+}
+
+/**
+ * 人类 assignee 优先；assignee 是 agent 或为空时回退到列表 owner。
+ */
+export async function resolveReminderReceiver(
+    dataSource: DataSource,
+    taskId: string,
+): Promise<ReminderReceiver> {
+    const rows = await dataSource.query(
+        `SELECT t.assignee_type, t.assignee_id, l.owner_id
+         FROM tasks t
+         JOIN lists l ON l.id = t.list_id
+         WHERE t.id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
+        [taskId],
+    ) as Array<{ assignee_type: string | null, assignee_id: string | null, owner_id: string }>
+    const row = rows[0]
+    if (!row) {
+        notFound('任务不存在')
+    }
+    if (row.assignee_type === 'user' && row.assignee_id) {
+        return { userId: row.assignee_id, source: 'assignee' }
+    }
+    return { userId: row.owner_id, source: 'owner' }
+}

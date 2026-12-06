@@ -2,7 +2,7 @@ import type { TaskDto } from './tasks'
 import type { TodoListSummary } from './lists'
 import type { TagDto } from './tags'
 
-export type SyncEntity = 'task' | 'list' | 'step' | 'tag' | 'list_group'
+export type SyncEntity = 'task' | 'list' | 'step' | 'tag' | 'list_group' | 'reminder'
 export type SyncOpType = 'create' | 'update' | 'delete' | 'restore'
 
 export interface SyncChange {
