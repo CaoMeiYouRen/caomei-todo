@@ -20,6 +20,18 @@ export default defineNuxtConfig({
         registerType: 'autoUpdate',
         manifest: false,
     },
+    css: ['~/assets/styles/main.scss'],
+    app: {
+        head: {
+            htmlAttrs: { lang: 'zh-CN' },
+            viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+            script: [
+                {
+                    innerHTML: `(function(){try{var m=localStorage.getItem('caomei-todo-theme')||'auto';var d=m==='dark'||(m==='auto'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})()`,
+                },
+            ],
+        },
+    },
     eslint: {
         config: {
             standalone: false,

@@ -33,7 +33,8 @@ describe('env schema', () => {
     })
 
     it('缺少 SESSION_SECRET 时失败', () => {
-        const { SESSION_SECRET: _ignored, ...withoutSecret } = valid
+        const withoutSecret: Record<string, unknown> = { ...valid }
+        delete withoutSecret.SESSION_SECRET
         expect(() => parseEnv(withoutSecret)).toThrow('SESSION_SECRET')
     })
 })
