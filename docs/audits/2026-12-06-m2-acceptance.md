@@ -21,7 +21,7 @@
 | --- | --- |
 | `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、144 个单测、构建 |
 | `pnpm test` | 24 个测试文件、144 个用例通过 |
-| `pnpm test:e2e --grep "提醒"` | 8 passed / 1 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页通道覆盖 Chromium / Firefox / mobile-chromium |
+| `pnpm test:e2e` | 52 passed / 17 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页覆盖 Chromium / Firefox / mobile-chromium，WebKit 设置页用例跳过 |
 | `pnpm test:visual` | 3 passed；提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗 10 张，设置页 390 / 1440 亮暗 4 张 |
 | 数据库 | 测试使用 SQLite 内存库与 WAL 临时库；无真实 VAPID / 外部通道凭据 |
 | 浏览器 | 尚未执行 Chrome 手机端模拟通知 |
