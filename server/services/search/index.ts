@@ -3,6 +3,7 @@ import type { SearchResponse } from '../../../shared/types/search'
 import type { TodoListSummary } from '../../../shared/types/lists'
 import type { SmartTaskDto } from '../../../shared/types/smart-lists'
 import { listStepsForTasks, mapTask, type TaskRow } from '../tasks'
+import { listTagsForTasks } from '../tags'
 
 interface SmartTaskRow extends TaskRow {
     list_name: string
@@ -76,9 +77,13 @@ export async function search(
             pattern,
         ],
     )
-    const steps = await listStepsForTasks(dataSource, taskRows.map((row) => row.id))
+    const taskIds = taskRows.map((row) => row.id)
+    const [steps, tags] = await Promise.all([
+        listStepsForTasks(dataSource, taskIds),
+        listTagsForTasks(dataSource, taskIds),
+    ])
     const tasks: SmartTaskDto[] = taskRows.map((row) => ({
-        ...mapTask(row, steps.get(row.id) ?? []),
+        ...mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []),
         listName: row.list_name,
         listIcon: row.list_icon,
         listColor: row.list_color,

@@ -140,9 +140,12 @@ describe('任务服务', () => {
         expect((await listTasks(dataSource, 'user-1', defaultListId)).map((task) => task.title))
             .toEqual(['Alpha', 'Bravo', 'Charlie'])
 
+        await dataSource.query('UPDATE tasks SET created_at = ? WHERE id = ?', ['2026-01-01T00:00:00.000Z', taskA.id])
+        await dataSource.query('UPDATE tasks SET created_at = ? WHERE id = ?', ['2026-01-02T00:00:00.000Z', taskB.id])
+        await dataSource.query('UPDATE tasks SET created_at = ? WHERE id = ?', ['2026-01-03T00:00:00.000Z', taskC.id])
         await updateList(dataSource, 'user-1', defaultListId, { sortMode: 'created' })
         expect((await listTasks(dataSource, 'user-1', defaultListId)).map((task) => task.id))
-            .toEqual([taskC.id, taskA.id, taskB.id])
+            .toEqual([taskC.id, taskB.id, taskA.id])
     })
 
     it('手动排序持久化，非 manual 模式拒绝重排', async () => {

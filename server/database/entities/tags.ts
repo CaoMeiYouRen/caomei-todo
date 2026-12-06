@@ -5,6 +5,7 @@ export interface Tag {
     ownerId: string
     name: string
     color: string | null
+    deletedAt: string | null
 }
 
 export interface TaskTag {
@@ -20,6 +21,7 @@ export const TagSchema = new EntitySchema<Tag>({
         ownerId: { type: 'text', name: 'owner_id' },
         name: { type: 'text' },
         color: { type: 'text', nullable: true },
+        deletedAt: { type: 'text', name: 'deleted_at', nullable: true },
     },
     uniques: [
         { name: 'uq_tags_owner_name', columns: ['ownerId', 'name'] },

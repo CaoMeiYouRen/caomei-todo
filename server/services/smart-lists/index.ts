@@ -2,6 +2,7 @@ import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
 import type { SmartListCounts, SmartListKey, SmartTaskDto } from '../../../shared/types/smart-lists'
 import { listStepsForTasks, mapTask, type TaskRow } from '../tasks'
+import { listTagsForTasks } from '../tags'
 
 interface SmartTaskRow extends TaskRow {
     list_name: string
@@ -109,9 +110,13 @@ export async function listSmartTasks(
          ORDER BY ${orderFor(key)}`,
         params,
     )
-    const steps = await listStepsForTasks(dataSource, rows.map((row) => row.id))
+    const taskIds = rows.map((row) => row.id)
+    const [steps, tags] = await Promise.all([
+        listStepsForTasks(dataSource, taskIds),
+        listTagsForTasks(dataSource, taskIds),
+    ])
     return rows.map((row) => ({
-        ...mapTask(row, steps.get(row.id) ?? []),
+        ...mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []),
         listName: row.list_name,
         listIcon: row.list_icon,
         listColor: row.list_color,

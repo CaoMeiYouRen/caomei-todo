@@ -1,3 +1,5 @@
+import type { TagDto } from './tags'
+
 /**
  * 任务与步骤 API 的跨端类型。
  */
@@ -31,4 +33,5 @@ export interface TaskDto {
     updatedAt: string
     completedAt: string | null
     steps: TaskStepDto[]
+    tags: TagDto[]
 }

@@ -2,7 +2,9 @@ import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
 import type { CreateStepInput, CreateTaskInput, UpdateStepInput, UpdateTaskInput } from '../../../shared/validation/tasks'
 import type { TaskDto, TaskStepDto, TaskStatus } from '../../../shared/types/tasks'
+import type { TagDto } from '../../../shared/types/tags'
 import { uuidv7 } from '../../utils/id'
+import { listTagsForTasks } from '../tags'
 
 const SORT_STEP = 1024
 
@@ -64,7 +66,7 @@ function mapStep(row: StepRow): TaskStepDto {
     }
 }
 
-export function mapTask(row: TaskRow, steps: TaskStepDto[]): TaskDto {
+export function mapTask(row: TaskRow, steps: TaskStepDto[], tags: TagDto[] = []): TaskDto {
     return {
         id: row.id,
         listId: row.list_id,
@@ -85,6 +87,7 @@ export function mapTask(row: TaskRow, steps: TaskStepDto[]): TaskDto {
         updatedAt: row.updated_at,
         completedAt: row.completed_at,
         steps,
+        tags,
     }
 }
 
@@ -169,14 +172,20 @@ export async function listTasks(dataSource: DataSource, ownerId: string, listId:
          ORDER BY ${taskOrder(modeRows[0]?.sort_mode ?? 'manual')}`,
         [listId, ownerId],
     )
-    const steps = await listStepsForTasks(dataSource, rows.map((row) => row.id))
-    return rows.map((row) => mapTask(row, steps.get(row.id) ?? []))
+    const [steps, tags] = await Promise.all([
+        listStepsForTasks(dataSource, rows.map((row) => row.id)),
+        listTagsForTasks(dataSource, rows.map((row) => row.id)),
+    ])
+    return rows.map((row) => mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []))
 }
 
 export async function getTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskDto> {
     const row = await selectOwnedTask(dataSource, ownerId, taskId)
-    const steps = await listStepsForTasks(dataSource, [row.id])
-    return mapTask(row, steps.get(row.id) ?? [])
+    const [steps, tags] = await Promise.all([
+        listStepsForTasks(dataSource, [row.id]),
+        listTagsForTasks(dataSource, [row.id]),
+    ])
+    return mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? [])
 }
 
 export async function createTask(
