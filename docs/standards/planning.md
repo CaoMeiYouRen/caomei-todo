@@ -1,6 +1,6 @@
 # 规划规范
 
-> 版本：v2.0 │ 日期：2026-12-06
+> 版本：v2.1 │ 日期：2026-12-06
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
@@ -90,7 +90,7 @@
 ## 9. 本项目当前映射
 
 - M0–M5 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段（M0 剩余）：`docs/plan/todo.md`。
+- 当前阶段（M2 提醒）：`docs/plan/todo.md`。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`（当前为空）。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0 / M1 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。

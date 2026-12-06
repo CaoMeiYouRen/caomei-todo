@@ -21,7 +21,7 @@
 | B12 | MCP server（stdio + HTTP） | 3 | 2 | 暂缓 | M3 范围；先完成 REST API | 待决策 |
 | B13 | en-US 文案与长文案回归 | 3 | 2 | 计划 | 一期 zh / en；M5 同步，M0 先保证不溢出 | 待决策 |
 | B14 | caomei-ui 小版本升级窗口 | 3 | 2 | 计划 | 1.x 迭代快；每次读 release notes 并重采基线 | 待决策 |
-| B15 | SQLite 备份 / 恢复演练 | 4 | 2 | 计划 | 架构约束：必须 `.backup` / `VACUUM INTO`；M2 前 | 待决策 |
+| B15 | SQLite 备份 / 恢复演练 | 4 | 2 | 计划 | 架构约束：必须 `.backup` / `VACUUM INTO`；M2 前建议，用户裁定保持 Backlog | 待决策 |
 | B16 | CalDAV VTODO | 2 | 1 | 暂缓 | 先 ICS 导出；M4 评估 | 待决策 |
 
 ## 长期主线

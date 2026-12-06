@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.4 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.5 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -115,6 +115,8 @@ M5 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 ## 5. M2 提醒
 
 **目标**：手机关屏准时收到；桌面在浏览器运行时收到；重启与多实例不重复。
+
+> 当前执行明细见 [当前阶段待办](../plan/todo.md)；未授权候选见 [Backlog](../plan/backlog.md)。
 
 **范围**
 
