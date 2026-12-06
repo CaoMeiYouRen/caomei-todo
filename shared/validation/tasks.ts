@@ -72,6 +72,10 @@ export const updateStepSchema = z.object({
     sortOrder: sortOrderSchema.optional(),
 }).refine((value) => Object.values(value).some((item) => item !== undefined), '至少提供一个字段')
 
+export const reorderTasksSchema = z.object({
+    taskIds: z.array(z.string().trim().min(1)).max(1000, '一次最多排序 1000 个任务'),
+})
+
 export type CreateTaskInput = z.infer<typeof createTaskSchema>
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>
 export type CreateStepInput = z.infer<typeof createStepSchema>

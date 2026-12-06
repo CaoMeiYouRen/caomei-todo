@@ -1,7 +1,7 @@
 import { createError } from 'h3'
 import type { DataSource, EntityManager } from 'typeorm'
 import type { CreateListGroupInput, CreateListInput, UpdateListGroupInput, UpdateListInput } from '../../../shared/validation/lists'
-import type { ListsResponse, TodoListGroup, TodoListSummary } from '../../../shared/types/lists'
+import type { ListSortMode, ListsResponse, TodoListGroup, TodoListSummary } from '../../../shared/types/lists'
 import { uuidv7 } from '../../utils/id'
 
 const DEFAULT_LIST_NAME = '任务'
@@ -14,6 +14,7 @@ interface ListRow {
     icon: string | null
     group_id: string | null
     sort_order: number
+    sort_mode: string
     version: number
     total_tasks: number
     incomplete_tasks: number
@@ -77,6 +78,7 @@ function mapList(row: ListRow): TodoListSummary {
         icon: row.icon,
         groupId: row.group_id ?? null,
         sortOrder: Number(row.sort_order),
+        sortMode: (row.sort_mode as ListSortMode) ?? 'manual',
         version: Number(row.version),
         totalTasks: Number(row.total_tasks),
         incompleteTasks: Number(row.incomplete_tasks),
@@ -93,10 +95,10 @@ function mapGroup(row: GroupRow): TodoListGroup {
 
 async function selectLists(dataSource: DataSource, ownerId: string): Promise<TodoListSummary[]> {
     const rows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.version,
+        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
                 (SELECT COUNT(*) FROM tasks t
-                  WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status <> 'done') AS incomplete_tasks
+                  WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status NOT IN ('done', 'cancelled')) AS incomplete_tasks
          FROM lists l
          WHERE l.owner_id = ? AND l.deleted_at IS NULL
          ORDER BY l.sort_order ASC, l.created_at ASC`,
@@ -129,10 +131,10 @@ export async function listLists(dataSource: DataSource, ownerId: string): Promis
 
 export async function getList(dataSource: DataSource, ownerId: string, listId: string): Promise<TodoListSummary> {
     const rows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.version,
+        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
                 (SELECT COUNT(*) FROM tasks t
-                  WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status <> 'done') AS incomplete_tasks
+                  WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status NOT IN ('done', 'cancelled')) AS incomplete_tasks
          FROM lists l
          WHERE l.id = ? AND l.owner_id = ? AND l.deleted_at IS NULL`,
         [listId, ownerId],
@@ -162,8 +164,8 @@ export async function createList(dataSource: DataSource, ownerId: string, input:
     const now = nowIso()
     const sortOrder = await nextSortOrder(dataSource, 'lists', ownerId)
     await dataSource.query(
-        `INSERT INTO lists (id, owner_id, group_id, name, color, icon, sort_order, version, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
+        `INSERT INTO lists (id, owner_id, group_id, name, color, icon, sort_order, sort_mode, version, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 0, ?, ?, NULL)`,
         [id, ownerId, input.groupId ?? null, input.name, input.color ?? null, input.icon ?? null, sortOrder, now, now],
     )
     return getList(dataSource, ownerId, id)
@@ -199,6 +201,9 @@ export async function updateList(
     }
     if (input.sortOrder !== undefined) {
         assign('sort_order', input.sortOrder)
+    }
+    if (input.sortMode !== undefined) {
+        assign('sort_mode', input.sortMode)
     }
     assign('updated_at', nowIso())
     fields.push('version = version + 1')

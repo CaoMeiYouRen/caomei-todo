@@ -18,6 +18,7 @@ export interface TodoList {
     color: string | null
     icon: string | null
     sortOrder: number
+    sortMode: string
     version: number
     createdAt: string
     updatedAt: string
@@ -52,6 +53,7 @@ export const TodoListSchema = new EntitySchema<TodoList>({
         color: { type: 'text', nullable: true },
         icon: { type: 'text', nullable: true },
         sortOrder: { type: 'integer', name: 'sort_order', default: 0 },
+        sortMode: { type: 'text', name: 'sort_mode', default: 'manual' },
         version: { type: 'integer', default: 0 },
         createdAt: { type: 'text', name: 'created_at' },
         updatedAt: { type: 'text', name: 'updated_at' },

@@ -138,16 +138,35 @@ async function selectOwnedTask(
     return row
 }
 
+function taskOrder(mode: string): string {
+    switch (mode) {
+        case 'due':
+            return '(t.due_at IS NULL) ASC, t.due_at ASC, t.sort_order ASC'
+        case 'importance':
+            return 't.importance DESC, t.sort_order ASC, t.created_at ASC'
+        case 'alpha':
+            return 't.title ASC, t.created_at ASC'
+        case 'created':
+            return 't.created_at DESC, t.sort_order ASC'
+        default:
+            return 't.sort_order ASC, t.created_at ASC'
+    }
+}
+
 /**
  * 列表内任务（含未删除步骤）；已完成与未完成都由调用方按 status 分组。
  */
 export async function listTasks(dataSource: DataSource, ownerId: string, listId: string): Promise<TaskDto[]> {
     await assertListOwned(dataSource, ownerId, listId)
+    const modeRows: Array<{ sort_mode: string }> = await dataSource.query(
+        'SELECT sort_mode FROM lists WHERE id = ? AND owner_id = ? AND deleted_at IS NULL',
+        [listId, ownerId],
+    )
     const rows: TaskRow[] = await dataSource.query(
         `SELECT t.* FROM tasks t
          JOIN lists l ON l.id = t.list_id
          WHERE t.list_id = ? AND l.owner_id = ? AND t.deleted_at IS NULL
-         ORDER BY t.sort_order ASC, t.created_at ASC`,
+         ORDER BY ${taskOrder(modeRows[0]?.sort_mode ?? 'manual')}`,
         [listId, ownerId],
     )
     const steps = await listStepsForTasks(dataSource, rows.map((row) => row.id))
@@ -306,6 +325,51 @@ async function selectOwnedStep(
         notFound('步骤不存在')
     }
     return row
+}
+
+/**
+ * 手动排序：按传入顺序重写 sort_order；仅 manual 模式允许。
+ */
+export async function reorderTasks(
+    dataSource: DataSource,
+    ownerId: string,
+    listId: string,
+    taskIds: string[],
+): Promise<void> {
+    const listRows: Array<{ sort_mode: string }> = await dataSource.query(
+        'SELECT sort_mode FROM lists WHERE id = ? AND owner_id = ? AND deleted_at IS NULL',
+        [listId, ownerId],
+    )
+    if (!listRows[0]) {
+        notFound('列表不存在')
+    }
+    if ((listRows[0]?.sort_mode ?? 'manual') !== 'manual') {
+        badRequest('仅手动排序模式支持拖拽排序')
+    }
+    if (new Set(taskIds).size !== taskIds.length) {
+        badRequest('任务顺序包含重复项')
+    }
+    if (taskIds.length === 0) {
+        return
+    }
+    const placeholders = taskIds.map(() => '?').join(', ')
+    const rows: Array<{ id: string }> = await dataSource.query(
+        `SELECT id FROM tasks WHERE list_id = ? AND deleted_at IS NULL AND id IN (${placeholders})`,
+        [listId, ...taskIds],
+    )
+    if (rows.length !== taskIds.length) {
+        badRequest('任务顺序包含不属于该列表的任务')
+    }
+    const now = nowIso()
+    await dataSource.transaction(async (manager) => {
+        for (const [index, taskId] of taskIds.entries()) {
+            await manager.query(
+                `UPDATE tasks SET sort_order = ?, updated_at = ?, version = version + 1
+                 WHERE id = ? AND list_id = ?`,
+                [(index + 1) * SORT_STEP, now, taskId, listId],
+            )
+        }
+    })
 }
 
 export async function createStep(

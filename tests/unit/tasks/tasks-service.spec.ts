@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDataSource } from '../../../server/database'
-import { createList, listLists } from '../../../server/services/lists'
+import { createList, listLists, updateList } from '../../../server/services/lists'
 import {
     createStep,
     createTask,
@@ -9,6 +9,7 @@ import {
     deleteTask,
     getTask,
     listTasks,
+    reorderTasks,
     restoreTask,
     updateStep,
     updateTask,
@@ -112,6 +113,50 @@ describe('任务服务', () => {
             [first.id],
         )
         expect(rows[0]?.deleted_at).toBeTruthy()
+    })
+
+    it('按列表排序模式返回任务', async () => {
+        const taskA = await createTask(dataSource, 'user-1', defaultListId, {
+            title: 'Bravo',
+            dueAt: '2026-12-10T00:00:00.000Z',
+        })
+        const taskB = await createTask(dataSource, 'user-1', defaultListId, {
+            title: 'Alpha',
+            importance: 1,
+        })
+        const taskC = await createTask(dataSource, 'user-1', defaultListId, {
+            title: 'Charlie',
+            dueAt: '2026-12-08T00:00:00.000Z',
+        })
+
+        await updateList(dataSource, 'user-1', defaultListId, { sortMode: 'due' })
+        expect((await listTasks(dataSource, 'user-1', defaultListId)).map((task) => task.id))
+            .toEqual([taskC.id, taskA.id, taskB.id])
+
+        await updateList(dataSource, 'user-1', defaultListId, { sortMode: 'importance' })
+        expect((await listTasks(dataSource, 'user-1', defaultListId))[0]?.id).toBe(taskB.id)
+
+        await updateList(dataSource, 'user-1', defaultListId, { sortMode: 'alpha' })
+        expect((await listTasks(dataSource, 'user-1', defaultListId)).map((task) => task.title))
+            .toEqual(['Alpha', 'Bravo', 'Charlie'])
+
+        await updateList(dataSource, 'user-1', defaultListId, { sortMode: 'created' })
+        expect((await listTasks(dataSource, 'user-1', defaultListId)).map((task) => task.id))
+            .toEqual([taskC.id, taskA.id, taskB.id])
+    })
+
+    it('手动排序持久化，非 manual 模式拒绝重排', async () => {
+        const first = await createTask(dataSource, 'user-1', defaultListId, { title: '第一' })
+        const second = await createTask(dataSource, 'user-1', defaultListId, { title: '第二' })
+        await reorderTasks(dataSource, 'user-1', defaultListId, [second.id, first.id])
+        expect((await listTasks(dataSource, 'user-1', defaultListId)).map((task) => task.id))
+            .toEqual([second.id, first.id])
+
+        await updateList(dataSource, 'user-1', defaultListId, { sortMode: 'alpha' })
+        await expect(reorderTasks(dataSource, 'user-1', defaultListId, [first.id, second.id]))
+            .rejects.toMatchObject({ statusCode: 400 })
+        await expect(reorderTasks(dataSource, 'user-1', defaultListId, [first.id, first.id]))
+            .rejects.toMatchObject({ statusCode: 400 })
     })
 
     it('拒绝为他人任务添加步骤', async () => {

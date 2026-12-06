@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm'
 import type { SearchResponse } from '../../../shared/types/search'
+import type { TodoListSummary } from '../../../shared/types/lists'
 import type { SmartTaskDto } from '../../../shared/types/smart-lists'
 import { listStepsForTasks, mapTask, type TaskRow } from '../tasks'
 
@@ -16,6 +17,7 @@ interface ListRow {
     icon: string | null
     group_id: string | null
     sort_order: number
+    sort_mode: string
     version: number
     total_tasks: number
     incomplete_tasks: number
@@ -83,10 +85,10 @@ export async function search(
     }))
 
     const listRows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.version,
+        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
                 (SELECT COUNT(*) FROM tasks t
-                  WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status <> 'done') AS incomplete_tasks
+                  WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status NOT IN ('done', 'cancelled')) AS incomplete_tasks
          FROM lists l
          WHERE l.owner_id = ? AND l.deleted_at IS NULL AND l.name LIKE ? ESCAPE '\\'
          ORDER BY l.sort_order ASC, l.created_at ASC`,
@@ -102,6 +104,7 @@ export async function search(
             icon: row.icon,
             groupId: row.group_id ?? null,
             sortOrder: Number(row.sort_order),
+            sortMode: (row.sort_mode as TodoListSummary['sortMode']) ?? 'manual',
             version: Number(row.version),
             totalTasks: Number(row.total_tasks),
             incompleteTasks: Number(row.incomplete_tasks),

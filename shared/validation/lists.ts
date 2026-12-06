@@ -37,6 +37,7 @@ export const updateListSchema = z.object({
     icon: iconSchema.optional(),
     groupId: listGroupIdSchema.optional(),
     sortOrder: sortOrderSchema.optional(),
+    sortMode: z.enum(['manual', 'due', 'importance', 'alpha', 'created']).optional(),
 }).refine((value) => Object.values(value).some((item) => item !== undefined), '至少提供一个字段')
 
 export const createListGroupSchema = z.object({
