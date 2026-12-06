@@ -82,8 +82,8 @@ export function usePushSubscription() {
         }
         state.value.permission = Notification.permission
         try {
-            const registration = await getPushRegistration()
-            state.value.subscribed = Boolean(await registration.pushManager.getSubscription())
+            const registration = await navigator.serviceWorker.getRegistration('/push/')
+            state.value.subscribed = Boolean(registration && await registration.pushManager.getSubscription())
         } catch {
             state.value.subscribed = false
         }
@@ -143,8 +143,8 @@ export function usePushSubscription() {
             if (!isSupported()) {
                 return
             }
-            const registration = await getPushRegistration()
-            const subscription = await registration.pushManager.getSubscription()
+            const registration = await navigator.serviceWorker.getRegistration('/push/')
+            const subscription = await registration?.pushManager.getSubscription()
             if (subscription) {
                 await $fetch('/api/push/subscriptions', {
                     method: 'DELETE',
