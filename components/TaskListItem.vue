@@ -60,8 +60,13 @@
             @click="emit('open')"
         >
             <span class="task-item__title">{{ task.title }}</span>
-            <span v-if="stepsLabel || dueLabel || hasNotes || listName" class="task-item__meta">
+            <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length" class="task-item__meta">
                 <span v-if="listName" class="task-item__list">{{ listName }}</span>
+                <span
+                    v-for="tag in task.tags.slice(0, 2)"
+                    :key="tag.id"
+                    class="task-item__tag"
+                >#{{ tag.name }}</span>
                 <span v-if="stepsLabel" class="task-item__chip">
                     <svg
                         viewBox="0 0 24 24"
@@ -272,6 +277,14 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
     display: inline-flex;
     align-items: center;
     gap: 3px;
+}
+
+.task-item__tag {
+    max-width: 100px;
+    overflow: hidden;
+    color: var(--caomei-color-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .task-item__list {

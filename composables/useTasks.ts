@@ -1,4 +1,5 @@
 import type { TaskDto, TaskStepDto } from '~~/shared/types/tasks'
+import type { TagDto } from '~~/shared/types/tags'
 import type { CreateTaskInput, UpdateTaskInput } from '~~/shared/validation/tasks'
 
 interface TaskMutationPatch extends UpdateTaskInput {
@@ -172,6 +173,17 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
         }
     }
 
+    async function setTags(tagIds: string[]): Promise<TagDto[]> {
+        const tags = await requestFetch<TagDto[]>(`/api/tasks/${taskIdValue.value}/tags`, {
+            method: 'PUT',
+            body: { tagIds },
+        })
+        if (task.value) {
+            task.value = { ...task.value, tags }
+        }
+        return tags
+    }
+
     async function remove(): Promise<void> {
         await requestFetch(`/api/tasks/${taskIdValue.value}`, { method: 'DELETE' })
         task.value = null
@@ -187,6 +199,7 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
         addStep,
         updateStep,
         removeStep,
+        setTags,
         remove,
     }
 }

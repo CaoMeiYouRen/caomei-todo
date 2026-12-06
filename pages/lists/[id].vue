@@ -26,8 +26,16 @@
                             @update:model-value="changeSort"
                         />
                     </label>
+                    <label class="list-toolbar__sort">
+                        <span>标签</span>
+                        <CaomeiSelect
+                            :model-value="selectedTagId || 'all'"
+                            :options="tagOptions"
+                            @update:model-value="changeTagFilter"
+                        />
+                    </label>
                     <span class="list-toolbar__hint">
-                        {{ sortMode === 'manual' ? '拖动左侧手柄调整顺序' : '切换为手动排序后可拖拽' }}
+                        {{ sortMode === 'manual' && !selectedTagId ? '拖动左侧手柄调整顺序' : '切换为手动排序后可拖拽' }}
                     </span>
                 </div>
 
@@ -47,7 +55,7 @@
                     role="list"
                 >
                     <CaomeiDragSort
-                        v-if="sortMode === 'manual' && incompleteTasks.length"
+                        v-if="sortMode === 'manual' && !selectedTagId && incompleteTasks.length"
                         :model-value="incompleteTasks"
                         :item-key="taskKey"
                         handle=".drag-handle"
@@ -155,8 +163,9 @@ import type { TaskDto } from '~~/shared/types/tasks'
 const route = useRoute()
 const router = useRouter()
 const { lists, refreshing, refresh, updateList } = useLists()
+const { tags: allTags, refresh: refreshTags } = useTags()
 
-await refresh()
+await Promise.all([refresh(), refreshTags()])
 
 const listId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const list = computed(() => lists.value.find((item) => item.id === listId.value))
@@ -173,8 +182,21 @@ const completedCollapsed = ref(true)
 const actionError = ref('')
 const addRow = ref<{ focus: () => void } | null>(null)
 
-const incompleteTasks = computed(() => tasks.value.filter((task) => task.status !== 'done' && task.status !== 'cancelled'))
+const selectedTagId = ref('')
+const allIncompleteTasks = computed(() => tasks.value
+    .filter((task) => task.status !== 'done' && task.status !== 'cancelled'))
+const allCompletedTasks = computed(() => tasks.value
+    .filter((task) => task.status === 'done' || task.status === 'cancelled')
+    .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
+const matchesTag = (task: TaskDto): boolean => !selectedTagId.value
+    || task.tags.some((tag) => tag.id === selectedTagId.value)
+const incompleteTasks = computed(() => allIncompleteTasks.value.filter(matchesTag))
+const completedTasks = computed(() => allCompletedTasks.value.filter(matchesTag))
 const sortMode = computed<ListSortMode>(() => list.value?.sortMode ?? 'manual')
+const tagOptions = computed(() => [
+    { label: '全部标签', value: 'all' },
+    ...allTags.value.map((tag) => ({ label: tag.name, value: tag.id })),
+])
 const sortOptions = [
     { label: '手动', value: 'manual' },
     { label: '到期', value: 'due' },
@@ -182,9 +204,6 @@ const sortOptions = [
     { label: '字母', value: 'alpha' },
     { label: '创建时间', value: 'created' },
 ]
-const completedTasks = computed(() => tasks.value
-    .filter((task) => task.status === 'done' || task.status === 'cancelled')
-    .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
 
 const showDetail = computed(() => isDesktop.value && Boolean(selectedTaskId.value))
 
@@ -217,6 +236,10 @@ useHead(() => ({
 
 function taskKey(task: unknown): string {
     return (task as TaskDto).id
+}
+
+function changeTagFilter(value: string | number | null | undefined): void {
+    selectedTagId.value = typeof value === 'string' && value !== 'all' ? value : ''
 }
 
 async function changeSort(value: string | number | null | undefined): Promise<void> {

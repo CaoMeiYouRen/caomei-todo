@@ -237,6 +237,59 @@
                 </form>
             </section>
 
+            <section class="task-detail__section">
+                <h3>标签</h3>
+                <div class="tag-list">
+                    <span
+                        v-for="tag in task.tags"
+                        :key="tag.id"
+                        class="tag-chip"
+                    >
+                        <span
+                            class="tag-chip__dot"
+                            :style="{background: tag.color || 'var(--caomei-color-text-muted)'}"
+                            aria-hidden="true"
+                        />
+                        {{ tag.name }}
+                        <button
+                            type="button"
+                            class="tag-chip__remove"
+                            :aria-label="`移除标签 ${tag.name}`"
+                            @click="removeTag(tag.id)"
+                        >
+                            ×
+                        </button>
+                    </span>
+                    <span v-if="!task.tags.length" class="tag-list__empty">还没有标签</span>
+                </div>
+                <form class="tag-add" @submit.prevent="submitTag">
+                    <input
+                        v-model="tagDraft"
+                        class="tag-add__input"
+                        type="text"
+                        maxlength="40"
+                        placeholder="添加标签，回车保存"
+                        aria-label="新标签"
+                    >
+                    <CaomeiButton
+                        type="submit"
+                        size="sm"
+                        variant="ghost"
+                        :disabled="!tagDraft.trim()"
+                        :loading="tagSaving"
+                    >
+                        添加
+                    </CaomeiButton>
+                </form>
+                <p
+                    v-if="tagError"
+                    class="task-detail__action-error"
+                    role="alert"
+                >
+                    {{ tagError }}
+                </p>
+            </section>
+
             <label class="task-detail__field">
                 <span>备注</span>
                 <textarea
@@ -334,12 +387,16 @@ const emit = defineEmits<{
     deleted: []
 }>()
 
-const { task, loading, error, load, update, addStep, updateStep, removeStep, remove } = useTaskDetail(() => props.taskId)
+const { task, loading, error, load, update, addStep, updateStep, removeStep, setTags, remove } = useTaskDetail(() => props.taskId)
+const { tags: allTags, refresh: refreshTags, create: createTag } = useTags()
 
 const titleDraft = ref('')
 const notesDraft = ref('')
 const stepDraft = ref('')
 const addingStep = ref(false)
+const tagDraft = ref('')
+const tagSaving = ref(false)
+const tagError = ref('')
 const actionError = ref('')
 const deleteOpen = ref(false)
 const deleteError = ref('')
@@ -359,7 +416,10 @@ watch(task, (value) => {
     notesDraft.value = value?.notes ?? ''
 }, { immediate: true })
 
-onMounted(load)
+onMounted(() => {
+    void load()
+    void refreshTags()
+})
 watch(() => props.taskId, load)
 
 function reportTask(updated: TaskDto): void {
@@ -466,6 +526,41 @@ async function submitStep(): Promise<void> {
         actionError.value = apiErrorMessage(cause)
     } finally {
         addingStep.value = false
+    }
+}
+
+async function submitTag(): Promise<void> {
+    const name = tagDraft.value.trim()
+    if (!name || tagSaving.value || !task.value) {
+        return
+    }
+    tagSaving.value = true
+    tagError.value = ''
+    try {
+        let tag = allTags.value.find((item) => item.name.toLowerCase() === name.toLowerCase())
+        tag ??= await createTag({ name })
+        if (!task.value.tags.some((item) => item.id === tag.id)) {
+            await setTags([...task.value.tags.map((item) => item.id), tag.id])
+            emitTaskSnapshot()
+        }
+        tagDraft.value = ''
+    } catch (cause) {
+        tagError.value = apiErrorMessage(cause)
+    } finally {
+        tagSaving.value = false
+    }
+}
+
+async function removeTag(tagId: string): Promise<void> {
+    if (!task.value) {
+        return
+    }
+    tagError.value = ''
+    try {
+        await setTags(task.value.tags.filter((tag) => tag.id !== tagId).map((tag) => tag.id))
+        emitTaskSnapshot()
+    } catch (cause) {
+        tagError.value = apiErrorMessage(cause)
     }
 }
 
@@ -849,6 +944,82 @@ function formatDateTime(value: string): string {
 }
 
 .step-add__input:focus {
+    border-color: var(--caomei-color-control-border);
+    background: var(--caomei-color-bg);
+    outline: none;
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.tag-chip {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 4px 2px 10px;
+    border: 1px solid var(--caomei-color-control-border);
+    border-radius: 999px;
+    background: var(--caomei-color-bg);
+    font-size: 13px;
+}
+
+.tag-chip__dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+}
+
+.tag-chip__remove {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--caomei-color-text-muted);
+    cursor: pointer;
+    font-size: 16px;
+}
+
+.tag-chip__remove:hover {
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-danger);
+}
+
+.tag-list__empty {
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+}
+
+.tag-add {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.tag-add__input {
+    min-width: 0;
+    min-height: 40px;
+    flex: 1;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--caomei-radius-sm);
+    background: transparent;
+    color: var(--caomei-color-text);
+    font: inherit;
+    font-size: 14px;
+}
+
+.tag-add__input:focus {
     border-color: var(--caomei-color-control-border);
     background: var(--caomei-color-bg);
     outline: none;
