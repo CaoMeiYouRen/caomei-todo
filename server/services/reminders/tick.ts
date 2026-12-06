@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm'
 import { createDefaultDispatcher } from './dispatch'
-import { cleanupExpiredFires } from './maintenance'
+import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
 import type { DispatchResult, FireDispatcher, ReminderFireRow } from './types'
 
@@ -170,6 +170,7 @@ export async function runReminderTick(
     const materialized = await extendReminderWindow(dataSource, now)
     const recovered = await recoverStuckFires(dataSource, now)
     const cleanup = await cleanupExpiredFires(dataSource, now)
+    const staleSubscriptions = await cleanupStaleSubscriptions(dataSource, now)
     const due = await selectDueFires(dataSource, now, limit)
     let claimed = 0
     let sent = 0
@@ -211,7 +212,7 @@ export async function runReminderTick(
         claimed,
         sent,
         failed,
-        cleaned: cleanup.deleted + cleanup.skipped,
+        cleaned: cleanup.deleted + cleanup.skipped + staleSubscriptions,
         recovered,
     }
 }

@@ -68,8 +68,11 @@ export function createWebPushDispatcher(dataSource: DataSource): FireDispatcher 
                     continue
                 }
                 await dataSource.query(
-                    'UPDATE push_subscriptions SET failed_count = failed_count + 1 WHERE id = ?',
-                    [row.id],
+                    `UPDATE push_subscriptions
+                     SET failed_count = failed_count + 1,
+                         disabled_at = CASE WHEN failed_count + 1 >= 5 THEN ? ELSE disabled_at END
+                     WHERE id = ?`,
+                    [new Date().toISOString(), row.id],
                 )
                 retryable = true
                 lastError = error instanceof Error ? error.message : '推送失败'

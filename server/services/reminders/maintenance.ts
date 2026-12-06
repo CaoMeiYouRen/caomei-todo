@@ -11,6 +11,25 @@ export interface CleanupResult {
 }
 
 /**
+ * 30 天未续订的订阅清理；多设备互不影响。
+ */
+export async function cleanupStaleSubscriptions(dataSource: DataSource, now: Date): Promise<number> {
+    const cutoff = new Date(now.getTime() - 30 * DAY_MS).toISOString()
+    const runner = dataSource.createQueryRunner()
+    await runner.connect()
+    try {
+        const result = await runner.query(
+            'DELETE FROM push_subscriptions WHERE last_seen_at < ?',
+            [cutoff],
+            true,
+        ) as { affected?: number }
+        return Number(result.affected ?? 0)
+    } finally {
+        await runner.release()
+    }
+}
+
+/**
  * 过期 pending 标记 skipped；90 天前的终态 fire 清理。
  *
  * 宽限 24 小时，避免 cron 短暂停摆后把本应补发的提醒整批丢掉。

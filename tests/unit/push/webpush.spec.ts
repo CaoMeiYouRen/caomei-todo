@@ -110,6 +110,48 @@ describe('Web Push 投递', () => {
         expect(rows[0]?.failed_count).toBe(1)
     })
 
+    it('同一设备连续失败 5 次后禁用', async () => {
+        await savePushSubscription(dataSource, 'user-1', {
+            endpoint: 'https://push.example.test/failing',
+            keys: { p256dh: 'p256dh', auth: 'auth' },
+        })
+        vi.mocked(sendNotification).mockRejectedValue(new Error('upstream error'))
+        const dispatcher = createWebPushDispatcher(dataSource)
+        const fire = await makeFire()
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            await dispatcher(fire)
+        }
+        const rows = await dataSource.query(
+            'SELECT failed_count, disabled_at FROM push_subscriptions',
+        ) as Array<{ failed_count: number, disabled_at: string | null }>
+        expect(rows[0]?.failed_count).toBe(5)
+        expect(rows[0]?.disabled_at).not.toBeNull()
+    })
+
+    it('404 只删除失效设备，不影响其他订阅', async () => {
+        await savePushSubscription(dataSource, 'user-1', {
+            endpoint: 'https://push.example.test/gone',
+            keys: { p256dh: 'p256dh', auth: 'auth' },
+        })
+        await savePushSubscription(dataSource, 'user-1', {
+            endpoint: 'https://push.example.test/alive',
+            keys: { p256dh: 'p256dh', auth: 'auth' },
+        })
+        vi.mocked(sendNotification).mockImplementation(async (subscription) => {
+            if (subscription.endpoint.includes('gone')) {
+                throw Object.assign(new Error('gone'), { statusCode: 404 })
+            }
+            return {} as never
+        })
+        const fire = await makeFire()
+        const result = await createWebPushDispatcher(dataSource)(fire)
+        expect(result.ok).toBe(true)
+        const rows = await dataSource.query(
+            'SELECT endpoint FROM push_subscriptions',
+        ) as Array<{ endpoint: string }>
+        expect(rows.map((row) => row.endpoint)).toEqual(['https://push.example.test/alive'])
+    })
+
     it('没有订阅时不重试', async () => {
         const fire = await makeFire()
         const result = await createWebPushDispatcher(dataSource)(fire)

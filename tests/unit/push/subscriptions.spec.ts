@@ -2,6 +2,7 @@ import type { DataSource } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataSource } from '../../../server/database'
 import { resetEnvCache } from '../../../shared/validation/env'
+import { cleanupStaleSubscriptions } from '../../../server/services/reminders/maintenance'
 import {
     countPushSubscriptions,
     deletePushSubscription,
@@ -70,6 +71,25 @@ describe('Web Push 订阅', () => {
         expect(await countPushSubscriptions(dataSource, 'user-1')).toBe(1)
         expect(await deletePushSubscription(dataSource, 'user-1', subscription.endpoint)).toBe(true)
         expect(await countPushSubscriptions(dataSource, 'user-1')).toBe(0)
+    })
+
+    it('清理 30 天未续订的订阅，保留近期订阅', async () => {
+        await savePushSubscription(dataSource, 'user-1', subscription)
+        await savePushSubscription(dataSource, 'user-1', {
+            ...subscription,
+            endpoint: 'https://push.example.test/subscription-2',
+        })
+        await dataSource.query(
+            'UPDATE push_subscriptions SET last_seen_at = ? WHERE endpoint = ?',
+            [new Date(Date.now() - 31 * 24 * 60 * 60 * 1000).toISOString(), subscription.endpoint],
+        )
+        await dataSource.query(
+            'UPDATE push_subscriptions SET last_seen_at = ? WHERE endpoint = ?',
+            [new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString(), 'https://push.example.test/subscription-2'],
+        )
+        const deleted = await cleanupStaleSubscriptions(dataSource, new Date())
+        expect(deleted).toBe(1)
+        expect(await countPushSubscriptions(dataSource, 'user-1')).toBe(1)
     })
 })
 
