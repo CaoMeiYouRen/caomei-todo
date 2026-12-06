@@ -43,7 +43,7 @@
 | --- | --- | --- |
 | G-M2-1 / V10 | 通过 | 双实例测试：同一 fire 仅一次投递 |
 | G-M2-1 / V2 | 未运行 | `pnpm reminder:soak` 默认 72 小时，需要已部署实例与 `CRON_SECRET` |
-| G-M2-2 | 未运行 | Chrome DevTools 手机端模拟；点击通知依赖真实 VAPID 订阅 |
+| G-M2-2 | 未通过（环境限制） | 已在 Google Chrome 158 + Xvfb 手机视口尝试：通知权限为「已授权」，但 `pushManager.subscribe` 返回 `Registration failed - permission denied`；容器无系统通知服务。保留 opt-in 脚本 `playwright.push.config.ts` 与 `tests/e2e/push-emulation.spec.ts`，需在真实桌面 Chrome 运行 |
 | G-M2-3 | 待确认 | 候选见 [todo §2.1](../plan/todo.md#21-提醒规则抽查候选) |
 | G-M2-5 | 待执行 | 飞书 / Server 酱 / 邮件 / ntfy 任一真实通道发送 |
 | E1 | 未执行 | 与 Vikunja + CalDAV 对照提醒可靠性、迁移成本、日常手感 |
@@ -59,7 +59,7 @@
 ## 6. 未覆盖边界与残余风险
 
 1. 没有真实 Android / iOS 设备：锁屏样式、系统通知权限、到达率未验证。
-2. 没有真实 VAPID 订阅：Web Push 只在 mock 与 payload 层验证。
+2. 没有真实 VAPID 订阅：Web Push 只在 mock 与 payload 层验证；容器 Chrome 的 push registration 被系统通知服务拒绝，尚未在真实桌面 Chrome 验证。
 3. 没有真实外部通道凭据：push-all-in-one 只在 mock 层验证。
 4. 没有 Chrome 手机端模拟：M2-A1 / M2-A5 不能判通过。
 5. 没有 72 小时 soak：cron 漏触发、进程重启、SQLite 锁竞争未长期验证。
@@ -69,7 +69,7 @@
 ## 7. 下一步
 
 1. 用户确认 10 条提醒规则样本。
-2. 生成 VAPID 与 `ENCRYPTION_KEY`，写入环境变量；在 Chrome 手机端模拟完成订阅与测试提醒。
+2. 生成 VAPID 与 `ENCRYPTION_KEY`，写入环境变量；在**有系统通知服务的桌面 Chrome**运行 `playwright.push.config.ts`，完成订阅与测试提醒。
 3. 启动部署实例，执行 `pnpm reminder:soak` 并保留 72 小时日志。
 4. 用真实外部通道发送一条测试提醒。
 5. 完成 UI 视觉审计与 E1 对照后，再更新 M2-A1 / M2-A5 与 M2 归档。
