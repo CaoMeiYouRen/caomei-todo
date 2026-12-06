@@ -29,7 +29,7 @@
 ### M0.1 依赖与 Nuxt 基线
 
 - **M0.1.1 运行依赖与模块接入（P0）**
-    - 目标：安装 `caomei-ui ^1.6.0`、Pinia、Zod、TypeORM / better-sqlite3、`@vite-pwa/nuxt`、`@playwright/test` 与密码哈希库；Nuxt 配置接入 `caomei-ui/nuxt`、Pinia 与 PWA 模块。
+    - 目标：安装 `caomei-ui ^1.6.0`、Pinia、Zod、TypeORM / better-sqlite3、`@vite-pwa/nuxt`、`@playwright/test` 与 better-auth；Nuxt 配置接入 `caomei-ui/nuxt`、Pinia 与 PWA 模块。
     - 验收：`pnpm typecheck` / `pnpm build` 通过；Nuxt 启动无模块解析错误；`pnpm why caomei-ui` 指向 1.6.x；Playwright 浏览器可安装。
     - 交付物：`package.json`、`pnpm-lock.yaml`、`nuxt.config.ts`。
     - 依赖：模板骨架。
@@ -47,9 +47,9 @@
 ### M0.2 数据层与健康检查
 
 - **M0.2.1 TypeORM + SQLite 初始化（P0）**
-    - 目标：better-sqlite3（WAL）、实体骨架、连接生命周期、初始 migration。
+    - 目标：better-sqlite3（WAL）、TypeORM 连接生命周期、旧认证表清理 migration；better-auth schema 由认证插件管理。
     - 验收：冷启动创建数据库；重复启动不报错；migration 可正向执行；`/data` 卷路径可用。
-    - 交付物：`server/database/`、`server/entities/`、migration。
+    - 交付物：`server/database/`、`server/database/migrations/`、better-auth schema。
     - 依赖：M0.1.1 / M0.1.3。
 - **M0.2.2 健康检查接口（P0）**
     - 目标：`GET /api/health` 返回应用与数据库状态；不泄漏路径 / 版本细节。
@@ -60,19 +60,19 @@
 ### M0.3 本地账号与会话
 
 - **M0.3.1 首用户创建与密码哈希（P0）**
-    - 目标：CLI / server task 创建首用户；argon2id（或 scrypt）；`ALLOW_REGISTRATION` 默认 false。
+    - 目标：用 better-auth 创建首用户（scrypt 由库管理）；`ALLOW_REGISTRATION` 默认 false；提供 CLI。
     - 验收：空库可创建首用户；重复创建被拒绝；密码不出现在日志。
-    - 交付物：`server/services/auth/`、CLI 脚本、测试。
+    - 交付物：`server/utils/auth.ts`、`scripts/create-user.ts`、测试。
     - 依赖：M0.2.1。
 - **M0.3.2 登录 / 退出 / 会话（P0）**
-    - 目标：登录、退出、会话校验；cookie `HttpOnly` / `Secure` / `SameSite`。
+    - 目标：better-auth 登录、退出、会话校验；cookie `HttpOnly` / `Secure` / `SameSite`。
     - 验收：错误密码不区分“用户不存在 / 密码错误”；退出后会话失效；未登录访问受保护 API 返回 401。
-    - 交付物：`server/api/auth/`、`server/middleware/`、测试。
+    - 交付物：`server/api/auth/[...all].ts`、`middleware/auth.global.ts`、测试。
     - 依赖：M0.3.1。
 - **M0.3.3 登录页与路由守卫（P0）**
-    - 目标：最小登录页与未登录跳转；不引入完整注册流程。
+    - 目标：登录页、注册页（受 `ALLOW_REGISTRATION` 控制）与未登录跳转。
     - 验收：未登录访问首页跳转登录；登录后回到原目标；表单错误可读。
-    - 交付物：`pages/login.vue`、路由中间件、测试。
+    - 交付物：`pages/login.vue`、`pages/register.vue`、路由中间件、测试。
     - 依赖：M0.3.2。
 
 ### M0.4 基础布局与视觉基线
@@ -97,7 +97,7 @@
 
 - **M0.5.1 PWA manifest 与 Service Worker 骨架（P0）**
     - 目标：可安装；断网打开不白屏；manifest 含快捷方式占位。
-    - 验收：Lighthouse PWA 安装项通过；离线导航回退到壳；API 不缓存。
+    - 验收：Chrome installabilityErrors 为空；离线导航回退到 `/offline`；API 不缓存。
     - 交付物：PWA 配置、图标、离线页。
     - 依赖：M0.4.1。
 - **M0.5.2 Docker 健康检查与数据卷（P0）**
