@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "ai:check": "node scripts/ai/check-ai-assets.mjs",
+    "user:create": "tsx scripts/create-user.ts",
     "check": "pnpm ai:check && pnpm lint:check && pnpm lint:css:check && pnpm lint:md:check && pnpm typecheck && pnpm test && pnpm build",
     "commit": "cz",
     "prepare": "husky",
