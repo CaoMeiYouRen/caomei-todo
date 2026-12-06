@@ -12,7 +12,7 @@ const offsetSecondsSchema = z.number()
     .min(-31_536_000, '偏移量最长为一年')
     .max(31_536_000, '偏移量最长为一年')
 
-const channelsSchema = z.array(reminderChannelSchema)
+export const reminderChannelsSchema = z.array(reminderChannelSchema)
     .min(1, '至少选择一个提醒通道')
     .max(5, '最多选择五个提醒通道')
     .refine((value) => new Set(value).size === value.length, '提醒通道不能重复')
@@ -66,7 +66,7 @@ export const createReminderSchema = z.object({
     anchor: reminderAnchorSchema,
     offsetSeconds: offsetSecondsSchema.nullable().optional(),
     absoluteAt: timestampSchema.nullable().optional(),
-    channels: channelsSchema.default(['webpush']),
+    channels: reminderChannelsSchema.default(['webpush']),
     escalateAfterSeconds: escalateAfterSecondsSchema.default(300),
     enabled: z.boolean().optional(),
 }).superRefine(validateAnchor)
@@ -75,7 +75,7 @@ export const updateReminderSchema = z.object({
     anchor: reminderAnchorSchema.optional(),
     offsetSeconds: offsetSecondsSchema.nullable().optional(),
     absoluteAt: timestampSchema.nullable().optional(),
-    channels: channelsSchema.optional(),
+    channels: reminderChannelsSchema.optional(),
     escalateAfterSeconds: escalateAfterSecondsSchema.optional(),
     enabled: z.boolean().optional(),
 }).superRefine(validateAnchor).refine(

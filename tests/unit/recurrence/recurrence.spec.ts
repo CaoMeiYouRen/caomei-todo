@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstOccurrence, isValidRRule, nextOccurrence } from '../../../shared/recurrence'
+import { firstOccurrence, isValidRRule, nextOccurrence, occurrencesBetween } from '../../../shared/recurrence'
 
 describe('重复规则', () => {
     it('校验 RRULE 与非法规则', () => {
@@ -48,5 +48,21 @@ describe('重复规则', () => {
         const start = '2026-12-06T01:00:00.000Z'
         const next = nextOccurrence('FREQ=DAILY;COUNT=1', start, 'Asia/Shanghai', start)
         expect(next).toBeNull()
+    })
+
+    it('列出窗口内的 occurrence，含端点并保持本地时间', () => {
+        const start = '2026-12-07T01:00:00.000Z'
+        const occurrences = occurrencesBetween(
+            'FREQ=DAILY',
+            start,
+            'Asia/Shanghai',
+            '2026-12-07T00:00:00.000Z',
+            '2026-12-09T01:00:00.000Z',
+        )
+        expect(occurrences).toEqual([
+            '2026-12-07T01:00:00.000Z',
+            '2026-12-08T01:00:00.000Z',
+            '2026-12-09T01:00:00.000Z',
+        ])
     })
 })

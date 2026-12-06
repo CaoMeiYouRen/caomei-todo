@@ -91,3 +91,24 @@ export function firstOccurrence(rule: string, dtstart: string, timeZone: string)
     const next = recurrence.after(wallDate(dtstart, timeZone), true)
     return next ? wallToInstant(next, timeZone) : null
 }
+
+/**
+ * 列出 [from, to] 内的 occurrence（含端点），按时间升序。
+ *
+ * 与 nextOccurrence 一致：先按任务时区的墙上时间展开，再转回 UTC。
+ */
+export function occurrencesBetween(
+    rule: string,
+    dtstart: string,
+    timeZone: string,
+    from: string,
+    to: string,
+): string[] {
+    const parsed = RRule.parseString(normalizeRule(rule))
+    const recurrence = new RRule({
+        ...parsed,
+        dtstart: wallDate(dtstart, timeZone),
+    })
+    const occurrences = recurrence.between(wallDate(from, timeZone), wallDate(to, timeZone), true)
+    return occurrences.slice(0, 1000).map((occurrence) => wallToInstant(occurrence, timeZone))
+}
