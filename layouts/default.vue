@@ -174,6 +174,9 @@ const pageTitles: Record<string, string> = {
 }
 
 const pageTitle = computed(() => {
+    if (route.path.startsWith('/tasks/')) {
+        return '任务详情'
+    }
     if (route.path.startsWith('/lists/')) {
         const id = typeof route.params.id === 'string' ? route.params.id : ''
         return lists.value.find((list) => list.id === id)?.name ?? '列表'
@@ -182,7 +185,7 @@ const pageTitle = computed(() => {
 })
 
 const activeTab = computed(() => {
-    if (route.path.startsWith('/lists')) {
+    if (route.path.startsWith('/lists') || route.path.startsWith('/tasks')) {
         return '/lists'
     }
     return pageTitles[route.path] ? route.path : '/'
@@ -190,7 +193,7 @@ const activeTab = computed(() => {
 
 function isActive(path: string): boolean {
     if (path === '/lists') {
-        return route.path.startsWith('/lists')
+        return route.path.startsWith('/lists') || route.path.startsWith('/tasks')
     }
     return route.path === path
 }
@@ -359,8 +362,16 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
         display: flex;
     }
 
+    .app-tabbar :deep(.caomei-tabbar__list) {
+        width: 100%;
+    }
+
     .app-main {
         padding-bottom: calc(64px + var(--caomei-safe-area-bottom));
+    }
+
+    .task-page {
+        padding-bottom: calc(80px + var(--caomei-safe-area-bottom));
     }
 }
 </style>

@@ -10,7 +10,7 @@ interface FetchErrorLike {
     message?: string
 }
 
-export function listErrorMessage(error: unknown): string {
+export function apiErrorMessage(error: unknown): string {
     const candidate = error as FetchErrorLike | null
     return candidate?.data?.message
         ?? candidate?.data?.statusMessage
@@ -47,7 +47,7 @@ export function useLists() {
             loaded.value = true
             return true
         } catch (cause) {
-            error.value = listErrorMessage(cause)
+            error.value = apiErrorMessage(cause)
             return false
         } finally {
             refreshing.value = false

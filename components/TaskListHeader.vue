@@ -7,7 +7,7 @@
                 <p>{{ count }} 个任务</p>
             </div>
         </div>
-        <div class="task-list-header__actions">
+        <div v-if="showActions" class="task-list-header__actions">
             <button type="button" class="header-action">
                 共享
             </button>
@@ -28,10 +28,12 @@ withDefaults(defineProps<{
     emoji?: string
     count?: number
     hideOnMobile?: boolean
+    showActions?: boolean
 }>(), {
     emoji: '🍓',
     count: 0,
     hideOnMobile: true,
+    showActions: true,
 })
 </script>
 
@@ -101,7 +103,7 @@ withDefaults(defineProps<{
     color: var(--caomei-color-text);
 }
 
-@media (width <= 767px) {
+@media (width <= 1023px) {
     .task-list-header--desktop-only {
         display: none;
     }

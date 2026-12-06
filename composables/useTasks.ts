@@ -1,0 +1,181 @@
+import type { TaskDto, TaskStepDto } from '~~/shared/types/tasks'
+import type { CreateTaskInput, UpdateTaskInput } from '~~/shared/validation/tasks'
+
+interface TaskMutationPatch extends UpdateTaskInput {
+    [key: string]: unknown
+}
+
+function replaceTask(tasks: TaskDto[], updated: TaskDto): TaskDto[] {
+    return tasks.map((task) => task.id === updated.id ? updated : task)
+}
+
+/**
+ * 列表页任务状态：加载、创建、完成与刷新列表计数。
+ */
+export function useTasks(listId: MaybeRefOrGetter<string>) {
+    const tasks = ref<TaskDto[]>([])
+    const loading = ref(false)
+    const error = ref('')
+    const requestFetch = useRequestFetch()
+    const { refresh: refreshLists } = useLists()
+
+    const listIdValue = computed(() => toValue(listId))
+
+    async function load(): Promise<void> {
+        if (!listIdValue.value) {
+            return
+        }
+        loading.value = true
+        error.value = ''
+        try {
+            tasks.value = await requestFetch<TaskDto[]>(`/api/lists/${listIdValue.value}/tasks`)
+        } catch (cause) {
+            error.value = apiErrorMessage(cause)
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function create(input: CreateTaskInput | string): Promise<TaskDto> {
+        const payload = typeof input === 'string' ? { title: input } : input
+        const created = await requestFetch<TaskDto>(`/api/lists/${listIdValue.value}/tasks`, {
+            method: 'POST',
+            body: payload,
+        })
+        tasks.value = [...tasks.value, created]
+        await refreshLists(true)
+        return created
+    }
+
+    async function update(taskId: string, patch: TaskMutationPatch): Promise<TaskDto> {
+        const updated = await requestFetch<TaskDto>(`/api/tasks/${taskId}`, {
+            method: 'PATCH',
+            body: patch,
+        })
+        tasks.value = replaceTask(tasks.value, updated)
+        await refreshLists(true)
+        return updated
+    }
+
+    async function toggle(task: TaskDto): Promise<TaskDto> {
+        return update(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
+    }
+
+    async function remove(taskId: string): Promise<void> {
+        await requestFetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
+        tasks.value = tasks.value.filter((task) => task.id !== taskId)
+        await refreshLists(true)
+    }
+
+    function replace(updated: TaskDto): void {
+        tasks.value = replaceTask(tasks.value, updated)
+    }
+
+    function removeLocal(taskId: string): void {
+        tasks.value = tasks.value.filter((task) => task.id !== taskId)
+    }
+
+    return {
+        tasks,
+        loading,
+        error,
+        load,
+        create,
+        update,
+        toggle,
+        remove,
+        replace,
+        removeLocal,
+    }
+}
+
+/**
+ * 任务详情：独立页与桌面详情面板共用。
+ */
+export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
+    const task = ref<TaskDto | null>(null)
+    const loading = ref(false)
+    const error = ref('')
+    const requestFetch = useRequestFetch()
+    const { refresh: refreshLists } = useLists()
+
+    const taskIdValue = computed(() => toValue(taskId))
+
+    async function load(): Promise<void> {
+        if (!taskIdValue.value) {
+            return
+        }
+        loading.value = true
+        error.value = ''
+        try {
+            task.value = await requestFetch<TaskDto>(`/api/tasks/${taskIdValue.value}`)
+        } catch (cause) {
+            error.value = apiErrorMessage(cause)
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function update(patch: TaskMutationPatch): Promise<TaskDto> {
+        const updated = await requestFetch<TaskDto>(`/api/tasks/${taskIdValue.value}`, {
+            method: 'PATCH',
+            body: patch,
+        })
+        task.value = updated
+        await refreshLists(true)
+        return updated
+    }
+
+    async function addStep(title: string): Promise<TaskStepDto> {
+        const step = await requestFetch<TaskStepDto>(`/api/tasks/${taskIdValue.value}/steps`, {
+            method: 'POST',
+            body: { title },
+        })
+        if (task.value) {
+            task.value = { ...task.value, steps: [...task.value.steps, step] }
+        }
+        return step
+    }
+
+    async function updateStep(stepId: string, patch: { title?: string, done?: boolean, sortOrder?: number }): Promise<TaskStepDto> {
+        const step = await requestFetch<TaskStepDto>(`/api/steps/${stepId}`, {
+            method: 'PATCH',
+            body: patch,
+        })
+        if (task.value) {
+            task.value = {
+                ...task.value,
+                steps: task.value.steps.map((item) => item.id === step.id ? step : item),
+            }
+        }
+        return step
+    }
+
+    async function removeStep(stepId: string): Promise<void> {
+        await requestFetch(`/api/steps/${stepId}`, { method: 'DELETE' })
+        if (task.value) {
+            task.value = {
+                ...task.value,
+                steps: task.value.steps.filter((item) => item.id !== stepId),
+            }
+        }
+    }
+
+    async function remove(): Promise<void> {
+        await requestFetch(`/api/tasks/${taskIdValue.value}`, { method: 'DELETE' })
+        task.value = null
+        await refreshLists(true)
+    }
+
+    return {
+        task,
+        loading,
+        error,
+        load,
+        update,
+        addStep,
+        updateStep,
+        removeStep,
+        remove,
+    }
+}

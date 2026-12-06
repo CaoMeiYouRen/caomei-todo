@@ -123,7 +123,7 @@ async function submit(): Promise<void> {
         emit('saved', saved)
         close(false)
     } catch (cause) {
-        error.value = listErrorMessage(cause)
+        error.value = apiErrorMessage(cause)
     } finally {
         saving.value = false
     }

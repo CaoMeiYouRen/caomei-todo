@@ -1,0 +1,263 @@
+<template>
+    <article class="task-item" :class="{'task-item--completed': completed}">
+        <button
+            type="button"
+            class="task-item__check"
+            :aria-label="completed ? '标记为未完成' : '完成任务'"
+            :aria-pressed="completed"
+            @click="emit('toggle')"
+        >
+            <span class="task-item__check-dot">
+                <svg
+                    v-if="completed"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M5 12.5 10 17l9-10"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </span>
+        </button>
+
+        <button
+            type="button"
+            class="task-item__main"
+            :title="task.title"
+            @click="emit('open')"
+        >
+            <span class="task-item__title">{{ task.title }}</span>
+            <span v-if="stepsLabel || dueLabel || hasNotes" class="task-item__meta">
+                <span v-if="stepsLabel" class="task-item__chip">
+                    <svg
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M5 7h14M5 12h14M5 17h9"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                        />
+                    </svg>
+                    {{ stepsLabel }}
+                </span>
+                <span
+                    v-if="dueLabel"
+                    class="task-item__due"
+                    :class="{'task-item__due--overdue': overdue}"
+                >
+                    {{ dueLabel }}
+                </span>
+                <span
+                    v-if="hasNotes"
+                    class="task-item__note"
+                    aria-label="有备注"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        width="14"
+                        height="14"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                </span>
+            </span>
+        </button>
+
+        <button
+            type="button"
+            class="task-item__star"
+            :class="{'task-item__star--active': task.importance > 0}"
+            :aria-label="task.importance > 0 ? '取消重要' : '标为重要'"
+            :aria-pressed="task.importance > 0"
+            @click="emit('toggle-important')"
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+            >
+                <path
+                    d="m12 3.5 2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8L12 3.5Z"
+                    :fill="task.importance > 0 ? 'currentColor' : 'none'"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                />
+            </svg>
+        </button>
+    </article>
+</template>
+
+<script setup lang="ts">
+import type { TaskDto } from '~~/shared/types/tasks'
+import { formatDueLabel, isOverdue } from '~~/shared/utils/dates'
+
+const props = defineProps<{
+    task: TaskDto
+}>()
+
+const emit = defineEmits<{
+    toggle: []
+    open: []
+    'toggle-important': []
+}>()
+
+const completed = computed(() => props.task.status === 'done')
+const stepsDone = computed(() => props.task.steps.filter((step) => step.done).length)
+const stepsLabel = computed(() => props.task.steps.length ? `${stepsDone.value}/${props.task.steps.length}` : '')
+const dueLabel = computed(() => formatDueLabel(props.task.dueAt))
+const overdue = computed(() => isOverdue(props.task.dueAt) && !completed.value)
+const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
+</script>
+
+<style scoped lang="scss">
+.task-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-height: 52px;
+    padding: 4px 4px 4px 0;
+    border-radius: var(--caomei-radius-md);
+}
+
+.task-item:hover {
+    background: var(--caomei-color-bg-elevated);
+}
+
+.task-item__check {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.task-item__check-dot {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--caomei-color-control-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--caomei-color-bg);
+    transition: background-color var(--caomei-motion-duration-base) var(--caomei-motion-ease-standard);
+}
+
+.task-item__check:hover .task-item__check-dot {
+    border-color: var(--caomei-color-primary);
+}
+
+.task-item--completed .task-item__check-dot {
+    border-color: var(--caomei-color-primary);
+    background: var(--caomei-color-primary);
+}
+
+.task-item__main {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    color: var(--caomei-color-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.task-item__title {
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-item--completed .task-item__title {
+    color: var(--caomei-color-text-muted);
+    text-decoration: line-through;
+}
+
+.task-item__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.task-item__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.task-item__due--overdue {
+    color: var(--caomei-color-danger);
+}
+
+.task-item__note {
+    display: inline-flex;
+    align-items: center;
+}
+
+.task-item__star {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--caomei-color-text-muted);
+    cursor: pointer;
+}
+
+.task-item__star:hover,
+.task-item__star--active {
+    color: #d97706;
+}
+
+@media (width <= 767px) {
+    .task-item__main {
+        padding: 6px 0;
+    }
+
+    .task-item__title {
+        font-size: 15px;
+    }
+}
+</style>
