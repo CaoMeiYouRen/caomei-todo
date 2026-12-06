@@ -42,6 +42,63 @@ test('component and shell visual baselines', async ({ page }) => {
     }
 })
 
+test('reminder card visual baselines', async ({ page }) => {
+    await page.goto('/login')
+    await page.waitForLoadState('networkidle')
+    await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
+    await page.getByLabel('密码').fill(process.env.E2E_PASSWORD ?? 'admin-test-password')
+    await page.getByRole('button', { name: '登录' }).click()
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 })
+
+    const suffix = Date.now().toString(36)
+    let listId = ''
+    let taskId = ''
+    try {
+        const list = await (await page.request.post('/api/lists', {
+            data: { name: `视觉提醒 ${suffix}` },
+        })).json() as { id: string }
+        listId = list.id
+        const task = await (await page.request.post(`/api/lists/${listId}/tasks`, {
+            data: {
+                title: '提醒视觉基线',
+                dueAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            },
+        })).json() as { id: string }
+        taskId = task.id
+        await page.request.post(`/api/tasks/${taskId}/reminders`, {
+            data: {
+                anchor: 'due',
+                offsetSeconds: -900,
+                channels: ['webpush'],
+                escalateAfterSeconds: 300,
+            },
+        })
+
+        for (const theme of themes) {
+            await page.evaluate((value) => {
+                localStorage.setItem('caomei-todo-theme', value)
+            }, theme)
+            for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+                await page.setViewportSize(viewport)
+                await page.goto(`/tasks/${taskId}`)
+                await page.waitForTimeout(300)
+                await page.locator('.reminder-card').evaluate((element) => {
+                    element.scrollIntoView({ block: 'center' })
+                })
+                await page.waitForTimeout(100)
+                await expect(page.locator('.reminder-card')).toHaveScreenshot(`reminder-card-${viewport.width}x${viewport.height}-${theme}.png`)
+            }
+        }
+    } finally {
+        if (taskId) {
+            await page.request.delete(`/api/tasks/${taskId}`)
+        }
+        if (listId) {
+            await page.request.delete(`/api/lists/${listId}`)
+        }
+    }
+})
+
 test('management page visual baselines', async ({ page }) => {
     await page.goto('/login')
     await page.waitForLoadState('networkidle')
