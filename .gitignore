@@ -33,6 +33,9 @@ migration/
 *.sqlite-shm
 *.sqlite-wal
 
+# Backups
+backups/
+
 # Test and audit artifacts
 coverage/
 test-results/

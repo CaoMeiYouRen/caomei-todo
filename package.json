@@ -27,7 +27,8 @@
     "test:visual": "playwright test tests/visual",
     "test:visual:update": "playwright test tests/visual --update-snapshots",
     "icons:generate": "node scripts/generate-pwa-icons.mjs",
-    "test:e2e": "playwright test --config playwright.e2e.config.ts"
+    "test:e2e": "playwright test --config playwright.e2e.config.ts",
+    "db:backup": "node scripts/backup-database.mjs"
   },
   "dependencies": {
     "@pinia/nuxt": "^1.0.3",
