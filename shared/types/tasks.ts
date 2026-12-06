@@ -26,6 +26,8 @@ export interface TaskDto {
     scheduledEnd: string | null
     myDayOn: string | null
     rrule: string | null
+    rruleDtstart: string | null
+    tz: string | null
     nextOccurrenceAt: string | null
     sortOrder: number
     version: number

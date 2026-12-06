@@ -46,6 +46,9 @@ export const createTaskSchema = z.object({
     scheduledStart: timestampSchema.optional(),
     scheduledEnd: timestampSchema.optional(),
     myDayOn: dateSchema.optional(),
+    rrule: z.string().trim().max(1000, '重复规则最多 1000 个字符').nullable().optional(),
+    rruleDtstart: timestampSchema.optional(),
+    tz: timeZoneSchema.optional(),
 })
 
 export const updateTaskSchema = z.object({
@@ -60,6 +63,9 @@ export const updateTaskSchema = z.object({
     myDayOn: dateSchema.optional(),
     sortOrder: sortOrderSchema.optional(),
     listId: z.string().trim().min(1).optional(),
+    rrule: z.string().trim().max(1000, '重复规则最多 1000 个字符').nullable().optional(),
+    rruleDtstart: timestampSchema.optional(),
+    tz: timeZoneSchema.optional(),
 }).refine((value) => Object.values(value).some((item) => item !== undefined), '至少提供一个字段')
 
 export const createStepSchema = z.object({

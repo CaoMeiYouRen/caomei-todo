@@ -11,6 +11,7 @@ import {
     listTasks,
     reorderTasks,
     restoreTask,
+    skipOccurrence,
     updateStep,
     updateTask,
 } from '../../../server/services/tasks'
@@ -160,6 +161,74 @@ describe('任务服务', () => {
             .rejects.toMatchObject({ statusCode: 400 })
         await expect(reorderTasks(dataSource, 'user-1', defaultListId, [first.id, first.id]))
             .rejects.toMatchObject({ statusCode: 400 })
+    })
+
+    it('重复任务完成一次后推进到下一次', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, {
+            title: '每日站会',
+            dueAt: '2026-12-06T01:00:00.000Z',
+            rrule: 'FREQ=DAILY',
+            tz: 'Asia/Shanghai',
+        })
+        expect(task.nextOccurrenceAt).toBe('2026-12-06T01:00:00.000Z')
+
+        const next = await updateTask(dataSource, 'user-1', task.id, { status: 'done' })
+        expect(next.status).toBe('todo')
+        expect(next.dueAt).toBe('2026-12-07T01:00:00.000Z')
+        const rows: Array<{ state: string }> = await dataSource.query(
+            'SELECT state FROM task_occurrences WHERE task_id = ? ORDER BY occurrence_at',
+            [task.id],
+        )
+        expect(rows.map((row) => row.state)).toEqual(['done'])
+
+        await updateTask(dataSource, 'user-1', task.id, { status: 'done' })
+        expect((await getTask(dataSource, 'user-1', task.id)).dueAt).toBe('2026-12-08T01:00:00.000Z')
+    })
+
+    it('跳过 occurrence 记录 skipped 并推进', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, {
+            title: '每周复盘',
+            dueAt: '2026-12-07T10:00:00.000Z',
+            rrule: 'FREQ=WEEKLY',
+            tz: 'Asia/Shanghai',
+        })
+        const skipped = await skipOccurrence(dataSource, 'user-1', task.id)
+        expect(skipped.dueAt).toBe('2026-12-14T10:00:00.000Z')
+        const rows: Array<{ state: string }> = await dataSource.query(
+            'SELECT state FROM task_occurrences WHERE task_id = ?',
+            [task.id],
+        )
+        expect(rows[0]?.state).toBe('skipped')
+    })
+
+    it('重复规则耗尽或结束后不再推进', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, {
+            title: '只重复一次',
+            dueAt: '2026-12-06T01:00:00.000Z',
+            rrule: 'FREQ=DAILY;COUNT=1',
+            tz: 'Asia/Shanghai',
+        })
+        const done = await updateTask(dataSource, 'user-1', task.id, { status: 'done' })
+        expect(done.status).toBe('done')
+        expect(done.rrule).toBeNull()
+        expect(done.nextOccurrenceAt).toBeNull()
+
+        const ended = await createTask(dataSource, 'user-1', defaultListId, {
+            title: '结束重复',
+            dueAt: '2026-12-06T01:00:00.000Z',
+            rrule: 'FREQ=DAILY',
+            tz: 'Asia/Shanghai',
+        })
+        const cleared = await updateTask(dataSource, 'user-1', ended.id, { rrule: null })
+        expect(cleared.rrule).toBeNull()
+        expect(cleared.nextOccurrenceAt).toBeNull()
+    })
+
+    it('拒绝非法重复规则', async () => {
+        await expect(createTask(dataSource, 'user-1', defaultListId, {
+            title: '非法规则',
+            rrule: 'NOT_A_RULE',
+        })).rejects.toMatchObject({ statusCode: 400 })
     })
 
     it('拒绝为他人任务添加步骤', async () => {

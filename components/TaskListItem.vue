@@ -94,7 +94,7 @@
             @click="selectable ? emit('select') : emit('open')"
         >
             <span class="task-item__title">{{ task.title }}</span>
-            <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length" class="task-item__meta">
+            <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length || task.rrule" class="task-item__meta">
                 <span v-if="listName" class="task-item__list">{{ listName }}</span>
                 <span
                     v-for="tag in task.tags.slice(0, 2)"
@@ -125,6 +125,11 @@
                 >
                     {{ dueLabel }}
                 </span>
+                <span
+                    v-if="task.rrule"
+                    class="task-item__repeat"
+                    aria-label="重复任务"
+                >↻</span>
                 <span
                     v-if="hasNotes"
                     class="task-item__note"

@@ -5,6 +5,13 @@ import type { TaskDto, TaskStepDto, TaskStatus } from '../../../shared/types/tas
 import type { TagDto } from '../../../shared/types/tags'
 import { uuidv7 } from '../../utils/id'
 import { listTagsForTasks } from '../tags'
+import { logChange } from '../sync/change-log'
+import {
+    firstOccurrence,
+    isValidRRule,
+    isValidTimeZone,
+    nextOccurrence,
+} from '../../../shared/recurrence'
 
 const SORT_STEP = 1024
 
@@ -21,6 +28,8 @@ export interface TaskRow {
     scheduled_end: string | null
     my_day_on: string | null
     rrule: string | null
+    rrule_dtstart: string | null
+    tz: string | null
     next_occurrence_at: string | null
     sort_order: number
     version: number
@@ -80,6 +89,8 @@ export function mapTask(row: TaskRow, steps: TaskStepDto[], tags: TagDto[] = [])
         scheduledEnd: row.scheduled_end,
         myDayOn: row.my_day_on,
         rrule: row.rrule,
+        rruleDtstart: row.rrule_dtstart,
+        tz: row.tz,
         nextOccurrenceAt: row.next_occurrence_at,
         sortOrder: Number(row.sort_order),
         version: Number(row.version),
@@ -193,38 +204,152 @@ export async function createTask(
     ownerId: string,
     listId: string,
     input: CreateTaskInput,
+    options: { id?: string } = {},
 ): Promise<TaskDto> {
     await assertListOwned(dataSource, ownerId, listId)
-    const id = uuidv7()
+    if (options.id) {
+        const existing: Array<{ id: string }> = await dataSource.query('SELECT id FROM tasks WHERE id = ?', [options.id])
+        if (existing[0]) {
+            badRequest('任务 ID 已存在')
+        }
+    }
+    const id = options.id ?? uuidv7()
     const now = nowIso()
     const orderRows: Array<{ max_order: number | null }> = await dataSource.query(
         'SELECT MAX(sort_order) AS max_order FROM tasks WHERE list_id = ?',
         [listId],
     )
     const sortOrder = Number(orderRows[0]?.max_order ?? 0) + SORT_STEP
+    const rule = input.rrule?.trim() || null
+    let rruleDtstart: string | null = null
+    let tz: string | null = null
+    let nextOccurrenceAt: string | null = null
+    let dueAt = toTimestamp(input.dueAt)
+    if (rule) {
+        if (!isValidRRule(rule)) {
+            badRequest('重复规则无效')
+        }
+        tz = input.tz ?? 'UTC'
+        if (!isValidTimeZone(tz)) {
+            badRequest('时区无效')
+        }
+        rruleDtstart = toTimestamp(input.rruleDtstart) ?? dueAt ?? now
+        nextOccurrenceAt = firstOccurrence(rule, rruleDtstart, tz) ?? rruleDtstart
+        dueAt ??= nextOccurrenceAt
+    }
     await dataSource.query(
         `INSERT INTO tasks (id, list_id, title, notes, status, importance, due_at, due_tz,
                             scheduled_start, scheduled_end, tz, rrule, rrule_dtstart, next_occurrence_at,
                             my_day_on, assignee_type, assignee_id, sort_order, version,
                             created_at, updated_at, completed_at, deleted_at)
-         VALUES (?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, NULL, NULL, ?, 0, ?, ?, NULL, NULL)`,
+         VALUES (?, ?, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, 0, ?, ?, NULL, NULL)`,
         [
             id,
             listId,
             input.title,
             input.notes ?? null,
             input.importance ?? 0,
-            toTimestamp(input.dueAt),
+            dueAt,
             input.dueTz ?? null,
             toTimestamp(input.scheduledStart),
             toTimestamp(input.scheduledEnd),
+            tz,
+            rule,
+            rruleDtstart,
+            nextOccurrenceAt,
             input.myDayOn ?? null,
             sortOrder,
             now,
             now,
         ],
     )
-    return getTask(dataSource, ownerId, id)
+    const created = await getTask(dataSource, ownerId, id)
+    await logChange(dataSource, {
+        entity: 'task',
+        entityId: id,
+        op: 'create',
+        actorId: ownerId,
+        payload: created,
+    })
+    return created
+}
+
+function buildCompletion(existing: TaskRow): { occurrenceAt: string, next: string | null } {
+    const zone = existing.tz ?? 'UTC'
+    const dtstart = existing.rrule_dtstart ?? existing.due_at ?? nowIso()
+    const occurrenceAt = existing.next_occurrence_at ?? existing.due_at ?? nowIso()
+    let next: string | null = null
+    try {
+        next = existing.rrule ? nextOccurrence(existing.rrule, dtstart, zone, occurrenceAt) : null
+    } catch {
+        next = null
+    }
+    return { occurrenceAt, next }
+}
+
+async function recordOccurrence(
+    manager: { query: (sql: string, parameters?: unknown[]) => Promise<unknown> },
+    taskId: string,
+    occurrenceAt: string,
+    state: 'done' | 'skipped',
+): Promise<void> {
+    const now = nowIso()
+    const rows = await manager.query(
+        'SELECT id FROM task_occurrences WHERE task_id = ? AND occurrence_at = ?',
+        [taskId, occurrenceAt],
+    ) as Array<{ id: string }>
+    if (rows[0]) {
+        await manager.query(
+            'UPDATE task_occurrences SET state = ?, resolved_at = ? WHERE id = ?',
+            [state, now, rows[0].id],
+        )
+        return
+    }
+    await manager.query(
+        `INSERT INTO task_occurrences (id, task_id, occurrence_at, state, resolved_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [uuidv7(), taskId, occurrenceAt, state, now, now],
+    )
+}
+
+export async function skipOccurrence(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+): Promise<TaskDto> {
+    const existing = await selectOwnedTask(dataSource, ownerId, taskId)
+    if (!existing.rrule || !existing.rrule_dtstart) {
+        badRequest('任务不是重复任务')
+    }
+    const completion = buildCompletion(existing)
+    const now = nowIso()
+    await dataSource.transaction(async (manager) => {
+        await recordOccurrence(manager, taskId, completion.occurrenceAt, 'skipped')
+        if (completion.next) {
+            await manager.query(
+                `UPDATE tasks SET status = 'todo', completed_at = NULL, due_at = ?, next_occurrence_at = ?,
+                    updated_at = ?, version = version + 1
+                 WHERE id = ? AND deleted_at IS NULL`,
+                [completion.next, completion.next, now, taskId],
+            )
+        } else {
+            await manager.query(
+                `UPDATE tasks SET status = 'done', completed_at = ?, next_occurrence_at = NULL,
+                    rrule = NULL, rrule_dtstart = NULL, updated_at = ?, version = version + 1
+                 WHERE id = ? AND deleted_at IS NULL`,
+                [now, now, taskId],
+            )
+        }
+    })
+    const updated = await getTask(dataSource, ownerId, taskId)
+    await logChange(dataSource, {
+        entity: 'task',
+        entityId: taskId,
+        op: 'update',
+        actorId: ownerId,
+        payload: updated,
+    })
+    return updated
 }
 
 export async function updateTask(
@@ -237,6 +362,12 @@ export async function updateTask(
     if (input.listId && input.listId !== existing.list_id) {
         await assertListOwned(dataSource, ownerId, input.listId)
     }
+
+    const completion = input.status === 'done'
+        && existing.rrule
+        && input.rrule !== null
+        ? buildCompletion(existing)
+        : null
 
     const fields: string[] = []
     const values: unknown[] = []
@@ -251,11 +382,26 @@ export async function updateTask(
         assign('notes', input.notes)
     }
     if (input.status !== undefined) {
-        assign('status', input.status)
-        if (input.status === 'done' && existing.status !== 'done') {
-            assign('completed_at', existing.completed_at ?? nowIso())
-        } else if (input.status !== 'done') {
-            assign('completed_at', null)
+        if (completion) {
+            if (completion.next) {
+                assign('status', 'todo')
+                assign('completed_at', null)
+                assign('due_at', completion.next)
+                assign('next_occurrence_at', completion.next)
+            } else {
+                assign('status', 'done')
+                assign('completed_at', nowIso())
+                assign('next_occurrence_at', null)
+                assign('rrule', null)
+                assign('rrule_dtstart', null)
+            }
+        } else {
+            assign('status', input.status)
+            if (input.status === 'done' && existing.status !== 'done') {
+                assign('completed_at', existing.completed_at ?? nowIso())
+            } else if (input.status !== 'done') {
+                assign('completed_at', null)
+            }
         }
     }
     if (input.importance !== undefined) {
@@ -282,14 +428,62 @@ export async function updateTask(
     if (input.listId !== undefined) {
         assign('list_id', input.listId)
     }
+    if (input.rrule !== undefined || input.rruleDtstart !== undefined || input.tz !== undefined) {
+        const rule = input.rrule === undefined ? existing.rrule : (input.rrule?.trim() || null)
+        if (rule) {
+            if (!isValidRRule(rule)) {
+                badRequest('重复规则无效')
+            }
+            const zone = input.tz ?? existing.tz ?? 'UTC'
+            if (!isValidTimeZone(zone)) {
+                badRequest('时区无效')
+            }
+            const dtstart = toTimestamp(input.rruleDtstart)
+                ?? existing.rrule_dtstart
+                ?? toTimestamp(input.dueAt)
+                ?? existing.due_at
+                ?? nowIso()
+            const next = firstOccurrence(rule, dtstart, zone)
+            assign('rrule', rule)
+            assign('rrule_dtstart', dtstart)
+            assign('tz', zone)
+            assign('next_occurrence_at', next)
+            if (input.dueAt === undefined) {
+                assign('due_at', next)
+            }
+        } else {
+            assign('rrule', null)
+            assign('rrule_dtstart', null)
+            assign('next_occurrence_at', null)
+        }
+    }
     assign('updated_at', nowIso())
     fields.push('version = version + 1')
     values.push(taskId)
-    await dataSource.query(
-        `UPDATE tasks SET ${fields.join(', ')} WHERE id = ? AND deleted_at IS NULL`,
-        values,
-    )
-    return getTask(dataSource, ownerId, taskId)
+
+    if (completion) {
+        await dataSource.transaction(async (manager) => {
+            await recordOccurrence(manager, taskId, completion.occurrenceAt, 'done')
+            await manager.query(
+                `UPDATE tasks SET ${fields.join(', ')} WHERE id = ? AND deleted_at IS NULL`,
+                values,
+            )
+        })
+    } else {
+        await dataSource.query(
+            `UPDATE tasks SET ${fields.join(', ')} WHERE id = ? AND deleted_at IS NULL`,
+            values,
+        )
+    }
+    const updated = await getTask(dataSource, ownerId, taskId)
+    await logChange(dataSource, {
+        entity: 'task',
+        entityId: taskId,
+        op: 'update',
+        actorId: ownerId,
+        payload: updated,
+    })
+    return updated
 }
 
 export async function deleteTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<void> {
@@ -300,6 +494,7 @@ export async function deleteTask(dataSource: DataSource, ownerId: string, taskId
          WHERE id = ? AND deleted_at IS NULL`,
         [now, now, taskId],
     )
+    await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'delete', actorId: ownerId })
 }
 
 export async function restoreTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskDto> {
@@ -313,7 +508,15 @@ export async function restoreTask(dataSource: DataSource, ownerId: string, taskI
         `UPDATE tasks SET deleted_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?`,
         [now, taskId],
     )
-    return getTask(dataSource, ownerId, taskId)
+    const restored = await getTask(dataSource, ownerId, taskId)
+    await logChange(dataSource, {
+        entity: 'task',
+        entityId: taskId,
+        op: 'restore',
+        actorId: ownerId,
+        payload: restored,
+    })
+    return restored
 }
 
 async function selectOwnedStep(
@@ -379,6 +582,9 @@ export async function reorderTasks(
             )
         }
     })
+    for (const taskId of taskIds) {
+        await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'update', actorId: ownerId })
+    }
 }
 
 export async function createStep(
@@ -400,7 +606,15 @@ export async function createStep(
          VALUES (?, ?, ?, 0, ?, ?, ?, NULL)`,
         [id, taskId, input.title, sortOrder, now, now],
     )
-    return { id, title: input.title, done: false, sortOrder }
+    const created = { id, title: input.title, done: false, sortOrder }
+    await logChange(dataSource, {
+        entity: 'step',
+        entityId: id,
+        op: 'create',
+        actorId: ownerId,
+        payload: { ...created, taskId },
+    })
+    return created
 }
 
 export async function updateStep(
@@ -430,12 +644,20 @@ export async function updateStep(
         `UPDATE task_steps SET ${fields.join(', ')} WHERE id = ? AND deleted_at IS NULL`,
         values,
     )
-    return {
+    const updated = {
         id: stepId,
         title: input.title ?? existing.title,
         done: input.done ?? Boolean(existing.done),
         sortOrder: input.sortOrder ?? Number(existing.sort_order),
     }
+    await logChange(dataSource, {
+        entity: 'step',
+        entityId: stepId,
+        op: 'update',
+        actorId: ownerId,
+        payload: { ...updated, taskId: existing.task_id },
+    })
+    return updated
 }
 
 export async function deleteStep(dataSource: DataSource, ownerId: string, stepId: string): Promise<void> {
@@ -445,4 +667,5 @@ export async function deleteStep(dataSource: DataSource, ownerId: string, stepId
         'UPDATE task_steps SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
         [now, now, stepId],
     )
+    await logChange(dataSource, { entity: 'step', entityId: stepId, op: 'delete', actorId: ownerId })
 }

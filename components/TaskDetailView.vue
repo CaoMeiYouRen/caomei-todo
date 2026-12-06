@@ -155,14 +155,30 @@
                     <span aria-hidden="true">📝</span>
                     备注
                 </button>
+                <label class="quick-repeat">
+                    <span aria-hidden="true">↻</span>
+                    <CaomeiSelect
+                        :model-value="repeatValue"
+                        :options="repeatOptions"
+                        @update:model-value="changeRepeat"
+                    />
+                </label>
+                <button
+                    v-if="task.rrule"
+                    type="button"
+                    class="quick-action"
+                    @click="skipCurrent"
+                >
+                    跳过本次
+                </button>
             </div>
 
             <p
-                v-if="actionError"
+                v-if="actionError || repeatError"
                 class="task-detail__action-error"
                 role="alert"
             >
-                {{ actionError }}
+                {{ actionError || repeatError }}
             </p>
 
             <section class="task-detail__section">
@@ -314,6 +330,14 @@
                         <dt>我的一天</dt>
                         <dd>{{ task.myDayOn ?? '未加入' }}</dd>
                     </div>
+                    <div v-if="task.rrule">
+                        <dt>重复</dt>
+                        <dd>{{ repeatLabel }}</dd>
+                    </div>
+                    <div v-if="task.nextOccurrenceAt">
+                        <dt>下一次</dt>
+                        <dd>{{ formatDateTime(task.nextOccurrenceAt) }}</dd>
+                    </div>
                     <div>
                         <dt>创建时间</dt>
                         <dd>{{ formatDateTime(task.createdAt) }}</dd>
@@ -331,6 +355,42 @@
                 </CaomeiButton>
             </div>
         </template>
+
+        <CaomeiDialog
+            :open="customRepeatOpen"
+            title="自定义重复"
+            size="sm"
+            @update:open="customRepeatOpen = $event"
+        >
+            <label class="task-detail__field">
+                <span>RRULE</span>
+                <CaomeiInput
+                    v-model="customRule"
+                    placeholder="例如：FREQ=WEEKLY;BYDAY=MO,WE"
+                />
+            </label>
+            <p
+                v-if="repeatError"
+                class="task-detail__action-error"
+                role="alert"
+            >
+                {{ repeatError }}
+            </p>
+            <template #footer>
+                <div class="task-detail__dialog-actions">
+                    <CaomeiButton variant="ghost" @click="customRepeatOpen = false">
+                        取消
+                    </CaomeiButton>
+                    <CaomeiButton
+                        variant="primary"
+                        :loading="repeatSaving"
+                        @click="saveCustomRepeat"
+                    >
+                        保存
+                    </CaomeiButton>
+                </div>
+            </template>
+        </CaomeiDialog>
 
         <CaomeiDialog
             :open="deleteOpen"
@@ -387,7 +447,7 @@ const emit = defineEmits<{
     deleted: []
 }>()
 
-const { task, loading, error, load, update, addStep, updateStep, removeStep, setTags, remove } = useTaskDetail(() => props.taskId)
+const { task, loading, error, load, update, addStep, updateStep, removeStep, skip, setTags, remove } = useTaskDetail(() => props.taskId)
 const { tags: allTags, refresh: refreshTags, create: createTag } = useTags()
 
 const titleDraft = ref('')
@@ -401,7 +461,36 @@ const actionError = ref('')
 const deleteOpen = ref(false)
 const deleteError = ref('')
 const deleting = ref(false)
+const customRepeatOpen = ref(false)
+const customRule = ref('')
+const repeatError = ref('')
+const repeatSaving = ref(false)
 const notesRef = ref<HTMLTextAreaElement | null>(null)
+
+const repeatOptions = [
+    { label: '不重复', value: 'none' },
+    { label: '每天', value: 'FREQ=DAILY' },
+    { label: '工作日', value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' },
+    { label: '每周', value: 'FREQ=WEEKLY' },
+    { label: '每月', value: 'FREQ=MONTHLY' },
+    { label: '每年', value: 'FREQ=YEARLY' },
+    { label: '自定义', value: 'custom' },
+]
+
+const repeatValue = computed(() => {
+    const rule = task.value?.rrule
+    if (!rule) {
+        return 'none'
+    }
+    return repeatOptions.some((option) => option.value === rule && option.value !== 'custom')
+        ? rule
+        : 'custom'
+})
+
+const repeatLabel = computed(() => {
+    const option = repeatOptions.find((item) => item.value === task.value?.rrule)
+    return option && option.value !== 'custom' ? option.label : (task.value?.rrule ?? '')
+})
 
 const stepProgress = computed(() => {
     if (!task.value) {
@@ -567,6 +656,63 @@ async function removeTag(tagId: string): Promise<void> {
 function emitTaskSnapshot(): void {
     if (task.value) {
         emit('updated', task.value)
+    }
+}
+
+async function changeRepeat(value: string | number | null | undefined): Promise<void> {
+    if (!task.value || typeof value !== 'string' || value === repeatValue.value) {
+        return
+    }
+    if (value === 'custom') {
+        customRule.value = task.value.rrule ?? 'FREQ=WEEKLY'
+        repeatError.value = ''
+        customRepeatOpen.value = true
+        return
+    }
+    repeatError.value = ''
+    try {
+        const rule = value === 'none' ? null : value
+        reportTask(await update({
+            rrule: rule,
+            rruleDtstart: rule ? (task.value.rruleDtstart ?? task.value.dueAt ?? new Date().toISOString()) : undefined,
+            tz: rule ? (task.value.tz ?? currentTimeZone()) : undefined,
+        }))
+    } catch (cause) {
+        repeatError.value = apiErrorMessage(cause)
+    }
+}
+
+async function saveCustomRepeat(): Promise<void> {
+    if (!task.value || repeatSaving.value) {
+        return
+    }
+    const rule = customRule.value.trim()
+    if (!rule) {
+        repeatError.value = 'RRULE 不能为空'
+        return
+    }
+    repeatSaving.value = true
+    repeatError.value = ''
+    try {
+        reportTask(await update({
+            rrule: rule,
+            rruleDtstart: task.value.rruleDtstart ?? task.value.dueAt ?? new Date().toISOString(),
+            tz: task.value.tz ?? currentTimeZone(),
+        }))
+        customRepeatOpen.value = false
+    } catch (cause) {
+        repeatError.value = apiErrorMessage(cause)
+    } finally {
+        repeatSaving.value = false
+    }
+}
+
+async function skipCurrent(): Promise<void> {
+    repeatError.value = ''
+    try {
+        reportTask(await skip())
+    } catch (cause) {
+        repeatError.value = apiErrorMessage(cause)
     }
 }
 
@@ -803,6 +949,18 @@ function formatDateTime(value: string): string {
 
 .quick-action:hover {
     background: var(--caomei-color-bg-elevated);
+}
+
+.quick-repeat {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border: 1px solid var(--caomei-color-control-border);
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-bg);
+    font-size: 13px;
 }
 
 .task-detail__action-error {
