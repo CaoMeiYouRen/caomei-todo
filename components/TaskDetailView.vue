@@ -953,13 +953,9 @@ function formatDateTime(value: string): string {
 
 .quick-repeat {
     display: inline-flex;
-    min-height: 40px;
     align-items: center;
     gap: 6px;
-    padding: 2px 8px;
-    border: 1px solid var(--caomei-color-control-border);
-    border-radius: var(--caomei-radius-md);
-    background: var(--caomei-color-bg);
+    color: var(--caomei-color-text-muted);
     font-size: 13px;
 }
 
