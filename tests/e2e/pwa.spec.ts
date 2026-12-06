@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('PWA manifest、Service Worker 与离线回退可用', async ({ context, page }) => {
+test('PWA manifest、Service Worker 与离线回退可用', async ({ browserName, context, page }) => {
+    test.skip(browserName !== 'chromium', 'Installability CDP 仅 Chromium 可用')
     await page.goto('/login')
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
 
