@@ -66,151 +66,121 @@
             <form class="notify-form" @submit.prevent="addChannel">
                 <label class="notify-field">
                     <span>类型</span>
-                    <select
+                    <CaomeiSelect
                         v-model="channelKind"
-                        class="notify-input"
+                        :options="channelKindOptions"
                         aria-label="外部通道类型"
-                    >
-                        <option
-                            v-for="option in channelKindOptions"
-                            :key="option.value"
-                            :value="option.value"
-                        >
-                            {{ option.label }}
-                        </option>
-                    </select>
+                    />
                 </label>
                 <div v-if="channelKind === 'feishu'" class="notify-grid">
                     <label class="notify-field">
                         <span>App ID</span>
-                        <input
+                        <CaomeiInput
                             v-model="feishu.appId"
-                            class="notify-input"
-                            type="text"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>App Secret</span>
-                        <input
+                        <CaomeiInput
                             v-model="feishu.appSecret"
-                            class="notify-input"
                             type="password"
                             autocomplete="new-password"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>接收 ID</span>
-                        <input
+                        <CaomeiInput
                             v-model="feishu.receiveId"
-                            class="notify-input"
-                            type="text"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>接收类型</span>
-                        <select v-model="feishu.receiveIdType" class="notify-input">
-                            <option
-                                v-for="option in feishuIdTypeOptions"
-                                :key="option.value"
-                                :value="option.value"
-                            >
-                                {{ option.label }}
-                            </option>
-                        </select>
+                        <CaomeiSelect
+                            v-model="feishu.receiveIdType"
+                            :options="feishuIdTypeOptions"
+                        />
                     </label>
                 </div>
                 <div v-else-if="channelKind === 'serverchan'" class="notify-grid">
                     <label class="notify-field notify-field--wide">
                         <span>SendKey</span>
-                        <input
+                        <CaomeiInput
                             v-model="serverChan.sendKey"
-                            class="notify-input"
                             type="password"
                             autocomplete="new-password"
-                        >
+                        />
                     </label>
                 </div>
                 <div v-else-if="channelKind === 'email'" class="notify-grid">
                     <label class="notify-field">
                         <span>收件地址</span>
-                        <input
+                        <CaomeiInput
                             v-model="email.toAddress"
-                            class="notify-input"
                             type="email"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>发件账号</span>
-                        <input
+                        <CaomeiInput
                             v-model="email.authUser"
-                            class="notify-input"
-                            type="text"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>密码 / 授权码</span>
-                        <input
+                        <CaomeiInput
                             v-model="email.authPass"
-                            class="notify-input"
                             type="password"
                             autocomplete="new-password"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>SMTP 主机</span>
-                        <input
+                        <CaomeiInput
                             v-model="email.host"
-                            class="notify-input"
-                            type="text"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>端口</span>
-                        <input
-                            v-model.number="email.port"
-                            class="notify-input"
-                            type="number"
-                            min="1"
-                            max="65535"
-                        >
+                        <CaomeiInputNumber
+                            v-model="emailPort"
+                            :min="1"
+                            :max="65535"
+                            :use-grouping="false"
+                        />
                     </label>
                     <label class="notify-check">
-                        <input v-model="email.secure" type="checkbox">
+                        <CaomeiSwitch v-model="email.secure" />
                         <span>使用 SSL</span>
                     </label>
                 </div>
                 <div v-else class="notify-grid">
                     <label class="notify-field">
                         <span>ntfy 地址</span>
-                        <input
+                        <CaomeiInput
                             v-model="ntfy.url"
-                            class="notify-input"
                             type="url"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field">
                         <span>主题</span>
-                        <input
+                        <CaomeiInput
                             v-model="ntfy.topic"
-                            class="notify-input"
-                            type="text"
                             autocomplete="off"
-                        >
+                        />
                     </label>
                     <label class="notify-field notify-field--wide">
                         <span>认证（可选）</span>
-                        <input
+                        <CaomeiInput
                             v-model="ntfy.auth"
-                            class="notify-input"
                             type="password"
                             autocomplete="new-password"
-                        >
+                        />
                     </label>
                 </div>
                 <p
@@ -236,19 +206,12 @@
         <section class="notify-block" aria-label="测试与投递记录">
             <h3>测试与投递记录</h3>
             <div class="notify-inline">
-                <select
+                <CaomeiSelect
                     v-model="testChannel"
-                    class="notify-input notify-input--inline"
+                    class="notify-select--inline"
+                    :options="testChannelOptions"
                     aria-label="测试通道"
-                >
-                    <option
-                        v-for="option in testChannelOptions"
-                        :key="option.value"
-                        :value="option.value"
-                    >
-                        {{ option.label }}
-                    </option>
-                </select>
+                />
                 <CaomeiButton
                     size="sm"
                     :loading="testing"
@@ -322,6 +285,12 @@ const email = reactive({
     host: '',
     port: 465,
     secure: true,
+})
+const emailPort = computed({
+    get: () => email.port,
+    set: (value: number | null) => {
+        email.port = value ?? 465
+    },
 })
 const ntfy = reactive({
     url: 'https://ntfy.sh',
@@ -617,7 +586,7 @@ onMounted(() => {
     outline-offset: 0;
 }
 
-.notify-input--inline {
+.notify-select--inline {
     width: auto;
     min-width: 140px;
 }

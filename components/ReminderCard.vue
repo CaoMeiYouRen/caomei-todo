@@ -49,41 +49,38 @@
                 </label>
                 <label v-if="anchor !== 'absolute'" class="reminder-field">
                     <span>提前（分钟）</span>
-                    <input
-                        v-model.number="offsetMinutes"
-                        class="reminder-input"
-                        type="number"
-                        min="0"
-                        max="525600"
-                        step="1"
+                    <CaomeiInputNumber
+                        v-model="offsetMinutesValue"
+                        :min="0"
+                        :max="525600"
+                        :step="1"
+                        :use-grouping="false"
                         aria-label="提前分钟数"
-                    >
+                    />
                 </label>
                 <label v-else class="reminder-field">
                     <span>时间</span>
-                    <input
-                        v-model="absoluteLocal"
-                        class="reminder-input"
-                        type="datetime-local"
+                    <CaomeiDatePicker
+                        v-model="absoluteDate"
+                        selection-mode="single"
+                        show-time
+                        hour-format="24"
+                        placeholder="选择提醒时间"
                         aria-label="提醒时间"
-                    >
+                    />
                 </label>
             </div>
 
             <fieldset class="reminder-channels">
                 <legend>通道</legend>
-                <label
+                <CaomeiCheckbox
                     v-for="channel in channelOptions"
                     :key="channel.value"
+                    v-model="selectedChannels"
+                    :value="channel.value"
+                    :text="channel.label"
                     class="reminder-channel"
-                >
-                    <input
-                        v-model="selectedChannels"
-                        type="checkbox"
-                        :value="channel.value"
-                    >
-                    <span>{{ channel.label }}</span>
-                </label>
+                />
             </fieldset>
 
             <p
@@ -118,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ReminderDto } from '~~/shared/types/reminders'
+import type { ReminderAnchor, ReminderChannel, ReminderDto } from '~~/shared/types/reminders'
 
 const props = defineProps<{
     taskId: string
@@ -126,21 +123,28 @@ const props = defineProps<{
 
 const requestFetch = useRequestFetch()
 const reminders = ref<ReminderDto[]>([])
-const anchor = ref<'due' | 'scheduled_start' | 'absolute'>('due')
+const anchor = ref<ReminderAnchor>('due')
 const offsetMinutes = ref(30)
-const absoluteLocal = ref('')
-const selectedChannels = ref<ReminderDto['channels']>(['webpush'])
+const absoluteDate = ref<Date | null>(null)
+const selectedChannels = ref<ReminderChannel[]>(['webpush'])
 const editingId = ref('')
 const saving = ref(false)
 const error = ref('')
 
-const anchorOptions = [
+const offsetMinutesValue = computed({
+    get: () => offsetMinutes.value,
+    set: (value: number | null) => {
+        offsetMinutes.value = value ?? 0
+    },
+})
+
+const anchorOptions: Array<{ label: string, value: ReminderAnchor }> = [
     { label: '到期前', value: 'due' },
     { label: '计划开始前', value: 'scheduled_start' },
     { label: '绝对时间', value: 'absolute' },
 ]
 
-const channelOptions = [
+const channelOptions: Array<{ label: string, value: ReminderChannel }> = [
     { label: '浏览器推送', value: 'webpush' },
     { label: '飞书', value: 'feishu' },
     { label: 'Server 酱', value: 'serverchan' },
@@ -148,7 +152,7 @@ const channelOptions = [
     { label: 'ntfy', value: 'ntfy' },
 ]
 
-const channelLabels = new Map(channelOptions.map((channel) => [channel.value, channel.label]))
+const channelLabels = new Map<ReminderChannel, string>(channelOptions.map((channel) => [channel.value, channel.label]))
 
 function reminderLabel(reminder: ReminderDto): string {
     if (reminder.anchor === 'absolute') {
@@ -172,12 +176,6 @@ function formatDateTime(value: string): string {
     }).format(new Date(value))
 }
 
-function toLocalInput(value: string): string {
-    const date = new Date(value)
-    const pad = (part: number): string => String(part).padStart(2, '0')
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
 async function load(): Promise<void> {
     try {
         reminders.value = await requestFetch<ReminderDto[]>(`/api/tasks/${props.taskId}/reminders`)
@@ -190,7 +188,7 @@ function resetForm(): void {
     editingId.value = ''
     anchor.value = 'due'
     offsetMinutes.value = 30
-    absoluteLocal.value = ''
+    absoluteDate.value = null
     selectedChannels.value = ['webpush']
     error.value = ''
 }
@@ -199,7 +197,7 @@ function editReminder(reminder: ReminderDto): void {
     editingId.value = reminder.id
     anchor.value = reminder.anchor
     offsetMinutes.value = Math.abs(reminder.offsetSeconds ?? 0) / 60
-    absoluteLocal.value = reminder.absoluteAt ? toLocalInput(reminder.absoluteAt) : ''
+    absoluteDate.value = reminder.absoluteAt ? new Date(reminder.absoluteAt) : null
     selectedChannels.value = [...reminder.channels]
     error.value = ''
 }
@@ -212,7 +210,7 @@ async function saveReminder(): Promise<void> {
         error.value = '至少选择一个通道'
         return
     }
-    if (anchor.value === 'absolute' && !absoluteLocal.value) {
+    if (anchor.value === 'absolute' && !absoluteDate.value) {
         error.value = '请选择提醒时间'
         return
     }
@@ -222,7 +220,9 @@ async function saveReminder(): Promise<void> {
         const payload = {
             anchor: anchor.value,
             offsetSeconds: anchor.value === 'absolute' ? null : -Math.abs(offsetMinutes.value) * 60,
-            absoluteAt: anchor.value === 'absolute' ? new Date(absoluteLocal.value).toISOString() : null,
+            absoluteAt: anchor.value === 'absolute' && absoluteDate.value
+                ? absoluteDate.value.toISOString()
+                : null,
             channels: selectedChannels.value,
             escalateAfterSeconds: 300,
         }

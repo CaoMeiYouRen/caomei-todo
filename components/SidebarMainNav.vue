@@ -48,7 +48,6 @@ const smartItems = computed(() => [
 const utilityItems = [
     { to: '/lists', label: '列表管理', icon: '▤', count: 0 },
     { to: '/search', label: '搜索', icon: '⌕', count: 0 },
-    { to: '/settings', label: '设置', icon: '⚙', count: 0 },
     { to: '/trash', label: '回收站', icon: '♻', count: 0 },
 ]
 
@@ -61,9 +60,6 @@ function isActive(path: string): boolean {
     }
     if (path === '/search') {
         return route.path.startsWith('/search')
-    }
-    if (path === '/settings') {
-        return route.path.startsWith('/settings')
     }
     if (path === '/trash') {
         return route.path.startsWith('/trash')

@@ -8,6 +8,14 @@
             <SidebarLists class="app-sidebar-lists" />
 
             <div class="sidebar-footer">
+                <NuxtLink
+                    to="/settings"
+                    class="sidebar-settings"
+                    :class="{'sidebar-settings--active': route.path.startsWith('/settings')}"
+                >
+                    <span aria-hidden="true">⚙</span>
+                    <span>设置</span>
+                </NuxtLink>
                 <CaomeiButton
                     size="sm"
                     variant="ghost"
@@ -115,6 +123,15 @@
             <SidebarMainNav @navigate="drawerOpen = false" />
             <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
             <div class="drawer-footer">
+                <NuxtLink
+                    to="/settings"
+                    class="sidebar-settings"
+                    :class="{'sidebar-settings--active': route.path.startsWith('/settings')}"
+                    @click="drawerOpen = false"
+                >
+                    <span aria-hidden="true">⚙</span>
+                    <span>设置</span>
+                </NuxtLink>
                 <CaomeiButton
                     size="sm"
                     variant="ghost"
@@ -365,6 +382,28 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     flex-direction: column;
     gap: 8px;
     margin-top: auto;
+}
+
+.sidebar-settings {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: var(--caomei-radius-md);
+    color: var(--caomei-color-text-muted);
+    font-size: 15px;
+    text-decoration: none;
+}
+
+.sidebar-settings:hover,
+.sidebar-settings--active {
+    background: var(--caomei-color-bg);
+    color: var(--caomei-color-text);
+}
+
+.sidebar-settings--active {
+    font-weight: 600;
 }
 
 .app-body {
