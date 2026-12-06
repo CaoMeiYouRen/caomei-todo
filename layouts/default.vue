@@ -16,23 +16,6 @@
                     <span aria-hidden="true">⚙</span>
                     <span>设置</span>
                 </NuxtLink>
-                <CaomeiButton
-                    size="sm"
-                    variant="ghost"
-                    block
-                    @click="cycleMode"
-                >
-                    主题：{{ labels[mode] }}
-                </CaomeiButton>
-                <CaomeiButton
-                    v-if="user"
-                    size="sm"
-                    variant="ghost"
-                    block
-                    @click="logout"
-                >
-                    退出（{{ user.name || user.email }}）
-                </CaomeiButton>
             </div>
         </aside>
 
@@ -65,16 +48,6 @@
                             />
                         </svg>
                     </button>
-                </template>
-                <template #end>
-                    <CaomeiButton
-                        size="sm"
-                        variant="ghost"
-                        aria-label="更多操作"
-                        @click="sheetOpen = true"
-                    >
-                        更多
-                    </CaomeiButton>
                 </template>
             </CaomeiNavBar>
 
@@ -132,43 +105,17 @@
                     <span aria-hidden="true">⚙</span>
                     <span>设置</span>
                 </NuxtLink>
-                <CaomeiButton
-                    size="sm"
-                    variant="ghost"
-                    block
-                    @click="cycleMode"
-                >
-                    主题：{{ labels[mode] }}
-                </CaomeiButton>
-                <CaomeiButton
-                    v-if="user"
-                    size="sm"
-                    variant="ghost"
-                    block
-                    @click="logout"
-                >
-                    退出（{{ user.name || user.email }}）
-                </CaomeiButton>
             </div>
         </CaomeiDrawer>
-
-        <CaomeiActionSheet
-            v-model:open="sheetOpen"
-            title="更多"
-            :groups="sheetGroups"
-            @select="onSheetSelect"
-        />
     </div>
 </template>
 
 <script setup lang="ts">
 const route = useRoute()
-const { mode, labels, cycleMode } = useAppTheme()
-const { user, logout } = useAuth()
+const { user } = useAuth()
 const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
 const { online, conflicts, dismissConflicts, start: startOfflineSync, stop: stopOfflineSync } = useOfflineSync()
-const sheetOpen = ref(false)
 const drawerOpen = ref(false)
 
 function onShortcut(event: KeyboardEvent): void {
@@ -263,29 +210,6 @@ const activeTab = computed(() => {
 
 async function onTabChange(value: string | number | undefined): Promise<void> {
     if (typeof value === 'string' && value !== route.path) {
-        await navigateTo(value)
-    }
-}
-
-const sheetGroups = computed(() => [{
-    items: [
-        { label: `主题：${labels[mode.value]}`, value: 'theme' },
-        { label: '设置', value: '/settings' },
-        { label: '退出', value: 'logout', danger: true },
-    ],
-}])
-
-async function onSheetSelect(value: string | number | undefined): Promise<void> {
-    sheetOpen.value = false
-    if (value === 'theme') {
-        cycleMode()
-        return
-    }
-    if (value === 'logout') {
-        await logout()
-        return
-    }
-    if (typeof value === 'string') {
         await navigateTo(value)
     }
 }

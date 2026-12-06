@@ -28,6 +28,16 @@ test('设置页使用 FileUpload 选择导入文件', async ({ page }) => {
     await expect(page.getByRole('button', { name: '开始导入' })).toBeEnabled()
 })
 
+test('设置页切换主题', async ({ page }) => {
+    await page.goto('/settings')
+    await page.getByLabel('主题').click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '暗色' }).click()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await page.getByLabel('主题').click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '亮色' }).click()
+    await expect(page.locator('html')).not.toHaveClass(/dark/)
+})
+
 test('外部通道配置、测试提醒与投递记录', async ({ page, browserName }) => {
     test.skip(browserName === 'webkit', 'Headless WebKit 长页面表单交互不稳定；Chromium / Firefox / mobile-chromium 已覆盖')
     await page.goto('/settings')

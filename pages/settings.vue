@@ -90,6 +90,20 @@
             <SettingsNotifications />
         </section>
 
+        <section class="settings-card" aria-label="外观">
+            <h2>外观</h2>
+            <p>主题会立即生效，并保存在当前浏览器。</p>
+            <label class="settings-field">
+                <span>主题</span>
+                <CaomeiSelect
+                    :model-value="mode"
+                    :options="themeOptions"
+                    aria-label="主题"
+                    @update:model-value="changeTheme"
+                />
+            </label>
+        </section>
+
         <section class="settings-card" aria-label="账户">
             <h2>账户</h2>
             <dl class="settings-meta">
@@ -102,6 +116,15 @@
                     <dd>{{ user?.name ?? '—' }}</dd>
                 </div>
             </dl>
+            <div class="settings-actions">
+                <CaomeiButton
+                    variant="ghost"
+                    tone="danger"
+                    @click="logout"
+                >
+                    退出登录
+                </CaomeiButton>
+            </div>
         </section>
     </div>
 </template>
@@ -111,10 +134,23 @@ import type { ExportPackage } from '~~/shared/validation/export'
 
 useHead({ title: '设置 · caomei-todo' })
 
-const { user } = useAuth()
+const { user, logout } = useAuth()
+const { mode, labels, setMode } = useAppTheme()
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { refresh: refreshTags } = useTags()
+
+const themeOptions = [
+    { label: labels.light, value: 'light' },
+    { label: labels.dark, value: 'dark' },
+    { label: labels.auto, value: 'auto' },
+]
+
+function changeTheme(value: string | number | null | undefined): void {
+    if (value === 'light' || value === 'dark' || value === 'auto') {
+        setMode(value)
+    }
+}
 
 const importFiles = ref<File[]>([])
 const importPackage = ref<ExportPackage | null>(null)
@@ -230,6 +266,15 @@ async function importJson(): Promise<void> {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+.settings-field {
+    display: flex;
+    max-width: 280px;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .settings-link {
