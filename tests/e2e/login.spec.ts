@@ -11,6 +11,26 @@ test('登录后进入应用', async ({ page }) => {
     await expect.poll(async () => await page.locator('.task-list-header').isVisible()
         || await page.locator('.app-mobile-nav').isVisible()).toBe(true)
 
+    const viewport = page.viewportSize()
+    if (!viewport) {
+        throw new Error('测试需要固定 viewport')
+    }
+    if (await page.locator('.app-mobile-nav').isVisible()) {
+        const menu = await page.locator('.mobile-menu-button').boundingBox()
+        expect(menu).not.toBeNull()
+        expect(Math.round(menu?.width ?? 0)).toBe(44)
+        expect(Math.round(menu?.height ?? 0)).toBe(44)
+    } else {
+        const sidebar = await page.locator('.app-sidebar').boundingBox()
+        const body = await page.locator('.app-body').boundingBox()
+        expect(sidebar).not.toBeNull()
+        expect(body).not.toBeNull()
+        expect(sidebar?.y ?? -1).toBeCloseTo(0, 0)
+        expect(sidebar?.height ?? 0).toBeGreaterThanOrEqual(viewport.height - 1)
+        expect(body?.x ?? -1).toBeCloseTo(sidebar?.width ?? 0, 0)
+        expect(body?.y ?? -1).toBeCloseTo(0, 0)
+    }
+
     const sessionResponse = await page.request.get('/api/auth/get-session')
     expect(sessionResponse.ok()).toBe(true)
     const session = await sessionResponse.json()
