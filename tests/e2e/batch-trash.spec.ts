@@ -45,8 +45,11 @@ test('批量完成、删除、恢复与移动', async ({ page }) => {
 
         await page.locator('.main-nav__link').filter({ hasText: '回收站' }).click()
         await page.waitForURL(/\/trash/)
-        await expect(page.locator('.trash-item').filter({ hasText: '批量任务 1' })).toBeVisible()
-        await page.locator('.trash-item').filter({ hasText: '批量任务 1' }).getByRole('button', { name: '恢复' }).click()
+        const trashRow = page.locator('.trash-item')
+            .filter({ hasText: '批量任务 1' })
+            .filter({ hasText: `E2E 批量 A ${suffix}` })
+        await expect(trashRow).toBeVisible()
+        await trashRow.getByRole('button', { name: '恢复' }).click()
         await page.waitForTimeout(500)
 
         const moved = await (await page.request.post(`/api/lists/${listAId}/tasks`, {

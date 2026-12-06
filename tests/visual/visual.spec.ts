@@ -41,3 +41,32 @@ test('component and shell visual baselines', async ({ page }) => {
         }
     }
 })
+
+test('management page visual baselines', async ({ page }) => {
+    await page.goto('/login')
+    await page.waitForLoadState('networkidle')
+    await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
+    await page.getByLabel('密码').fill(process.env.E2E_PASSWORD ?? 'admin-test-password')
+    await page.getByRole('button', { name: '登录' }).click()
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 })
+
+    const pages = [
+        { path: '/lists', name: 'lists' },
+        { path: '/search', name: 'search' },
+        { path: '/settings', name: 'settings' },
+    ]
+
+    for (const theme of themes) {
+        await page.evaluate((value) => {
+            localStorage.setItem('caomei-todo-theme', value)
+        }, theme)
+        for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+            await page.setViewportSize(viewport)
+            for (const item of pages) {
+                await page.goto(item.path)
+                await page.waitForTimeout(300)
+                await expect(page).toHaveScreenshot(`page-${item.name}-${viewport.width}x${viewport.height}-${theme}.png`, { fullPage: true })
+            }
+        }
+    }
+})
