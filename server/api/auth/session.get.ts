@@ -3,7 +3,7 @@ import { getSessionUser } from '../../utils/session'
 export default defineEventHandler(async (event) => {
     const user = await getSessionUser(event)
     if (!user) {
-        throw createError({ statusCode: 401, statusMessage: '未登录' })
+        throw createError({ statusCode: 401, message: '未登录' })
     }
     return { user }
 })

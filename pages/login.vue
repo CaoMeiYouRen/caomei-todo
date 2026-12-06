@@ -84,8 +84,8 @@ async function submit(): Promise<void> {
         const target = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/'
         await navigateTo(target, { replace: true })
     } catch (caught) {
-        const data = (caught as { data?: { statusMessage?: string } }).data
-        error.value = data?.statusMessage ?? '登录失败，请检查用户名或密码'
+        const data = (caught as { data?: { message?: string, statusMessage?: string } }).data
+        error.value = data?.message ?? data?.statusMessage ?? '登录失败，请检查用户名或密码'
     } finally {
         loading.value = false
     }

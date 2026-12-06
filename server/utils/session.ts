@@ -1,4 +1,4 @@
-import { deleteCookie, getCookie, setCookie, type H3Event } from 'h3'
+import { deleteCookie, getCookie, getRequestProtocol, setCookie, type H3Event } from 'h3'
 import { createSession, deleteSession, findSessionUser, SESSION_TTL_MS } from '../services/auth/sessions'
 import { toPublicUser, type PublicUser } from '../services/auth/users'
 
@@ -8,7 +8,7 @@ export async function startSession(event: H3Event, userId: string): Promise<void
     const { token } = await createSession(userId)
     setCookie(event, SESSION_COOKIE, token, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: getRequestProtocol(event) === 'https',
         sameSite: 'lax',
         path: '/',
         maxAge: Math.floor(SESSION_TTL_MS / 1000),
