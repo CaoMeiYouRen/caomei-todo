@@ -10,7 +10,7 @@ export default defineConfig({
     snapshotPathTemplate: 'tests/visual/__screenshots__/{arg}{ext}',
     expect: {
         toHaveScreenshot: {
-            maxDiffPixelRatio: 0.01,
+            maxDiffPixelRatio: 0.003,
             animations: 'disabled',
         },
     },
