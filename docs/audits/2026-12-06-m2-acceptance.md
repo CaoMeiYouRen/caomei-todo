@@ -21,6 +21,8 @@
 | --- | --- |
 | `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、144 个单测、构建 |
 | `pnpm test` | 24 个测试文件、144 个用例通过 |
+| `pnpm test:e2e --grep "提醒"` | 8 passed / 1 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页通道覆盖 Chromium / Firefox / mobile-chromium |
+| `pnpm test:visual` | 3 passed；提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗 10 张，设置页 390 / 1440 亮暗 4 张 |
 | 数据库 | 测试使用 SQLite 内存库与 WAL 临时库；无真实 VAPID / 外部通道凭据 |
 | 浏览器 | 尚未执行 Chrome 手机端模拟通知 |
 
@@ -32,7 +34,7 @@
 | M2-A2 | 通过（单元） | `tests/unit/reminders/tick.spec.ts`：已发送 fire 不再扫描；终态不可再 claim |
 | M2-A3 | 通过 | `tests/unit/reminders/dual-instance.spec.ts`：两个独立连接并发，只投递一次；`tick.spec.ts` 并发用例同样通过 |
 | M2-A4 | 通过（单元） | `tests/unit/reminders/reminders-service.spec.ts`：第二通道晚 `escalate_after_seconds`，ack 后取消；`tests/unit/push/external.spec.ts`：4xx 不重试、5xx 可重试 |
-| M2-A5 | 部分 | `tests/unit/push/webpush.spec.ts`：payload 不含任务标题；尚无锁屏截图 |
+| M2-A5 | 部分 | `tests/unit/push/webpush.spec.ts`：payload 不含任务标题；提醒卡片 10 张亮暗视觉基线；尚无锁屏截图 |
 | M2-A6 | 通过（单元） | `tests/unit/push/webpush.spec.ts`：404 删除；连续 5 次失败禁用；`tests/unit/push/subscriptions.spec.ts`：30 天未续订清理 |
 
 ## 4. 门禁与验证
@@ -61,7 +63,7 @@
 3. 没有真实外部通道凭据：push-all-in-one 只在 mock 层验证。
 4. 没有 Chrome 手机端模拟：M2-A1 / M2-A5 不能判通过。
 5. 没有 72 小时 soak：cron 漏触发、进程重启、SQLite 锁竞争未长期验证。
-6. 没有 UI 视觉审计：`ReminderCard` 与 `SettingsNotifications` 尚未做 320 / 390 / 1440 亮暗截图。
+6. UI 视觉审计已有覆盖：提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗，设置页 390 / 1440 亮暗；见 [M2 UI 审计](./2026-12-06-ui-m2.md)。设置页 320 / 768 / 1024 与 200% 缩放仍未逐一截图。
 7. 没有 E1：无法确认是否应继续自研而非转向 Vikunja。
 
 ## 7. 下一步
