@@ -36,7 +36,8 @@ test('外部通道配置、测试提醒与投递记录', async ({ page, browserN
     await expect(page.getByRole('heading', { name: '外部通道' })).toBeVisible()
 
     const form = page.locator('.notify-form')
-    await form.locator('select').first().selectOption('ntfy')
+    await form.getByLabel('外部通道类型').click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: 'ntfy' }).click()
     await form.locator('input[type="url"]').fill('https://ntfy.sh')
     await form.locator('input[type="text"]').fill(`e2e-${Date.now()}`)
     await form.locator('input[type="text"]').press('Enter')
@@ -44,7 +45,8 @@ test('外部通道配置、测试提醒与投递记录', async ({ page, browserN
     const channel = page.locator('.notify-channel').last()
     await expect(channel).toContainText('ntfy')
 
-    await page.locator('.notify-inline select').selectOption('webpush')
+    await page.getByLabel('测试通道').click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '浏览器推送' }).click()
     await page.locator('.notify-inline').getByRole('button', { name: '发送测试提醒' }).click()
     await expect(page.getByText(/测试失败/)).toBeVisible({ timeout: 10_000 })
     await expect(page.locator('.notify-delivery').first()).toBeVisible()
