@@ -27,7 +27,7 @@ describe('createDataSource 迁移', () => {
 
         const tables = (await first.query('SELECT name FROM sqlite_master WHERE type = \'table\''))
             .map((row: { name: string }) => row.name)
-        for (const table of ['list_groups', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences']) {
+        for (const table of ['list_groups', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires']) {
             expect(tables).toContain(table)
         }
         const firstRuns = await first.query('SELECT name FROM migrations ORDER BY id')
@@ -52,6 +52,47 @@ describe('createDataSource 迁移', () => {
         await expect(dataSource.query(
             'INSERT INTO tasks (id, list_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
             ['task-1', 'missing-list', '非法任务', now, now],
+        )).rejects.toThrow()
+
+        await dataSource.destroy()
+    })
+
+    it('reminder_fires 唯一约束阻止同一提醒同一 occurrence 同一通道重复', async () => {
+        const database = await createTempDatabase()
+        const dataSource = createDataSource(`sqlite://${database}`)
+        await dataSource.initialize()
+        await dataSource.query('CREATE TABLE "user" ("id" text PRIMARY KEY NOT NULL)')
+        await dataSource.runMigrations()
+
+        const now = new Date().toISOString()
+        await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-1'])
+        await dataSource.query(
+            'INSERT INTO lists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+            ['list-1', 'user-1', '任务', now, now],
+        )
+        await dataSource.query(
+            'INSERT INTO tasks (id, list_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+            ['task-1', 'list-1', '带提醒的任务', now, now],
+        )
+        await dataSource.query(
+            `INSERT INTO reminders (id, task_id, anchor, offset_seconds, channels, created_at, updated_at)
+             VALUES (?, ?, 'due', -900, '["webpush"]', ?, ?)`,
+            ['reminder-1', 'task-1', now, now],
+        )
+
+        await dataSource.query(
+            'INSERT INTO reminder_fires (id, reminder_id, task_id, channel, fire_at) VALUES (?, ?, ?, ?, ?)',
+            ['fire-1', 'reminder-1', 'task-1', 'webpush', now],
+        )
+        const rows: Array<{ occurrence_at: string }> = await dataSource.query(
+            'SELECT occurrence_at FROM reminder_fires WHERE id = ?',
+            ['fire-1'],
+        )
+        expect(rows[0]?.occurrence_at).toBe('')
+
+        await expect(dataSource.query(
+            'INSERT INTO reminder_fires (id, reminder_id, task_id, channel, fire_at) VALUES (?, ?, ?, ?, ?)',
+            ['fire-2', 'reminder-1', 'task-1', 'webpush', now],
         )).rejects.toThrow()
 
         await dataSource.destroy()

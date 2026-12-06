@@ -1,0 +1,35 @@
+export type ReminderAnchor = 'due' | 'scheduled_start' | 'absolute'
+export type ReminderChannel = 'webpush' | 'feishu' | 'serverchan' | 'email' | 'ntfy'
+export type ReminderFireState = 'pending' | 'sending' | 'sent' | 'failed' | 'acked' | 'skipped' | 'cancelled'
+
+/**
+ * 提醒规则与物化投递行的跨端类型。
+ */
+
+export interface ReminderDto {
+    id: string
+    taskId: string
+    anchor: ReminderAnchor
+    offsetSeconds: number | null
+    absoluteAt: string | null
+    channels: ReminderChannel[]
+    escalateAfterSeconds: number
+    enabled: boolean
+    createdAt: string
+    updatedAt: string
+}
+
+export interface ReminderFireDto {
+    id: string
+    reminderId: string
+    taskId: string
+    occurrenceAt: string
+    channel: ReminderChannel
+    fireAt: string
+    state: ReminderFireState
+    attempts: number
+    claimedAt: string | null
+    sentAt: string | null
+    ackedAt: string | null
+    lastError: string | null
+}
