@@ -135,6 +135,25 @@ a {
     font-size: 14px;
 }
 
+.login-switch {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: 14px;
+    text-align: center;
+}
+
+.login-link-button {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-primary);
+    color: var(--caomei-color-primary-foreground);
+    font-weight: 600;
+    text-decoration: none;
+}
+
 @media (width <= 767px) {
     .app-header {
         padding: 8px 16px;

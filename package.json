@@ -33,6 +33,7 @@
   "dependencies": {
     "@pinia/nuxt": "^1.0.3",
     "@vite-pwa/nuxt": "^2.0.5",
+    "better-auth": "^1.7.29",
     "better-sqlite3": "^13.2.0",
     "caomei-ui": "^1.6.0",
     "nuxt": "^4.7.1",

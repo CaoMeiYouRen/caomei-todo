@@ -32,7 +32,7 @@
                     block
                     @click="logout"
                 >
-                    退出（{{ user.username }}）
+                    退出（{{ user.name || user.email }}）
                 </CaomeiButton>
             </div>
         </aside>
@@ -115,7 +115,7 @@
                     block
                     @click="logout"
                 >
-                    退出（{{ user.username }}）
+                    退出（{{ user.name || user.email }}）
                 </CaomeiButton>
             </div>
         </CaomeiDrawer>

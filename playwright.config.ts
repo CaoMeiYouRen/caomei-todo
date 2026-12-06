@@ -26,6 +26,7 @@ export default defineConfig({
         timeout: 180_000,
         env: {
             NODE_ENV: 'production',
+            APP_URL: 'http://127.0.0.1:3000',
             DATABASE_URL: databaseUrl,
             SESSION_SECRET: 'visual-baseline-secret-0123456789abcdef',
             ALLOW_REGISTRATION: 'false',

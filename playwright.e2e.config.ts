@@ -7,6 +7,7 @@ export default defineConfig({
     testDir: './tests/e2e',
     timeout: 60_000,
     fullyParallel: false,
+    workers: 1,
     use: {
         baseURL: 'http://127.0.0.1:3000',
         trace: 'retain-on-failure',
@@ -24,6 +25,7 @@ export default defineConfig({
         timeout: 180_000,
         env: {
             NODE_ENV: 'production',
+            APP_URL: 'http://127.0.0.1:3000',
             DATABASE_URL: databaseUrl,
             SESSION_SECRET: 'visual-baseline-secret-0123456789abcdef',
             ALLOW_REGISTRATION: 'false',

@@ -15,7 +15,7 @@ test('component and shell visual baselines', async ({ page }) => {
     await page.goto('/login')
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(500)
-    await page.getByLabel('用户名').fill(process.env.E2E_USERNAME ?? 'admin')
+    await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
     await page.getByLabel('密码').fill(process.env.E2E_PASSWORD ?? 'admin-test-password')
     await page.getByRole('button', { name: '登录' }).click()
     await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 })

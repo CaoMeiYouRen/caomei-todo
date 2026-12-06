@@ -6,13 +6,14 @@
                 <p>登录后继续管理你的任务。</p>
             </div>
 
-            <label class="login-field" for="username">
-                <span>用户名</span>
+            <label class="login-field" for="email">
+                <span>邮箱</span>
                 <CaomeiInput
-                    id="username"
-                    v-model="username"
-                    name="username"
-                    autocomplete="username"
+                    id="email"
+                    v-model="email"
+                    type="email"
+                    name="email"
+                    autocomplete="email"
                     autofocus
                     required
                 />
@@ -47,6 +48,11 @@
             >
                 登录
             </CaomeiButton>
+
+            <p v-if="allowRegistration" class="login-switch">
+                首次使用？
+                <NuxtLink to="/register">创建账号</NuxtLink>
+            </p>
         </form>
     </div>
 </template>
@@ -59,11 +65,13 @@ definePageMeta({
 useHead({ title: '登录 · caomei-todo' })
 
 const route = useRoute()
-const username = ref('')
+const email = ref('')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
-const { refreshSession } = useAuth()
+const { login } = useAuth()
+const { data: setupStatus } = await useFetch('/api/setup-status', { key: 'setup-status' })
+const allowRegistration = computed(() => setupStatus.value?.allowRegistration === true)
 
 async function submit(): Promise<void> {
     if (loading.value) {
@@ -72,20 +80,12 @@ async function submit(): Promise<void> {
     error.value = ''
     loading.value = true
     try {
-        await $fetch('/api/auth/login', {
-            method: 'POST',
-            body: {
-                username: username.value,
-                password: password.value,
-            },
-        })
-        await refreshSession()
+        await login(email.value, password.value)
         const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
         const target = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/'
         await navigateTo(target, { replace: true })
     } catch (caught) {
-        const data = (caught as { data?: { message?: string, statusMessage?: string } }).data
-        error.value = data?.message ?? data?.statusMessage ?? '登录失败，请检查用户名或密码'
+        error.value = caught instanceof Error ? caught.message : '登录失败，请检查邮箱或密码'
     } finally {
         loading.value = false
     }

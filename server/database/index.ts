@@ -2,8 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DataSource } from 'typeorm'
 import { getEnv } from '../../shared/validation/env'
-import { SessionSchema, UserSchema } from './entities'
-import { InitialSchema1796500000000 } from './migrations/initial-schema'
+import { DropLegacyAuth1796600000000 } from './migrations/drop-legacy-auth'
 
 let dataSourcePromise: Promise<DataSource> | null = null
 
@@ -31,8 +30,8 @@ export function createDataSource(databaseUrl: string): DataSource {
     return new DataSource({
         type: 'better-sqlite3',
         database,
-        entities: [UserSchema, SessionSchema],
-        migrations: [InitialSchema1796500000000],
+        entities: [],
+        migrations: [DropLegacyAuth1796600000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,
