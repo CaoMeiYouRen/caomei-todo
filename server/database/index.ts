@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { DataSource } from 'typeorm'
 import { getEnv } from '../../shared/validation/env'
 import { ListGroupSchema, TagSchema, TaskOccurrenceSchema, TaskSchema, TaskStepSchema, TaskTagSchema, TodoListSchema } from './entities'
+import { AddTaskStepDeletedAt1796800000000 } from './migrations/add-step-deleted-at'
 import { CreateTaskSchema1796700000000 } from './migrations/create-task-schema'
 import { DropLegacyAuth1796600000000 } from './migrations/drop-legacy-auth'
 
@@ -33,7 +34,7 @@ export function createDataSource(databaseUrl: string): DataSource {
         type: 'better-sqlite3',
         database,
         entities: [ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema],
-        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000],
+        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,

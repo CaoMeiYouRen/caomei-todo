@@ -1,0 +1,122 @@
+import type { DataSource } from 'typeorm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createDataSource } from '../../../server/database'
+import { createList, listLists } from '../../../server/services/lists'
+import {
+    createStep,
+    createTask,
+    deleteStep,
+    deleteTask,
+    getTask,
+    listTasks,
+    restoreTask,
+    updateStep,
+    updateTask,
+} from '../../../server/services/tasks'
+
+let dataSource: DataSource
+let defaultListId: string
+
+beforeEach(async () => {
+    dataSource = createDataSource('sqlite://:memory:')
+    await dataSource.initialize()
+    await dataSource.query('CREATE TABLE "user" ("id" text PRIMARY KEY NOT NULL)')
+    await dataSource.runMigrations()
+    await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-1'])
+    await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-2'])
+    const lists = await listLists(dataSource, 'user-1')
+    defaultListId = lists.lists[0]!.id
+})
+
+afterEach(async () => {
+    await dataSource.destroy()
+})
+
+describe('任务服务', () => {
+    it('创建任务并分离到期与计划时间块', async () => {
+        const created = await createTask(dataSource, 'user-1', defaultListId, {
+            title: '交周报',
+            notes: '第一行\n第二行',
+            importance: 1,
+            dueAt: '2026-12-10T09:00:00.000Z',
+            dueTz: 'Asia/Shanghai',
+            scheduledStart: '2026-12-09T01:00:00.000Z',
+            scheduledEnd: '2026-12-09T02:00:00.000Z',
+            myDayOn: '2026-12-09',
+        })
+        expect(created.title).toBe('交周报')
+        expect(created.dueAt).toBe('2026-12-10T09:00:00.000Z')
+        expect(created.scheduledStart).toBe('2026-12-09T01:00:00.000Z')
+        expect(created.scheduledEnd).toBe('2026-12-09T02:00:00.000Z')
+        expect(created.myDayOn).toBe('2026-12-09')
+        expect(created.status).toBe('todo')
+        expect(created.steps).toEqual([])
+
+        const list = await listTasks(dataSource, 'user-1', defaultListId)
+        expect(list).toHaveLength(1)
+        expect(list[0]?.id).toBe(created.id)
+    })
+
+    it('更新任务状态时维护 completedAt', async () => {
+        const created = await createTask(dataSource, 'user-1', defaultListId, { title: '完成任务' })
+        const done = await updateTask(dataSource, 'user-1', created.id, { status: 'done' })
+        expect(done.status).toBe('done')
+        expect(done.completedAt).toBeTruthy()
+
+        const reopened = await updateTask(dataSource, 'user-1', created.id, { status: 'todo' })
+        expect(reopened.completedAt).toBeNull()
+    })
+
+    it('软删除与恢复任务', async () => {
+        const created = await createTask(dataSource, 'user-1', defaultListId, { title: '可恢复' })
+        await deleteTask(dataSource, 'user-1', created.id)
+        expect(await listTasks(dataSource, 'user-1', defaultListId)).toHaveLength(0)
+        const restored = await restoreTask(dataSource, 'user-1', created.id)
+        expect(restored.id).toBe(created.id)
+        expect(restored.title).toBe('可恢复')
+    })
+
+    it('按 owner 隔离任务与列表', async () => {
+        const created = await createTask(dataSource, 'user-1', defaultListId, { title: '私有任务' })
+        await expect(getTask(dataSource, 'user-2', created.id)).rejects.toMatchObject({ statusCode: 404 })
+        await expect(createTask(dataSource, 'user-2', defaultListId, { title: '越权' }))
+            .rejects.toMatchObject({ statusCode: 404 })
+    })
+
+    it('移动任务到另一个列表并保持数据', async () => {
+        const created = await createTask(dataSource, 'user-1', defaultListId, { title: '移动任务' })
+        const second = await createList(dataSource, 'user-1', { name: '第二列表' })
+        const moved = await updateTask(dataSource, 'user-1', created.id, { listId: second.id })
+        expect(moved.listId).toBe(second.id)
+        expect(await listTasks(dataSource, 'user-1', defaultListId)).toHaveLength(0)
+        expect(await listTasks(dataSource, 'user-1', second.id)).toHaveLength(1)
+    })
+
+    it('步骤增删改、勾选与软删除', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, { title: '带步骤' })
+        const first = await createStep(dataSource, 'user-1', task.id, { title: '第一步' })
+        const second = await createStep(dataSource, 'user-1', task.id, { title: '第二步' })
+        expect(first.sortOrder).toBeLessThan(second.sortOrder)
+
+        const updated = await updateStep(dataSource, 'user-1', second.id, { title: '第二步改名', done: true, sortOrder: 512 })
+        expect(updated.title).toBe('第二步改名')
+        expect(updated.done).toBe(true)
+
+        await deleteStep(dataSource, 'user-1', first.id)
+        const detail = await getTask(dataSource, 'user-1', task.id)
+        expect(detail.steps).toHaveLength(1)
+        expect(detail.steps[0]?.id).toBe(second.id)
+
+        const rows: Array<{ deleted_at: string | null }> = await dataSource.query(
+            'SELECT deleted_at FROM task_steps WHERE id = ?',
+            [first.id],
+        )
+        expect(rows[0]?.deleted_at).toBeTruthy()
+    })
+
+    it('拒绝为他人任务添加步骤', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, { title: '私有' })
+        await expect(createStep(dataSource, 'user-2', task.id, { title: '越权' }))
+            .rejects.toMatchObject({ statusCode: 404 })
+    })
+})

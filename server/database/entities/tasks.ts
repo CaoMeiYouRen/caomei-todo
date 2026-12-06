@@ -37,6 +37,7 @@ export interface TaskStep {
     sortOrder: number
     createdAt: string
     updatedAt: string
+    deletedAt: string | null
 }
 
 export interface TaskOccurrence {
@@ -95,6 +96,7 @@ export const TaskStepSchema = new EntitySchema<TaskStep>({
         sortOrder: { type: 'integer', name: 'sort_order', default: 0 },
         createdAt: { type: 'text', name: 'created_at' },
         updatedAt: { type: 'text', name: 'updated_at' },
+        deletedAt: { type: 'text', name: 'deleted_at', nullable: true },
     },
     indices: [
         { name: 'idx_task_steps_task', columns: ['taskId', 'sortOrder'] },
