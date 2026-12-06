@@ -72,114 +72,38 @@
                         aria-label="外部通道类型"
                     />
                 </label>
-                <div v-if="channelKind === 'feishu'" class="notify-grid">
-                    <label class="notify-field">
-                        <span>App ID</span>
+                <div class="notify-grid">
+                    <label
+                        v-for="field in currentFields"
+                        :key="field.key"
+                        class="notify-field"
+                    >
+                        <span>{{ field.label }}</span>
                         <CaomeiInput
-                            v-model="feishu.appId"
-                            autocomplete="off"
+                            v-if="field.type === 'text' || field.type === 'password' || field.type === 'url' || field.type === 'email'"
+                            :model-value="stringValue(field.key)"
+                            :type="inputType(field)"
+                            :autocomplete="field.type === 'password' ? 'new-password' : 'off'"
+                            @update:model-value="setConfigValue(field.key, $event)"
                         />
-                    </label>
-                    <label class="notify-field">
-                        <span>App Secret</span>
-                        <CaomeiInput
-                            v-model="feishu.appSecret"
-                            type="password"
-                            autocomplete="new-password"
-                        />
-                    </label>
-                    <label class="notify-field">
-                        <span>接收 ID</span>
-                        <CaomeiInput
-                            v-model="feishu.receiveId"
-                            autocomplete="off"
-                        />
-                    </label>
-                    <label class="notify-field">
-                        <span>接收类型</span>
-                        <CaomeiSelect
-                            v-model="feishu.receiveIdType"
-                            :options="feishuIdTypeOptions"
-                        />
-                    </label>
-                </div>
-                <div v-else-if="channelKind === 'serverchan'" class="notify-grid">
-                    <label class="notify-field notify-field--wide">
-                        <span>SendKey</span>
-                        <CaomeiInput
-                            v-model="serverChan.sendKey"
-                            type="password"
-                            autocomplete="new-password"
-                        />
-                    </label>
-                </div>
-                <div v-else-if="channelKind === 'email'" class="notify-grid">
-                    <label class="notify-field">
-                        <span>收件地址</span>
-                        <CaomeiInput
-                            v-model="email.toAddress"
-                            type="email"
-                            autocomplete="off"
-                        />
-                    </label>
-                    <label class="notify-field">
-                        <span>发件账号</span>
-                        <CaomeiInput
-                            v-model="email.authUser"
-                            autocomplete="off"
-                        />
-                    </label>
-                    <label class="notify-field">
-                        <span>密码 / 授权码</span>
-                        <CaomeiInput
-                            v-model="email.authPass"
-                            type="password"
-                            autocomplete="new-password"
-                        />
-                    </label>
-                    <label class="notify-field">
-                        <span>SMTP 主机</span>
-                        <CaomeiInput
-                            v-model="email.host"
-                            autocomplete="off"
-                        />
-                    </label>
-                    <label class="notify-field">
-                        <span>端口</span>
                         <CaomeiInputNumber
-                            v-model="emailPort"
-                            :min="1"
-                            :max="65535"
+                            v-else-if="field.type === 'number'"
+                            :model-value="numberValue(field.key)"
+                            :min="field.key === 'EMAIL_PORT' ? 1 : undefined"
+                            :max="field.key === 'EMAIL_PORT' ? 65535 : undefined"
                             :use-grouping="false"
+                            @update:model-value="setConfigValue(field.key, $event)"
                         />
-                    </label>
-                    <label class="notify-check">
-                        <CaomeiSwitch v-model="email.secure" />
-                        <span>使用 SSL</span>
-                    </label>
-                </div>
-                <div v-else class="notify-grid">
-                    <label class="notify-field">
-                        <span>ntfy 地址</span>
-                        <CaomeiInput
-                            v-model="ntfy.url"
-                            type="url"
-                            autocomplete="off"
+                        <CaomeiSelect
+                            v-else-if="field.type === 'select'"
+                            :model-value="stringValue(field.key)"
+                            :options="field.options"
+                            @update:model-value="setConfigValue(field.key, $event)"
                         />
-                    </label>
-                    <label class="notify-field">
-                        <span>主题</span>
-                        <CaomeiInput
-                            v-model="ntfy.topic"
-                            autocomplete="off"
-                        />
-                    </label>
-                    <label class="notify-field notify-field--wide">
-                        <span>认证（可选）</span>
-                        <CaomeiInput
-                            v-model="ntfy.auth"
-                            type="password"
-                            autocomplete="new-password"
+                        <CaomeiSwitch
+                            v-else
+                            :model-value="booleanValue(field.key)"
+                            @update:model-value="setConfigValue(field.key, $event)"
                         />
                     </label>
                 </div>
@@ -260,6 +184,7 @@
 <script setup lang="ts">
 import type { NotificationChannelDto, NotificationChannelKind } from '~~/shared/types/channels'
 import type { ReminderChannel, ReminderDeliveryDto } from '~~/shared/types/reminders'
+import { channelDefinitions, getChannelDefinition, type ChannelDefinition, type ChannelField } from '~~/shared/channels/registry'
 
 const requestFetch = useRequestFetch()
 const {
@@ -271,32 +196,7 @@ const {
 
 const channels = ref<NotificationChannelDto[]>([])
 const channelKind = ref<NotificationChannelKind>('feishu')
-const feishu = reactive({
-    appId: '',
-    appSecret: '',
-    receiveId: '',
-    receiveIdType: 'open_id',
-})
-const serverChan = reactive({ sendKey: '' })
-const email = reactive({
-    toAddress: '',
-    authUser: '',
-    authPass: '',
-    host: '',
-    port: 465,
-    secure: true,
-})
-const emailPort = computed({
-    get: () => email.port,
-    set: (value: number | null) => {
-        email.port = value ?? 465
-    },
-})
-const ntfy = reactive({
-    url: 'https://ntfy.sh',
-    topic: '',
-    auth: '',
-})
+const configValues = reactive<Record<string, string | number | boolean>>({})
 const savingChannel = ref(false)
 const channelError = ref('')
 const testChannel = ref<ReminderChannel>('webpush')
@@ -305,31 +205,64 @@ const testMessage = ref('')
 const testOk = ref(false)
 const deliveries = ref<ReminderDeliveryDto[]>([])
 
-const channelKindOptions = [
-    { label: '飞书', value: 'feishu' },
-    { label: 'Server 酱', value: 'serverchan' },
-    { label: '邮件', value: 'email' },
-    { label: 'ntfy', value: 'ntfy' },
-]
+const channelKindOptions = computed(() => channelDefinitions.map((definition) => ({
+    label: definition.label,
+    value: definition.kind,
+})))
 
-const feishuIdTypeOptions = [
-    { label: 'open_id', value: 'open_id' },
-    { label: 'union_id', value: 'union_id' },
-    { label: 'user_id', value: 'user_id' },
-    { label: 'email', value: 'email' },
-    { label: 'chat_id', value: 'chat_id' },
-]
-
-const testChannelOptions = [
+const testChannelOptions = computed<Array<{ label: string, value: ReminderChannel }>>(() => [
     { label: '浏览器推送', value: 'webpush' },
-    { label: '飞书', value: 'feishu' },
-    { label: 'Server 酱', value: 'serverchan' },
-    { label: '邮件', value: 'email' },
-    { label: 'ntfy', value: 'ntfy' },
-]
+    ...channelDefinitions.map((definition) => ({ label: definition.label, value: definition.kind })),
+])
+
+const currentDefinition = computed<ChannelDefinition>(() => getChannelDefinition(channelKind.value) ?? channelDefinitions[0] as ChannelDefinition)
+const currentFields = computed(() => currentDefinition.value.fields)
+
+function resetConfig(): void {
+    for (const key of Object.keys(configValues)) {
+        delete configValues[key]
+    }
+    for (const field of currentFields.value) {
+        configValues[field.key] = field.default ?? (field.type === 'switch' ? false : field.type === 'number' ? '' : '')
+    }
+}
+
+watch(channelKind, resetConfig, { immediate: true })
+
+function stringValue(key: string): string {
+    const value = configValues[key]
+    if (value === undefined || value === null) {
+        return ''
+    }
+    return typeof value === 'string' ? value : String(value)
+}
+
+function numberValue(key: string): number | null {
+    const value = configValues[key]
+    if (value === undefined || value === null || value === '') {
+        return null
+    }
+    const parsed = typeof value === 'number' ? value : Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+}
+
+function booleanValue(key: string): boolean {
+    return Boolean(configValues[key])
+}
+
+function setConfigValue(key: string, value: string | number | boolean | null | undefined): void {
+    configValues[key] = value ?? ''
+}
+
+function inputType(field: ChannelField): 'text' | 'password' | 'url' | 'email' {
+    if (field.type === 'password' || field.type === 'url' || field.type === 'email') {
+        return field.type
+    }
+    return 'text'
+}
 
 function channelKindLabel(kind: NotificationChannelKind): string {
-    return channelKindOptions.find((option) => option.value === kind)?.label ?? kind
+    return getChannelDefinition(kind)?.label ?? kind
 }
 
 function formatDateTime(value: string): string {
@@ -355,24 +288,11 @@ async function loadDeliveries(): Promise<void> {
     }
 }
 
-function buildChannelPayload(): Record<string, unknown> {
-    switch (channelKind.value) {
-        case 'feishu':
-            return { kind: 'feishu', enabled: true, config: { ...feishu } }
-        case 'serverchan':
-            return { kind: 'serverchan', enabled: true, config: { ...serverChan } }
-        case 'email':
-            return { kind: 'email', enabled: true, config: { ...email, port: Number(email.port) } }
-        default:
-            return {
-                kind: 'ntfy',
-                enabled: true,
-                config: {
-                    url: ntfy.url,
-                    topic: ntfy.topic,
-                    ...(ntfy.auth ? { auth: ntfy.auth } : {}),
-                },
-            }
+function buildChannelPayload(): { kind: NotificationChannelKind, enabled: boolean, config: Record<string, string | number | boolean> } {
+    return {
+        kind: channelKind.value,
+        enabled: true,
+        config: { ...configValues },
     }
 }
 
@@ -387,16 +307,8 @@ async function addChannel(): Promise<void> {
             method: 'POST',
             body: buildChannelPayload(),
         })
-        if (channelKind.value === 'feishu') {
-            feishu.appSecret = ''
-        } else if (channelKind.value === 'serverchan') {
-            serverChan.sendKey = ''
-        } else if (channelKind.value === 'email') {
-            email.authPass = ''
-        } else {
-            ntfy.auth = ''
-        }
         channels.value = [...channels.value, created]
+        resetConfig()
     } catch (cause) {
         channelError.value = apiErrorMessage(cause)
     } finally {

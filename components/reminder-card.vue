@@ -116,6 +116,7 @@
 
 <script setup lang="ts">
 import type { ReminderAnchor, ReminderChannel, ReminderDto } from '~~/shared/types/reminders'
+import { channelDefinitions } from '~~/shared/channels/registry'
 
 const props = defineProps<{
     taskId: string
@@ -146,10 +147,10 @@ const anchorOptions: Array<{ label: string, value: ReminderAnchor }> = [
 
 const channelOptions: Array<{ label: string, value: ReminderChannel }> = [
     { label: '浏览器推送', value: 'webpush' },
-    { label: '飞书', value: 'feishu' },
-    { label: 'Server 酱', value: 'serverchan' },
-    { label: '邮件', value: 'email' },
-    { label: 'ntfy', value: 'ntfy' },
+    ...channelDefinitions.map((definition) => ({
+        label: definition.label,
+        value: definition.kind,
+    })),
 ]
 
 const channelLabels = new Map<ReminderChannel, string>(channelOptions.map((channel) => [channel.value, channel.label]))
