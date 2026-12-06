@@ -37,6 +37,7 @@ migration/
 backups/
 
 # Test and audit artifacts
+tests/e2e/.auth/
 coverage/
 test-results/
 playwright-report/

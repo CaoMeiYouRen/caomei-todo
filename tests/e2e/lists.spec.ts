@@ -11,18 +11,7 @@ interface ListsResponse {
     lists: ListSummary[]
 }
 
-async function login(page: import('@playwright/test').Page): Promise<void> {
-    await page.goto('/login')
-    await page.waitForLoadState('networkidle')
-    await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
-    await page.getByLabel('密码').fill(process.env.E2E_PASSWORD ?? 'admin-test-password')
-    await page.getByRole('button', { name: '登录' }).click()
-    await page.waitForURL((url) => !url.pathname.startsWith('/login'))
-}
-
 test('列表 CRUD、恢复与分组归属', async ({ page }) => {
-    await login(page)
-
     const initial = await (await page.request.get('/api/lists')).json() as ListsResponse
     expect(initial.lists.length).toBeGreaterThan(0)
 

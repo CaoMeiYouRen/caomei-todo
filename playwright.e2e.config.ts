@@ -2,6 +2,8 @@ import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 const databaseUrl = `sqlite://${resolve(process.cwd(), 'data/caomei-todo.sqlite')}`
+const authFile = resolve(process.cwd(), 'tests/e2e/.auth/user.json')
+const setupProject = /auth\.setup\.ts/
 
 export default defineConfig({
     testDir: './tests/e2e',
@@ -13,10 +15,31 @@ export default defineConfig({
         trace: 'retain-on-failure',
     },
     projects: [
-        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-        { name: 'webkit', use: { ...devices['Desktop Safari'] } },
-        { name: 'mobile-chromium', use: { ...devices['Pixel 7'] } },
+        { name: 'setup', testMatch: setupProject },
+        {
+            name: 'chromium',
+            use: { ...devices['Desktop Chrome'], storageState: authFile },
+            dependencies: ['setup'],
+            testIgnore: setupProject,
+        },
+        {
+            name: 'firefox',
+            use: { ...devices['Desktop Firefox'], storageState: authFile },
+            dependencies: ['setup'],
+            testIgnore: setupProject,
+        },
+        {
+            name: 'webkit',
+            use: { ...devices['Desktop Safari'], storageState: authFile },
+            dependencies: ['setup'],
+            testIgnore: setupProject,
+        },
+        {
+            name: 'mobile-chromium',
+            use: { ...devices['Pixel 7'], storageState: authFile },
+            dependencies: ['setup'],
+            testIgnore: setupProject,
+        },
     ],
     webServer: {
         command: 'pnpm build && pnpm preview',
