@@ -95,41 +95,22 @@
 >
 > 以下 DDL 是 SQLite 方言草案，用于说明结构；不是二期数据库的迁移脚本。索引涉及的短字段与时间字段，二期按 §5.7 调整为可索引类型。
 
-### 5.1 账号与会话
+### 5.1 账号与会话（better-auth）
 
-```sql
-CREATE TABLE users (
-  id            TEXT PRIMARY KEY,
-  email         VARCHAR(255) NOT NULL UNIQUE,
-  display_name  TEXT NOT NULL,
-  password_hash TEXT NOT NULL,
-  locale        TEXT NOT NULL DEFAULT 'zh-CN',
-  timezone      TEXT NOT NULL DEFAULT 'Asia/Shanghai',
-  role          TEXT NOT NULL DEFAULT 'user',      -- user | admin
-  created_at    TEXT NOT NULL,
-  updated_at    TEXT NOT NULL,
-  disabled_at   TEXT
-);
+认证由 **better-auth** 管理，不再手写 `users` / `sessions` 表与密码哈希：
 
-CREATE TABLE sessions (
-  id         TEXT PRIMARY KEY,
-  user_id    TEXT NOT NULL REFERENCES users(id),
-  token_hash VARCHAR(128) NOT NULL UNIQUE,
-  expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  ua         TEXT,
-  ip         TEXT
-);
+| 表 | 作用 |
+| --- | --- |
+| `user` | `id` / `name` / `email` / `emailVerified` / `image` / `createdAt` / `updatedAt` |
+| `session` | `id` / `token` / `expiresAt` / `ipAddress` / `userAgent` / `userId` |
+| `account` | 邮箱密码（`providerId=credential`）与二期 OAuth 绑定、密码哈希 |
+| `verification` | 邮箱验证与重置 token |
 
--- 二期：caomei-auth OIDC 绑定；user_id 不变
-CREATE TABLE oauth_identities (
-  id         TEXT PRIMARY KEY,
-  user_id    TEXT NOT NULL REFERENCES users(id),
-  provider   VARCHAR(32) NOT NULL,    -- caomei-auth
-  subject    VARCHAR(255) NOT NULL,
-  created_at TEXT NOT NULL,
-  UNIQUE (provider, subject)
-);
+- schema 由 `better-auth/db/migration` 在启动期应用；不要手写迁移或复用旧 `users` / `sessions`。
+- 登录 / 注册 / 退出 / 会话读取统一走 `/api/auth/*`；客户端用 `better-auth/vue`。
+- 首用户可用 `pnpm user:create` 创建；`ALLOW_REGISTRATION=false` 时仅首用户可注册，后续注册关闭。
+- 登录限流由 better-auth `rateLimit` 处理；会话 cookie 为 HttpOnly / SameSite，HTTPS 下 Secure。
+- 二期 caomei-auth OIDC 通过 `account` 表绑定，`user.id` 保持稳定，不重建用户。
 ```
 
 ### 5.2 列表、任务与步骤
@@ -783,9 +764,9 @@ packages/
 
 ## 12. 安全
 
-- 密码：argon2id（参数按 OWASP 建议）；不可用时 scrypt。登录失败计数与限流。
-- 会话：httpOnly、Secure、SameSite=Lax；token 只存哈希；改密后失效其他会话。
-- CSRF：修改请求校验 `Origin` / `Referer`；必要时双提交 token。
+- 认证：better-auth 邮箱 + 密码；密码哈希、会话 token 与登录限流由库管理。
+- 会话：better-auth cookie；HttpOnly、SameSite=Lax，HTTPS 下 Secure；改密后可配置撤销其他会话。
+- CSRF：使用 better-auth `trustedOrigins` 与同源校验；修改请求继续校验 `Origin` / `Referer`。
 - 权限：API 层统一鉴权；列表级角色；agent scope；前端隐藏不等于权限。
 - 密钥：只从环境变量读取；频道配置加密；日志脱敏。
 - MCP HTTP：必须 HTTPS；按 agent 限流；token 可撤销；不允许匿名。

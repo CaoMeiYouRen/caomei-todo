@@ -27,7 +27,7 @@
 已经落地：
 
 - Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.6.0` + Pinia + Zod。
-- 本地账号：首用户 CLI、scrypt 密码哈希、登录 / 退出 / 会话、全局路由守卫。
+- 本地账号：better-auth 邮箱密码登录 / 注册 / 会话、首用户 CLI、全局路由守卫。
 - SQLite / TypeORM：WAL、初始 migration、`/api/health`、`VACUUM INTO` 备份脚本。
 - PWA：manifest、图标、Service Worker、断网回退 `/offline`。
 - 基础壳层：桌面侧栏、移动 NavBar / Tabbar / Drawer / ActionSheet、任务行 / 列表头 / 详情占位。

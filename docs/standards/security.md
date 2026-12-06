@@ -11,7 +11,7 @@
 
 ## 2. 账号与鉴权
 
-- 本地账号先行；密码哈希用 argon2id（或 scrypt）；token 只存哈希。
+- 本地账号先行；认证用 better-auth，密码哈希与会话 token 由库管理，不自建。
 - 关闭公开注册时，首用户通过 CLI 创建；`ALLOW_REGISTRATION` 默认关闭。
 - 会话 cookie 使用 `HttpOnly` + `Secure` + `SameSite`；HTTPS 为部署硬条件。
 - 二期 OIDC 必须保持 `user_id` 稳定，不能因换登录方式丢数据。

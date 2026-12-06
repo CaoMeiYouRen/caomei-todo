@@ -49,8 +49,8 @@
 ### ADR-003 本地账号先行，二期 OIDC
 
 - **背景**：caomei-auth 已验证支持第三方应用注册与授权码流程，但首版接入会增加依赖与联调成本。
-- **决策**：首版做本地账号（邮箱 + 密码、可关闭注册、邀请码）；预留 `oauth_identities` 表；二期接入 caomei-auth 时按 `(provider, subject)` 绑定现有 `user_id`。
-- **后果**：首版可独立部署；二期需要处理账号绑定、解绑、双登录并存。`user_id` 必须稳定，不能因登录方式变化而重建用户。
+- **决策**：首版做本地账号（邮箱 + 密码、可关闭注册），认证用 **better-auth**：`user` / `session` / `account` / `verification` 由库管理，客户端用 `better-auth/vue`；二期接入 caomei-auth 时通过 `account` 表按 `(provider, subject)` 绑定现有 `user.id`。
+- **后果**：首版可独立部署；认证端点、限流与 cookie 由 better-auth 维护；二期需要处理账号绑定、解绑、双登录并存。`user.id` 必须稳定，不能因登录方式变化而重建用户。
 - **复核点**：第二个协作者加入，或需要多设备免密登录时。
 
 ### ADR-004 PWA 优先，不做原生
