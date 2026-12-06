@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.4 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.5 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -270,6 +270,7 @@ CREATE TABLE reminder_fires (
   sent_at       TEXT,
   acked_at      TEXT,
   last_error    TEXT,
+  next_attempt_at TEXT,                   -- 失败退避后的下次可重试时间
   UNIQUE (reminder_id, occurrence_at, channel)
 );
 
@@ -290,11 +291,22 @@ CREATE TABLE push_subscriptions (
 CREATE TABLE notification_channels (
   id               TEXT PRIMARY KEY,
   user_id          TEXT NOT NULL REFERENCES "user"(id),
-  kind             TEXT NOT NULL,         -- feishu | serverchan | email | ntfy ...
+  kind             TEXT NOT NULL CHECK (kind IN ('feishu', 'serverchan', 'email', 'ntfy')),
   config_encrypted TEXT NOT NULL,         -- AES-256-GCM
   enabled          INTEGER NOT NULL DEFAULT 1,
   created_at       TEXT NOT NULL,
   updated_at       TEXT NOT NULL
+);
+
+-- 设置页"发送测试提醒"的投递记录；与任务 fire 分开，避免伪造任务
+CREATE TABLE reminder_test_logs (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES "user"(id),
+  channel    TEXT NOT NULL,
+  state      TEXT NOT NULL CHECK (state IN ('sent', 'failed')),
+  attempts   INTEGER NOT NULL DEFAULT 1,
+  last_error TEXT,
+  created_at TEXT NOT NULL
 );
 ```
 
@@ -491,20 +503,24 @@ cron（每分钟）
 ### 7.2 claim
 
 ```sql
--- 1) 选候选
+-- 1) 选候选：首次发送 + 到退避时间的重试
 SELECT id FROM reminder_fires
-WHERE state = 'pending' AND fire_at <= :now
-ORDER BY fire_at
+WHERE (state = 'pending' AND fire_at <= :now)
+   OR (state = 'failed' AND next_attempt_at IS NOT NULL AND next_attempt_at <= :now)
+ORDER BY COALESCE(next_attempt_at, fire_at)
 LIMIT 20;
 
 -- 2) 抢单（必须检查受影响行数为 1）
 UPDATE reminder_fires
-SET state = 'sending', claimed_at = :now, attempts = attempts + 1
-WHERE id = :id AND state = 'pending';
+SET state = 'sending', claimed_at = :now, attempts = attempts + 1, next_attempt_at = NULL
+WHERE id = :id
+  AND ((state = 'pending' AND fire_at <= :now)
+    OR (state = 'failed' AND next_attempt_at IS NOT NULL AND next_attempt_at <= :now));
 ```
 
 - 这条 `UPDATE` 同时解决重试重复与多实例并发；抢不到就跳过。
-- `sending` 超时（例如 5 分钟）由下一轮重置为 `failed`，避免永久卡住。
+- 失败按 `30s × 2^(attempts-1)` 退避，最多 3 次；不可重试错误直接终态。
+- `sending` 超时（例如 5 分钟）由下一轮重置为 `failed`；未达上限时写入 `next_attempt_at`，避免永久卡住。
 
 ### 7.3 物化规则
 
@@ -514,7 +530,8 @@ WHERE id = :id AND state = 'pending';
 | 完成某次 occurrence | 取消该 occurrence 的 pending fire；推进 `next_occurrence_at`；预生成下一次 |
 | 跳过某次 occurrence | 同上，但记录 `state='skipped'` |
 | 删除 / 取消任务 | 取消全部 pending fire |
-| 每日维护 | 把物化窗口向后延 30 天；清理 90 天前的已结束 fire |
+| 每日维护 | 把物化窗口向后延 30 天；清理 90 天前的已结束 fire；过期 pending 标记 skipped |
+| 多通道 | 按 `channels` 顺序生成 fire；第 i 个通道的 `fire_at` 比首个晚 `(i - 1) × escalate_after_seconds` |
 
 ### 7.4 重复与时区
 
@@ -527,9 +544,8 @@ WHERE id = :id AND state = 'pending';
 ### 7.5 通道与升级
 
 - `reminders.channels` 是通道顺序；每个通道生成独立 fire 行。
-- 主通道发送成功后，不立即发下一通道；到达 `fire_at + escalate_after_seconds` 时检查：
-  - 如果该 occurrence 已有 `acked` 或任务已完成 → 取消后续通道。
-  - 否则下一通道进入 `pending` 并等待发送。
+- 主通道发送成功后，不立即发下一通道；后续通道的 `fire_at` 已按 `escalate_after_seconds` 顺延，到点才被 tick 扫描。
+- 如果该 occurrence 已有 `acked` 或任务已完成 → 取消后续 `pending` / `failed` fire；ack 也会取消同一 occurrence 中 `fire_at` 更晚的通道。
 - 回执：`POST /api/reminders/fires/:id/ack`；通知点击打开任务时上报。
 - 接收者：任务是人类时发给 assignee，否则发给列表 owner；assignee 是 agent 时回退到列表 owner。共享列表的其他成员默认不接收。
 - 未确认不等于未送达；不能用"发送成功"推断用户已知。
@@ -547,16 +563,16 @@ WHERE id = :id AND state = 'pending';
 ### 8.1 Web Push
 
 - 使用 `web-push` 生成 VAPID 密钥；`VAPID_SUBJECT` 用 `mailto:`。
+- 主 Workbox Service Worker 仍只负责离线缓存；推送使用独立 `/push-worker.js`，scope 为 `/push/`，由 `pushManager.subscribe` 绑定，避免替换 `generateSW` 产物。
 - 前端订阅后 `POST /api/push/subscriptions`；登出时 `DELETE`。
 - 通知 payload：
 
 ```json
 {
-  "title": "3 条任务到期",
-  "body": "今天还有 1 条逾期",
-  "url": "/tasks?filter=today",
+  "title": "1 条任务到期",
+  "body": "点击查看任务",
   "tag": "task-<id>-<occurrence>",
-  "data": { "taskId": "...", "fireId": "..." }
+  "data": { "taskId": "...", "fireId": "...", "url": "/tasks/..." }
 }
 ```
 
@@ -812,6 +828,7 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      MARKDOWN_MIRROR_PATH: /data/tasks.md
     volumes:
       - ./data:/data
     ports:

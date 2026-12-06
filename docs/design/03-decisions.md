@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v1.4 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.5 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -29,6 +29,9 @@
 | ADR-020 | 不做系统级全局热键 | 已采纳 |
 | ADR-021 | Microsoft Graph 只读迁移工具，不做双向同步 | 已采纳 |
 | ADR-022 | To Do 核心体验对齐：P0 功能 + 语义样式，不做像素复刻 | 已采纳 |
+| ADR-023 | Web Push 使用独立 `/push/` scope 的 Service Worker | 已采纳 |
+| ADR-024 | 提醒删除用 `enabled=0` 软停用，保留投递历史 | 已采纳 |
+| ADR-025 | 测试提醒使用独立 `reminder_test_logs` | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -186,6 +189,27 @@
 - **后果**：M1 增加约 2 天用于列表主题、排序模式、快捷键与视觉基线；换来可验收的"像 To Do"而不是主观感受。后续新增功能先问"是否在 P0/P1 清单内"，避免范围膨胀。设计阶段已按 [08](08-ui-design-audit.md) 修正方向性问题。
 - **复核点**：M1 结束时 320 / 390 / 768 / 1024 / 1440 能完成 To Do 核心闭环，200% 缩放可用；若视觉基线维护成本高于收益，降级为"功能对齐 + 默认主题"，不再维护列表背景图。
 
+### ADR-023 Web Push 使用独立 scope 的 Service Worker
+
+- **背景**：主 PWA 使用 Workbox `generateSW`，直接注入 push 监听需要改用 `injectManifest` 或依赖不稳定的 `importScripts`，会冒离线缓存回归风险。
+- **决策**：保留主 Workbox SW；新增 `/push-worker.js`，scope `/push/`，只处理 `push` 与 `notificationclick`；订阅绑定该独立 registration。
+- **后果**：两个 Service Worker 并存；通知点击在 `/push/` scope 内无法直接 `clients.matchAll` 应用窗口，统一 `clients.openWindow(url)`。若重复窗口成为问题，再迁移主 SW 到 `injectManifest`。
+- **复核点**：出现通知点击开新窗口的明确投诉，或 Workbox 主线支持稳定注入 push。
+
+### ADR-024 提醒删除用 `enabled=0` 软停用
+
+- **背景**：项目规则要求删除可恢复；`reminder_fires` 需要保留投递历史，直接删 `reminders` 会级联丢历史。
+- **决策**：删除提醒仅置 `enabled=0`，列表查询过滤停用项；重算时取消对应 pending fire，已发送 / 已确认历史保留。
+- **后果**：数据库保留停用提醒；暂不提供恢复 UI；后续物理清理走独立任务。
+- **复核点**：需要提醒恢复 / 历史查询，或停用行数量影响查询。
+
+### ADR-025 测试提醒使用独立 `reminder_test_logs`
+
+- **背景**：测试提醒没有真实任务与 occurrence，直接写 `reminder_fires` 需要伪造 `task_id` 或放宽非空约束。
+- **决策**：新增 `reminder_test_logs` 记录测试发送；设置页投递记录合并任务 fire 与测试日志展示。
+- **后果**：多一张小表与一次 UNION 展示；不污染任务数据与 fire 唯一约束。
+- **复核点**：测试日志需要与任务投递共用筛选 / 统计时再合并模型。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -260,3 +284,4 @@
 | 2026-11-19 | v1.2 | 新增 Microsoft Graph 只读迁移调研与 ADR-021；迁移入口进入 M1 |
 | 2026-12-04 | v1.3 | caomei-ui 复核为 1.5.0；移动缺口表作废；新增 ADR-022 与 To Do 对标事实修正 |
 | 2026-12-06 | v1.4 | caomei-ui 复核为 1.6.0；修正 1.5.0 能力被提前计入；新增浏览器快捷键与控件边框两条事实修正；设计阶段 UI 审计 |
+| 2026-12-06 | v1.5 | 新增 ADR-023 独立推送 SW、ADR-024 提醒软停用、ADR-025 测试提醒日志 |
