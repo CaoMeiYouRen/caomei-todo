@@ -78,7 +78,13 @@ test('reminder card visual baselines', async ({ page }) => {
             await page.evaluate((value) => {
                 localStorage.setItem('caomei-todo-theme', value)
             }, theme)
-            for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+            for (const viewport of [
+                { width: 320, height: 700 },
+                { width: 390, height: 844 },
+                { width: 768, height: 1024 },
+                { width: 1024, height: 768 },
+                { width: 1440, height: 900 },
+            ]) {
                 await page.setViewportSize(viewport)
                 await page.goto(`/tasks/${taskId}`)
                 await page.waitForTimeout(300)
