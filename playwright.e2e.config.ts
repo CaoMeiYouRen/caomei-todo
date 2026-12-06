@@ -51,6 +51,8 @@ export default defineConfig({
             APP_URL: 'http://127.0.0.1:3000',
             DATABASE_URL: databaseUrl,
             SESSION_SECRET: 'visual-baseline-secret-0123456789abcdef',
+            ENCRYPTION_KEY: 'e2e-encryption-key-0123456789',
+            CRON_SECRET: 'e2e-cron-secret-0123456789',
             ALLOW_REGISTRATION: 'false',
             AUTH_RATE_LIMIT_MAX: '10000',
         },

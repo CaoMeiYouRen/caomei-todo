@@ -1,4 +1,15 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+interface ChannelResponse {
+    id: string
+}
+
+async function clearChannels(page: Page): Promise<void> {
+    const channels = await (await page.request.get('/api/notification-channels')).json() as ChannelResponse[]
+    for (const channel of channels) {
+        await page.request.delete(`/api/notification-channels/${channel.id}`)
+    }
+}
 
 test('设置页使用 FileUpload 选择导入文件', async ({ page }) => {
     await page.goto('/settings')
@@ -10,4 +21,29 @@ test('设置页使用 FileUpload 选择导入文件', async ({ page }) => {
 
     await expect(page.getByText('caomei-todo-export.json')).toBeVisible()
     await expect(page.getByRole('button', { name: '开始导入' })).toBeEnabled()
+})
+
+test('外部通道配置、测试提醒与投递记录', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Headless WebKit 长页面表单交互不稳定；Chromium / Firefox / mobile-chromium 已覆盖')
+    await page.goto('/settings')
+    await clearChannels(page)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: '外部通道' })).toBeVisible()
+
+    const form = page.locator('.notify-form')
+    await form.locator('select').first().selectOption('ntfy')
+    await form.locator('input[type="url"]').fill('https://ntfy.sh')
+    await form.locator('input[type="text"]').fill(`e2e-${Date.now()}`)
+    await form.locator('input[type="text"]').press('Enter')
+
+    const channel = page.locator('.notify-channel').last()
+    await expect(channel).toContainText('ntfy')
+
+    await page.locator('.notify-inline select').selectOption('webpush')
+    await page.locator('.notify-inline').getByRole('button', { name: '发送测试提醒' }).click()
+    await expect(page.getByText(/测试失败/)).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('.notify-delivery').first()).toBeVisible()
+
+    await channel.getByRole('button', { name: '删除' }).click()
+    await expect(channel).toHaveCount(0)
 })
