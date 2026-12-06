@@ -22,20 +22,24 @@
 
 ## ⚠️ 当前状态
 
-项目处于 **M0 脚手架阶段**，尚不可用于日常任务管理。
+项目处于 **M0 收口阶段**：应用骨架已跑通，尚不可用于日常任务管理；剩余真实 Windows / Android 设备与远端 CI 验收。
 
 已经落地：
 
-- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架。
-- `nuxt-latest-template` 生成的基础工程、Dockerfile / Compose 骨架与 Test workflow。
-- AI 协作基建：`AGENTS.md`、`.github/skills` / `.github/agents` 快照、`.ai/overrides`、`docs/standards`。
-- 质量门：ESLint / Stylelint / lint-md / typecheck / test / build。
+- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.6.0` + Pinia + Zod。
+- 本地账号：首用户 CLI、scrypt 密码哈希、登录 / 退出 / 会话、全局路由守卫。
+- SQLite / TypeORM：WAL、初始 migration、`/api/health`、`VACUUM INTO` 备份脚本。
+- PWA：manifest、图标、Service Worker、断网回退 `/offline`。
+- 基础壳层：桌面侧栏、移动 NavBar / Tabbar / Drawer / ActionSheet、任务行 / 列表头 / 详情占位。
+- Docker：`.output` 运行时、健康检查、`/data` 数据卷。
+- 视觉基线：任务行 / 列表头 / 详情 / 应用壳，亮暗 × 320–1920 六档。
+- AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / build。
 
 正在建设：
 
-- 本地账号、SQLite / TypeORM、PWA、基础布局与视觉基线。
-- 任务、列表、我的一天、智能清单、重复与提醒。
-- AI / MCP 可指派执行者。
+- 任务、列表、我的一天、智能清单、重复与提醒（M1 / M2）。
+- 搜索、拖拽、离线同步与 Graph 迁移（M1）。
+- AI / MCP 可指派执行者（M3）。
 
 > 路线图与验收见 [M0–M5 里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
 
@@ -164,7 +168,7 @@ docker compose up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**M0 脚手架**；剩余条目见[当前阶段待办](docs/plan/todo.md)。
+- 当前阶段：**M0 收口**；剩余真机 / 远端 CI 验收见[当前阶段待办](docs/plan/todo.md)。
 - 中期：M1 核心 CRUD + 离线 + 迁移；M2 提醒；M3 AI + MCP；M4 互操作与打磨；M5 共享与打磨。
 - 未授权候选：见[Backlog](docs/plan/backlog.md)。
 - 已收口阶段：见[待办归档](docs/plan/todo-archive.md)。
