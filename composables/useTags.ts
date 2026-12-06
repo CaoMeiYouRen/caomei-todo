@@ -34,7 +34,7 @@ export function useTags() {
     }
 
     async function update(id: string, input: UpdateTagInput): Promise<TagDto> {
-        const updated = await requestFetch<TagDto>(`/api/tags/${id}`, { method: 'PATCH', body: input })
+        const updated = await requestFetch<TagDto>(`/api/tags/${id}`, { method: 'PUT', body: input })
         tags.value = tags.value.map((tag) => tag.id === id ? updated : tag)
         return updated
     }

@@ -41,7 +41,7 @@
     - 交付物：`server/database/entities/`、`server/database/migrations/`、repository。
     - 依赖：M0 数据库与 better-auth。
 - **M1.1.2 列表与分组 CRUD（P0）**
-    - 目标：`GET/POST /api/lists`、`PATCH/DELETE /api/lists/:id`、分组 CRUD；首用户空库自动建默认“任务”列表；列表计数与排序。
+    - 目标：`GET/POST /api/lists`、`PUT/DELETE /api/lists/:id`、分组 CRUD；首用户空库自动建默认“任务”列表；列表计数与排序。
     - 验收：列表可建 / 改 / 软删 / 恢复；按 owner 隔离；默认列表只建一次；分组折叠不丢数据。
     - 交付物：`server/services/lists/`、`server/api/lists/`、侧栏列表 UI。
     - 依赖：M1.1.1。

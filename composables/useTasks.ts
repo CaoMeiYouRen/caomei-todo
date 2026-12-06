@@ -84,7 +84,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
             return updated
         }
         const updated = await requestFetch<TaskDto>(`/api/tasks/${taskId}`, {
-            method: 'PATCH',
+            method: 'PUT',
             body: patch,
         })
         tasks.value = replaceTask(tasks.value, updated)
@@ -199,7 +199,7 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
             return updated
         }
         const updated = await requestFetch<TaskDto>(`/api/tasks/${taskIdValue.value}`, {
-            method: 'PATCH',
+            method: 'PUT',
             body: patch,
         })
         task.value = updated
@@ -220,7 +220,7 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
 
     async function updateStep(stepId: string, patch: { title?: string, done?: boolean, sortOrder?: number }): Promise<TaskStepDto> {
         const step = await requestFetch<TaskStepDto>(`/api/steps/${stepId}`, {
-            method: 'PATCH',
+            method: 'PUT',
             body: patch,
         })
         if (task.value) {

@@ -76,7 +76,7 @@ export function useSmartTasks(view: MaybeRefOrGetter<SmartListKey>) {
 
     async function patch(taskId: string, input: UpdateTaskInput): Promise<SmartTaskDto> {
         const updated = await requestFetch<TaskDto>(`/api/tasks/${taskId}`, {
-            method: 'PATCH',
+            method: 'PUT',
             body: input,
         })
         const existing = tasks.value.find((task) => task.id === taskId)

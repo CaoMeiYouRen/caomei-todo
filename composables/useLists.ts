@@ -69,7 +69,7 @@ export function useLists() {
     }
 
     async function updateList(id: string, input: UpdateListInput): Promise<TodoListSummary> {
-        const updated = await requestFetch<TodoListSummary>(`/api/lists/${id}`, { method: 'PATCH', body: input })
+        const updated = await requestFetch<TodoListSummary>(`/api/lists/${id}`, { method: 'PUT', body: input })
         await refresh(true)
         return updated
     }
@@ -92,7 +92,7 @@ export function useLists() {
     }
 
     async function updateGroup(id: string, input: UpdateListGroupInput): Promise<TodoListGroup> {
-        const updated = await requestFetch<TodoListGroup>(`/api/list-groups/${id}`, { method: 'PATCH', body: input })
+        const updated = await requestFetch<TodoListGroup>(`/api/list-groups/${id}`, { method: 'PUT', body: input })
         await refresh(true)
         return updated
     }

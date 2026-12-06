@@ -199,7 +199,7 @@ async function refreshAfterChange(): Promise<void> {
 async function patchTask(taskId: string, patch: Record<string, unknown>): Promise<void> {
     error.value = ''
     try {
-        await requestFetch(`/api/tasks/${taskId}`, { method: 'PATCH', body: patch })
+        await requestFetch(`/api/tasks/${taskId}`, { method: 'PUT', body: patch })
         await refreshAfterChange()
     } catch (cause) {
         error.value = apiErrorMessage(cause)

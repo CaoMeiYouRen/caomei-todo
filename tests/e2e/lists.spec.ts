@@ -22,7 +22,7 @@ test('列表 CRUD、恢复与分组归属', async ({ page }) => {
     await page.goto('/lists')
     await expect(page.getByRole('main').getByText(created.name)).toBeVisible()
 
-    const renamed = await (await page.request.patch(`/api/lists/${created.id}`, {
+    const renamed = await (await page.request.put(`/api/lists/${created.id}`, {
         data: { name: `E2E 列表改名 ${suffix}` },
     })).json() as ListSummary
     expect(renamed.name).toBe(`E2E 列表改名 ${suffix}`)

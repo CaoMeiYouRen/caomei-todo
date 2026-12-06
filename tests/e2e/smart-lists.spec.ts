@@ -32,7 +32,7 @@ test('智能清单计数、分组与搜索', async ({ page }) => {
             dueAt: new Date().toISOString(),
         })
         const doneId = await create({ title: `${keyword} 已完成` })
-        await page.request.patch(`/api/tasks/${doneId}`, { data: { status: 'done' } })
+        await page.request.put(`/api/tasks/${doneId}`, { data: { status: 'done' } })
 
         await page.goto('/')
         await expect(page.locator('.task-item').filter({ hasText: keyword })).toHaveCount(1)
