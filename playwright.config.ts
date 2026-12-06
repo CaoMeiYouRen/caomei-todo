@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
-const databaseUrl = `sqlite://${resolve(process.cwd(), 'data/caomei-todo.sqlite')}`
+const databaseUrl = `sqlite://${resolve(process.cwd(), 'data/caomei-todo-visual.sqlite')}`
 
 export default defineConfig({
     testDir: './tests/visual',
@@ -20,7 +20,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
     },
     webServer: {
-        command: 'pnpm build && pnpm preview',
+        command: 'node scripts/reset-visual-db.mjs && pnpm exec tsx scripts/create-user.ts --email admin@example.com --password admin-test-password --name Admin && pnpm build && pnpm preview',
         url: 'http://127.0.0.1:3000',
         reuseExistingServer: false,
         timeout: 180_000,
