@@ -93,10 +93,11 @@ pnpm install
 cp .env.example .env
 # 编辑 .env，至少设置 SESSION_SECRET 与 DATABASE_URL
 
+pnpm user:create --email admin@example.com --password 'change-me-please' --name Admin
 pnpm dev
 ```
 
-访问 <http://localhost:3000>。
+访问 <http://localhost:3000>。数据库为空时该命令创建首用户；`ALLOW_REGISTRATION=false` 时后续注册关闭。
 
 ### 质量门
 
