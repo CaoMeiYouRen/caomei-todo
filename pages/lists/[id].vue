@@ -37,6 +37,13 @@
                     <span class="list-toolbar__hint">
                         {{ sortMode === 'manual' && !selectedTagId ? '拖动左侧手柄调整顺序' : '切换为手动排序后可拖拽' }}
                     </span>
+                    <CaomeiButton
+                        size="sm"
+                        variant="ghost"
+                        @click="toggleSelection"
+                    >
+                        {{ selectionMode ? '取消选择' : '选择' }}
+                    </CaomeiButton>
                 </div>
 
                 <AddTaskRow
@@ -44,6 +51,51 @@
                     :list-id="list.id"
                     @created="onTaskCreated"
                 />
+
+                <div v-if="selectionMode" class="batch-bar">
+                    <span class="batch-bar__count">已选 {{ selectedIds.length }}</span>
+                    <div class="batch-bar__actions">
+                        <CaomeiButton
+                            size="sm"
+                            variant="ghost"
+                            @click="toggleSelectAll"
+                        >
+                            {{ allSelected ? '取消全选' : '全选' }}
+                        </CaomeiButton>
+                        <CaomeiButton
+                            size="sm"
+                            variant="primary"
+                            :disabled="!selectedIds.length"
+                            @click="completeSelected"
+                        >
+                            完成
+                        </CaomeiButton>
+                        <CaomeiButton
+                            size="sm"
+                            variant="secondary"
+                            :disabled="!selectedIds.length"
+                            @click="openMoveDialog"
+                        >
+                            移动
+                        </CaomeiButton>
+                        <CaomeiButton
+                            size="sm"
+                            variant="secondary"
+                            :disabled="!selectedIds.length"
+                            @click="openTagDialog"
+                        >
+                            加标签
+                        </CaomeiButton>
+                        <CaomeiButton
+                            size="sm"
+                            tone="danger"
+                            :disabled="!selectedIds.length"
+                            @click="batchDeleteOpen = true"
+                        >
+                            删除
+                        </CaomeiButton>
+                    </div>
+                </div>
 
                 <p v-if="loading && tasks.length === 0" class="task-list-pane__state">
                     正在加载任务…
@@ -55,7 +107,7 @@
                     role="list"
                 >
                     <CaomeiDragSort
-                        v-if="sortMode === 'manual' && !selectedTagId && incompleteTasks.length"
+                        v-if="sortMode === 'manual' && !selectedTagId && !selectionMode && incompleteTasks.length"
                         :model-value="incompleteTasks"
                         :item-key="taskKey"
                         handle=".drag-handle"
@@ -65,6 +117,9 @@
                             <TaskListItem
                                 :task="item as TaskDto"
                                 draggable
+                                :selectable="selectionMode"
+                                :selected="selectedIds.includes((item as TaskDto).id)"
+                                @select="toggleSelect((item as TaskDto).id)"
                                 @toggle="toggleTask(item as TaskDto)"
                                 @open="openTask((item as TaskDto).id)"
                                 @toggle-important="toggleImportant(item as TaskDto)"
@@ -76,6 +131,9 @@
                             v-for="task in incompleteTasks"
                             :key="task.id"
                             :task="task"
+                            :selectable="selectionMode"
+                            :selected="selectedIds.includes(task.id)"
+                            @select="toggleSelect(task.id)"
                             @toggle="toggleTask(task)"
                             @open="openTask(task.id)"
                             @toggle-important="toggleImportant(task)"
@@ -109,6 +167,9 @@
                             v-for="task in completedTasks"
                             :key="task.id"
                             :task="task"
+                            :selectable="selectionMode"
+                            :selected="selectedIds.includes(task.id)"
+                            @select="toggleSelect(task.id)"
                             @toggle="toggleTask(task)"
                             @open="openTask(task.id)"
                             @toggle-important="toggleImportant(task)"
@@ -153,12 +214,95 @@
                 />
             </svg>
         </button>
+
+        <CaomeiDialog
+            :open="moveOpen"
+            title="移动任务"
+            size="sm"
+            @update:open="moveOpen = $event"
+        >
+            <label class="batch-dialog__field">
+                <span>目标列表</span>
+                <CaomeiSelect v-model="moveTargetId" :options="moveOptions" />
+            </label>
+            <template #footer>
+                <div class="batch-dialog__actions">
+                    <CaomeiButton variant="ghost" @click="moveOpen = false">
+                        取消
+                    </CaomeiButton>
+                    <CaomeiButton
+                        variant="primary"
+                        :disabled="!moveTargetId"
+                        :loading="batchBusy"
+                        @click="moveSelected"
+                    >
+                        移动
+                    </CaomeiButton>
+                </div>
+            </template>
+        </CaomeiDialog>
+
+        <CaomeiDialog
+            :open="tagOpen"
+            title="添加标签"
+            size="sm"
+            @update:open="tagOpen = $event"
+        >
+            <p v-if="!allTags.length" class="batch-dialog__empty">
+                还没有标签，可先在任务详情里创建。
+            </p>
+            <label v-else class="batch-dialog__field">
+                <span>标签</span>
+                <CaomeiSelect v-model="batchTagId" :options="batchTagOptions" />
+            </label>
+            <template #footer>
+                <div class="batch-dialog__actions">
+                    <CaomeiButton variant="ghost" @click="tagOpen = false">
+                        取消
+                    </CaomeiButton>
+                    <CaomeiButton
+                        variant="primary"
+                        :disabled="!batchTagId"
+                        :loading="batchBusy"
+                        @click="tagSelected"
+                    >
+                        添加
+                    </CaomeiButton>
+                </div>
+            </template>
+        </CaomeiDialog>
+
+        <CaomeiDialog
+            :open="batchDeleteOpen"
+            title="删除任务"
+            size="sm"
+            @update:open="batchDeleteOpen = $event"
+        >
+            <p class="batch-dialog__empty">
+                将删除已选的 {{ selectedIds.length }} 个任务，可在回收站恢复。
+            </p>
+            <template #footer>
+                <div class="batch-dialog__actions">
+                    <CaomeiButton variant="ghost" @click="batchDeleteOpen = false">
+                        取消
+                    </CaomeiButton>
+                    <CaomeiButton
+                        tone="danger"
+                        :loading="batchBusy"
+                        @click="deleteSelected"
+                    >
+                        删除
+                    </CaomeiButton>
+                </div>
+            </template>
+        </CaomeiDialog>
     </div>
 </template>
 
 <script setup lang="ts">
 import type { ListSortMode } from '~~/shared/types/lists'
 import type { TaskDto } from '~~/shared/types/tasks'
+import type { BatchTasksInput } from '~~/shared/validation/batch'
 
 const route = useRoute()
 const router = useRouter()
@@ -170,7 +314,7 @@ await Promise.all([refresh(), refreshTags()])
 const listId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const list = computed(() => lists.value.find((item) => item.id === listId.value))
 
-const { tasks, loading, error, load, update, toggle, reorder, replace, removeLocal } = useTasks(listId)
+const { tasks, loading, error, load, update, toggle, batch, reorder, replace, removeLocal } = useTasks(listId)
 
 if (list.value) {
     await load()
@@ -183,6 +327,14 @@ const actionError = ref('')
 const addRow = ref<{ focus: () => void } | null>(null)
 
 const selectedTagId = ref('')
+const selectionMode = ref(false)
+const selectedIds = ref<string[]>([])
+const moveOpen = ref(false)
+const moveTargetId = ref('')
+const tagOpen = ref(false)
+const batchTagId = ref('')
+const batchDeleteOpen = ref(false)
+const batchBusy = ref(false)
 const allIncompleteTasks = computed(() => tasks.value
     .filter((task) => task.status !== 'done' && task.status !== 'cancelled'))
 const allCompletedTasks = computed(() => tasks.value
@@ -197,6 +349,13 @@ const tagOptions = computed(() => [
     { label: '全部标签', value: 'all' },
     ...allTags.value.map((tag) => ({ label: tag.name, value: tag.id })),
 ])
+const batchTagOptions = computed(() => allTags.value.map((tag) => ({ label: tag.name, value: tag.id })))
+const moveOptions = computed(() => lists.value
+    .filter((item) => item.id !== list.value?.id)
+    .map((item) => ({ label: item.name, value: item.id })))
+const selectableTasks = computed(() => [...incompleteTasks.value, ...completedTasks.value])
+const allSelected = computed(() => selectableTasks.value.length > 0
+    && selectableTasks.value.every((task) => selectedIds.value.includes(task.id)))
 const sortOptions = [
     { label: '手动', value: 'manual' },
     { label: '到期', value: 'due' },
@@ -236,6 +395,81 @@ useHead(() => ({
 
 function taskKey(task: unknown): string {
     return (task as TaskDto).id
+}
+
+function toggleSelection(): void {
+    selectionMode.value = !selectionMode.value
+    selectedIds.value = []
+}
+
+function toggleSelect(taskId: string): void {
+    selectedIds.value = selectedIds.value.includes(taskId)
+        ? selectedIds.value.filter((id) => id !== taskId)
+        : [...selectedIds.value, taskId]
+}
+
+function toggleSelectAll(): void {
+    selectedIds.value = allSelected.value
+        ? []
+        : selectableTasks.value.map((task) => task.id)
+}
+
+async function runBatch(input: Omit<BatchTasksInput, 'taskIds'>): Promise<boolean> {
+    if (!selectedIds.value.length || batchBusy.value) {
+        return false
+    }
+    batchBusy.value = true
+    actionError.value = ''
+    try {
+        await batch({ ...input, taskIds: selectedIds.value })
+        selectionMode.value = false
+        selectedIds.value = []
+        await refreshTags(true)
+        return true
+    } catch (cause) {
+        actionError.value = apiErrorMessage(cause)
+        return false
+    } finally {
+        batchBusy.value = false
+    }
+}
+
+async function completeSelected(): Promise<void> {
+    await runBatch({ action: 'complete' })
+}
+
+function openMoveDialog(): void {
+    moveTargetId.value = moveOptions.value[0]?.value ?? ''
+    moveOpen.value = true
+}
+
+async function moveSelected(): Promise<void> {
+    if (!moveTargetId.value) {
+        return
+    }
+    if (await runBatch({ action: 'move', listId: moveTargetId.value })) {
+        moveOpen.value = false
+    }
+}
+
+function openTagDialog(): void {
+    batchTagId.value = batchTagOptions.value[0]?.value ?? ''
+    tagOpen.value = true
+}
+
+async function tagSelected(): Promise<void> {
+    if (!batchTagId.value) {
+        return
+    }
+    if (await runBatch({ action: 'addTags', tagIds: [batchTagId.value] })) {
+        tagOpen.value = false
+    }
+}
+
+async function deleteSelected(): Promise<void> {
+    if (await runBatch({ action: 'delete' })) {
+        batchDeleteOpen.value = false
+    }
 }
 
 function changeTagFilter(value: string | number | null | undefined): void {
@@ -337,6 +571,53 @@ function closeDetail(): void {
 
 .task-list-pane {
     min-width: 0;
+}
+
+.batch-bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 4px 0;
+    padding: 8px 12px;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-bg-elevated);
+}
+
+.batch-bar__count {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.batch-bar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.batch-dialog__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.batch-dialog__empty {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: 14px;
+}
+
+.batch-dialog__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
 }
 
 .task-list {

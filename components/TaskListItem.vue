@@ -1,10 +1,43 @@
 <template>
     <article
         class="task-item"
-        :class="{'task-item--completed': completed, 'task-item--draggable': draggable}"
+        :class="{
+            'task-item--completed': completed,
+            'task-item--draggable': draggable,
+            'task-item--selected': selected,
+            'task-item--selectable': selectable
+        }"
     >
         <button
-            v-if="draggable"
+            v-if="selectable"
+            type="button"
+            class="task-item__select"
+            :aria-label="selected ? '取消选择任务' : '选择任务'"
+            :aria-pressed="selected"
+            @click="emit('select')"
+        >
+            <span class="task-item__select-box">
+                <svg
+                    v-if="selected"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M5 12.5 10 17l9-10"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </span>
+        </button>
+
+        <button
+            v-if="draggable && !selectable"
             type="button"
             class="drag-handle task-item__drag"
             aria-label="拖动排序"
@@ -27,6 +60,7 @@
         </button>
 
         <button
+            v-if="!selectable"
             type="button"
             class="task-item__check"
             :aria-label="completed ? '标记为未完成' : '完成任务'"
@@ -57,7 +91,7 @@
             type="button"
             class="task-item__main"
             :title="task.title"
-            @click="emit('open')"
+            @click="selectable ? emit('select') : emit('open')"
         >
             <span class="task-item__title">{{ task.title }}</span>
             <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length" class="task-item__meta">
@@ -115,6 +149,7 @@
         </button>
 
         <button
+            v-if="!selectable"
             type="button"
             class="task-item__star"
             :class="{'task-item__star--active': task.importance > 0}"
@@ -148,12 +183,15 @@ const props = defineProps<{
     task: TaskDto
     listName?: string
     draggable?: boolean
+    selectable?: boolean
+    selected?: boolean
 }>()
 
 const emit = defineEmits<{
     toggle: []
     open: []
     'toggle-important': []
+    select: []
 }>()
 
 const completed = computed(() => props.task.status === 'done')
@@ -277,6 +315,39 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
     display: inline-flex;
     align-items: center;
     gap: 3px;
+}
+
+.task-item__select {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--caomei-color-bg);
+    cursor: pointer;
+}
+
+.task-item__select-box {
+    display: inline-flex;
+    width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--caomei-color-control-border);
+    border-radius: var(--caomei-radius-sm);
+}
+
+.task-item--selected .task-item__select-box {
+    border-color: var(--caomei-color-primary);
+    background: var(--caomei-color-primary);
+}
+
+.task-item--selected {
+    background: var(--caomei-color-bg-elevated);
 }
 
 .task-item__tag {

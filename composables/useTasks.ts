@@ -1,6 +1,7 @@
 import type { TaskDto, TaskStepDto } from '~~/shared/types/tasks'
 import type { TagDto } from '~~/shared/types/tags'
 import type { CreateTaskInput, UpdateTaskInput } from '~~/shared/validation/tasks'
+import type { BatchTasksInput } from '~~/shared/validation/batch'
 
 interface TaskMutationPatch extends UpdateTaskInput {
     [key: string]: unknown
@@ -63,6 +64,15 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         return update(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
     }
 
+    async function batch(input: BatchTasksInput): Promise<number> {
+        const result = await requestFetch<{ updated: number }>('/api/batch/tasks', {
+            method: 'POST',
+            body: input,
+        })
+        await Promise.all([load(), refreshLists(true), refreshSmartCounts()])
+        return result.updated
+    }
+
     async function reorder(taskIds: string[]): Promise<void> {
         await requestFetch(`/api/lists/${listIdValue.value}/reorder`, {
             method: 'POST',
@@ -93,6 +103,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         create,
         update,
         toggle,
+        batch,
         reorder,
         remove,
         replace,

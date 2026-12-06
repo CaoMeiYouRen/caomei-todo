@@ -152,6 +152,7 @@ const pageTitles: Record<string, string> = {
     '/smart/planned': '已计划',
     '/smart/all': '全部任务',
     '/smart/completed': '已完成',
+    '/trash': '回收站',
 }
 
 const pageTitle = computed(() => {
@@ -169,7 +170,7 @@ const activeTab = computed(() => {
     if (route.path.startsWith('/lists') || route.path.startsWith('/tasks')) {
         return '/lists'
     }
-    if (route.path.startsWith('/smart/')) {
+    if (route.path.startsWith('/smart/') || route.path.startsWith('/trash')) {
         return ''
     }
     return pageTitles[route.path] ? route.path : '/'
