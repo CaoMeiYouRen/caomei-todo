@@ -29,7 +29,10 @@ export function useSmartListCounts() {
                 query: { today: localDateKey() },
             })
         } catch {
-            // 计数失败不阻塞主内容，保留上一次结果。
+            if (import.meta.client) {
+                const { readLocalSmartCounts } = await import('~/lib/offline-read')
+                counts.value = await readLocalSmartCounts(localDateKey())
+            }
         } finally {
             loading.value = false
         }
@@ -59,7 +62,13 @@ export function useSmartTasks(view: MaybeRefOrGetter<SmartListKey>) {
                 query: { today: localDateKey() },
             })
         } catch (cause) {
-            error.value = apiErrorMessage(cause)
+            if (import.meta.client) {
+                const { readLocalSmartTasks } = await import('~/lib/offline-read')
+                tasks.value = await readLocalSmartTasks(viewValue.value, localDateKey())
+                error.value = navigator.onLine ? apiErrorMessage(cause) : ''
+            } else {
+                error.value = apiErrorMessage(cause)
+            }
         } finally {
             loading.value = false
         }

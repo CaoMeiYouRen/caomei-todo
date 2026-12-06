@@ -47,6 +47,14 @@ export function useLists() {
             loaded.value = true
             return true
         } catch (cause) {
+            if (import.meta.client) {
+                const { readLocalLists } = await import('~/lib/offline-read')
+                lists.value = await readLocalLists()
+                groups.value = []
+                loaded.value = true
+                error.value = navigator.onLine ? apiErrorMessage(cause) : ''
+                return true
+            }
             error.value = apiErrorMessage(cause)
             return false
         } finally {

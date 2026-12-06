@@ -70,6 +70,28 @@
                 </template>
             </CaomeiNavBar>
 
+            <div
+                v-if="!online"
+                class="offline-banner"
+                role="status"
+            >
+                离线模式：改动会先保存在本机，联网后自动同步。
+            </div>
+            <div
+                v-if="conflicts.length"
+                class="offline-banner offline-banner--conflict"
+                role="alert"
+            >
+                <span>{{ conflicts.length }} 条离线改动因版本冲突未应用，已采用服务端版本。</span>
+                <button
+                    type="button"
+                    class="offline-banner__action"
+                    @click="dismissConflicts"
+                >
+                    知道了
+                </button>
+            </div>
+
             <main class="app-main">
                 <slot />
             </main>
@@ -128,8 +150,17 @@ const { mode, labels, cycleMode } = useAppTheme()
 const { user, logout } = useAuth()
 const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
+const { online, conflicts, dismissConflicts, start: startOfflineSync, stop: stopOfflineSync } = useOfflineSync()
 const sheetOpen = ref(false)
 const drawerOpen = ref(false)
+
+onMounted(() => {
+    startOfflineSync()
+})
+
+onBeforeUnmount(() => {
+    stopOfflineSync()
+})
 
 if (user.value) {
     await Promise.all([refresh(), refreshSmartCounts()])
@@ -232,6 +263,35 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
 
 .drawer-lists {
     margin-top: 16px;
+}
+
+.offline-banner {
+    padding: 8px 16px;
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.offline-banner--conflict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--caomei-color-danger);
+}
+
+.offline-banner__action {
+    min-height: 36px;
+    padding: 4px 12px;
+    border: 1px solid var(--caomei-color-control-border);
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-bg);
+    color: var(--caomei-color-text);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
 }
 
 .mobile-menu-button {

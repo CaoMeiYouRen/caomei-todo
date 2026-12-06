@@ -3,6 +3,7 @@ import type { DataSource, EntityManager } from 'typeorm'
 import type { CreateListGroupInput, CreateListInput, UpdateListGroupInput, UpdateListInput } from '../../../shared/validation/lists'
 import type { ListSortMode, ListsResponse, TodoListGroup, TodoListSummary } from '../../../shared/types/lists'
 import { uuidv7 } from '../../utils/id'
+import { logChange } from '../sync/change-log'
 
 const DEFAULT_LIST_NAME = '任务'
 const SORT_STEP = 1024
@@ -168,7 +169,15 @@ export async function createList(dataSource: DataSource, ownerId: string, input:
          VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 0, ?, ?, NULL)`,
         [id, ownerId, input.groupId ?? null, input.name, input.color ?? null, input.icon ?? null, sortOrder, now, now],
     )
-    return getList(dataSource, ownerId, id)
+    const created = await getList(dataSource, ownerId, id)
+    await logChange(dataSource, {
+        entity: 'list',
+        entityId: id,
+        op: 'create',
+        actorId: ownerId,
+        payload: created,
+    })
+    return created
 }
 
 export async function updateList(
@@ -212,7 +221,15 @@ export async function updateList(
         `UPDATE lists SET ${fields.join(', ')} WHERE id = ? AND owner_id = ? AND deleted_at IS NULL`,
         values,
     )
-    return getList(dataSource, ownerId, listId)
+    const updated = await getList(dataSource, ownerId, listId)
+    await logChange(dataSource, {
+        entity: 'list',
+        entityId: listId,
+        op: 'update',
+        actorId: ownerId,
+        payload: updated,
+    })
+    return updated
 }
 
 export async function deleteList(dataSource: DataSource, ownerId: string, listId: string): Promise<void> {
@@ -223,6 +240,12 @@ export async function deleteList(dataSource: DataSource, ownerId: string, listId
          WHERE id = ? AND owner_id = ? AND deleted_at IS NULL`,
         [now, now, listId, ownerId],
     )
+    await logChange(dataSource, {
+        entity: 'list',
+        entityId: listId,
+        op: 'delete',
+        actorId: ownerId,
+    })
 }
 
 export async function restoreList(dataSource: DataSource, ownerId: string, listId: string): Promise<TodoListSummary> {
@@ -236,7 +259,15 @@ export async function restoreList(dataSource: DataSource, ownerId: string, listI
     if (!result[0]) {
         notFound('可恢复的列表不存在')
     }
-    return getList(dataSource, ownerId, listId)
+    const restored = await getList(dataSource, ownerId, listId)
+    await logChange(dataSource, {
+        entity: 'list',
+        entityId: listId,
+        op: 'restore',
+        actorId: ownerId,
+        payload: restored,
+    })
+    return restored
 }
 
 export async function createListGroup(
@@ -252,7 +283,15 @@ export async function createListGroup(
          VALUES (?, ?, ?, ?, ?, ?, NULL)`,
         [id, ownerId, input.name, sortOrder, now, now],
     )
-    return { id, name: input.name, sortOrder }
+    const created = { id, name: input.name, sortOrder }
+    await logChange(dataSource, {
+        entity: 'list_group',
+        entityId: id,
+        op: 'create',
+        actorId: ownerId,
+        payload: created,
+    })
+    return created
 }
 
 export async function updateListGroup(
@@ -285,11 +324,19 @@ export async function updateListGroup(
         `UPDATE list_groups SET ${fields.join(', ')} WHERE id = ? AND owner_id = ? AND deleted_at IS NULL`,
         values,
     )
-    return {
+    const updated = {
         id: groupId,
         name: input.name ?? existing.name,
         sortOrder: input.sortOrder ?? Number(existing.sort_order),
     }
+    await logChange(dataSource, {
+        entity: 'list_group',
+        entityId: groupId,
+        op: 'update',
+        actorId: ownerId,
+        payload: updated,
+    })
+    return updated
 }
 
 /**
@@ -314,5 +361,11 @@ export async function deleteListGroup(dataSource: DataSource, ownerId: string, g
             `UPDATE list_groups SET deleted_at = ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
             [now, now, groupId, ownerId],
         )
+        await logChange(manager, {
+            entity: 'list_group',
+            entityId: groupId,
+            op: 'delete',
+            actorId: ownerId,
+        })
     })
 }

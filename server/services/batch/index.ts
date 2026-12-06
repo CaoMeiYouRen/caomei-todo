@@ -1,6 +1,7 @@
 import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
 import type { BatchTasksInput } from '../../../shared/validation/batch'
+import { logChange } from '../sync/change-log'
 
 function badRequest(message: string): never {
     throw createError({ statusCode: 400, statusMessage: message })
@@ -106,6 +107,15 @@ export async function batchTasks(
                 badRequest('未知的批量操作')
         }
     })
+
+    for (const taskId of input.taskIds) {
+        await logChange(dataSource, {
+            entity: 'task',
+            entityId: taskId,
+            op: input.action === 'delete' ? 'delete' : 'update',
+            actorId: ownerId,
+        })
+    }
 
     return { updated: input.taskIds.length }
 }

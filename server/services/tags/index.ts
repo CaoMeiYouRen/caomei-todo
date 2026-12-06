@@ -3,6 +3,7 @@ import type { DataSource } from 'typeorm'
 import type { TagDto } from '../../../shared/types/tags'
 import type { CreateTagInput, UpdateTagInput } from '../../../shared/validation/tags'
 import { uuidv7 } from '../../utils/id'
+import { logChange } from '../sync/change-log'
 
 interface TagRow {
     id: string
@@ -78,7 +79,15 @@ export async function createTag(dataSource: DataSource, ownerId: string, input: 
         'INSERT INTO tags (id, owner_id, name, color, deleted_at) VALUES (?, ?, ?, ?, NULL)',
         [id, ownerId, input.name, input.color ?? null],
     )
-    return { id, name: input.name, color: input.color ?? null, taskCount: 0 }
+    const created = { id, name: input.name, color: input.color ?? null, taskCount: 0 }
+    await logChange(dataSource, {
+        entity: 'tag',
+        entityId: id,
+        op: 'create',
+        actorId: ownerId,
+        payload: created,
+    })
+    return created
 }
 
 export async function updateTag(
@@ -126,12 +135,20 @@ export async function updateTag(
         `UPDATE tags SET ${fields.join(', ')} WHERE id = ?`,
         values,
     )
-    return {
+    const updated = {
         id: tagId,
         name: input.name ?? existing.name,
         color: input.color !== undefined ? input.color : existing.color,
         taskCount: Number(existing.task_count ?? 0),
     }
+    await logChange(dataSource, {
+        entity: 'tag',
+        entityId: tagId,
+        op: 'update',
+        actorId: ownerId,
+        payload: updated,
+    })
+    return updated
 }
 
 /**
@@ -149,6 +166,7 @@ export async function deleteTag(dataSource: DataSource, ownerId: string, tagId: 
         'UPDATE tags SET deleted_at = ? WHERE id = ?',
         [new Date().toISOString(), tagId],
     )
+    await logChange(dataSource, { entity: 'tag', entityId: tagId, op: 'delete', actorId: ownerId })
 }
 
 async function assertTaskOwned(dataSource: DataSource, ownerId: string, taskId: string): Promise<void> {
@@ -192,6 +210,7 @@ export async function setTaskTags(
             )
         }
     })
+    await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'update', actorId: ownerId })
     const rows: Array<{ id: string, name: string, color: string | null }> = tagIds.length
         ? await dataSource.query(
             `SELECT id, name, color FROM tags
