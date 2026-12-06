@@ -118,7 +118,7 @@
 ```sql
 CREATE TABLE list_groups (
   id         TEXT PRIMARY KEY,
-  owner_id   TEXT NOT NULL REFERENCES users(id),
+  owner_id   TEXT NOT NULL REFERENCES "user"(id),
   name       TEXT NOT NULL,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
@@ -128,7 +128,7 @@ CREATE TABLE list_groups (
 
 CREATE TABLE lists (
   id         TEXT PRIMARY KEY,
-  owner_id   TEXT NOT NULL REFERENCES users(id),
+  owner_id   TEXT NOT NULL REFERENCES "user"(id),
   group_id   TEXT REFERENCES list_groups(id),
   name       TEXT NOT NULL,
   color      TEXT,
@@ -204,7 +204,7 @@ CREATE TABLE task_occurrences (
 
 CREATE TABLE tags (
   id       TEXT PRIMARY KEY,
-  owner_id TEXT NOT NULL REFERENCES users(id),
+  owner_id TEXT NOT NULL REFERENCES "user"(id),
   name     TEXT NOT NULL,
   color    TEXT,
   UNIQUE (owner_id, name)
@@ -275,7 +275,7 @@ CREATE TABLE reminder_fires (
 
 CREATE TABLE push_subscriptions (
   id           TEXT PRIMARY KEY,
-  user_id      TEXT NOT NULL REFERENCES users(id),
+  user_id      TEXT NOT NULL REFERENCES "user"(id),
   endpoint     TEXT NOT NULL,             -- 原文可能很长，不直接建唯一索引
   endpoint_hash VARCHAR(64) NOT NULL UNIQUE,
   p256dh       TEXT NOT NULL,
@@ -289,7 +289,7 @@ CREATE TABLE push_subscriptions (
 
 CREATE TABLE notification_channels (
   id               TEXT PRIMARY KEY,
-  user_id          TEXT NOT NULL REFERENCES users(id),
+  user_id          TEXT NOT NULL REFERENCES "user"(id),
   kind             TEXT NOT NULL,         -- feishu | serverchan | email | ntfy ...
   config_encrypted TEXT NOT NULL,         -- AES-256-GCM
   enabled          INTEGER NOT NULL DEFAULT 1,
@@ -303,7 +303,7 @@ CREATE TABLE notification_channels (
 ```sql
 CREATE TABLE agents (
   id                 TEXT PRIMARY KEY,
-  owner_id           TEXT NOT NULL REFERENCES users(id),
+  owner_id           TEXT NOT NULL REFERENCES "user"(id),
   name               TEXT NOT NULL,
   token_hash         VARCHAR(128) NOT NULL UNIQUE,
   scopes             TEXT NOT NULL,       -- JSON: ["tasks:read","tasks:write"]
@@ -368,7 +368,7 @@ CREATE TABLE change_log (
 -- 客户端操作幂等：同一 op_id 只执行一次
 CREATE TABLE client_ops (
   op_id      TEXT PRIMARY KEY,
-  user_id    TEXT NOT NULL REFERENCES users(id),
+  user_id    TEXT NOT NULL REFERENCES "user"(id),
   entity     TEXT NOT NULL,
   entity_id  TEXT NOT NULL,
   applied_at TEXT NOT NULL,
