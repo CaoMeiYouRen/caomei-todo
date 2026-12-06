@@ -197,18 +197,19 @@ export function buildReminderFireCandidates(
             }
         }
 
+        const escalateMs = Number(reminder.escalate_after_seconds ?? 300) * 1000
         for (const base of bases) {
             const fireMs = Date.parse(base.fireAt)
             if (Number.isNaN(fireMs) || fireMs < fromMs || fireMs > toMs) {
                 continue
             }
-            for (const channel of channels) {
+            for (const [index, channel] of channels.entries()) {
                 candidates.push({
                     reminderId: reminder.id,
                     taskId: task.id,
                     occurrenceAt: base.occurrenceAt,
                     channel,
-                    fireAt: base.fireAt,
+                    fireAt: new Date(fireMs + index * escalateMs).toISOString(),
                 })
             }
         }
@@ -247,7 +248,7 @@ export async function materializeRemindersForTask(
             return { deleted, inserted: 0 }
         }
         const reminders = await manager.query(
-            `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, enabled
+            `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, escalate_after_seconds, enabled
              FROM reminders WHERE task_id = ? AND enabled = 1`,
             [taskId],
         ) as ReminderRow[]

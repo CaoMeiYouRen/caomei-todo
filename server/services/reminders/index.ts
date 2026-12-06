@@ -259,16 +259,24 @@ export async function ackReminderFire(
     fireId: string,
 ): Promise<void> {
     const rows = await dataSource.query(
-        `SELECT f.id
+        `SELECT f.id, f.reminder_id, f.occurrence_at, f.fire_at
          FROM reminder_fires f
          JOIN tasks t ON t.id = f.task_id
          JOIN lists l ON l.id = t.list_id
          WHERE f.id = ? AND l.owner_id = ?`,
         [fireId, ownerId],
-    ) as Array<{ id: string }>
-    if (!rows[0]) {
+    ) as Array<{ id: string, reminder_id: string, occurrence_at: string, fire_at: string }>
+    const fire = rows[0]
+    if (!fire) {
         notFound('提醒不存在')
     }
+    await dataSource.query(
+        `UPDATE reminder_fires
+         SET state = 'cancelled', next_attempt_at = NULL
+         WHERE reminder_id = ? AND occurrence_at = ? AND fire_at > ?
+           AND state IN ('pending', 'failed')`,
+        [fire.reminder_id, fire.occurrence_at, fire.fire_at],
+    )
     await dataSource.query(
         `UPDATE reminder_fires
          SET state = 'acked', acked_at = ?, next_attempt_at = NULL

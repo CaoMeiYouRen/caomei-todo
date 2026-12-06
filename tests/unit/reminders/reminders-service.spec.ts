@@ -133,6 +133,28 @@ describe('提醒服务', () => {
         expect(fires).toHaveLength(0)
     })
 
+    it('ack 后取消同一 occurrence 的后续通道', async () => {
+        const reminder = await createReminder(dataSource, 'user-1', 'task-1', {
+            anchor: 'due',
+            offsetSeconds: -900,
+            channels: ['webpush', 'feishu'],
+            escalateAfterSeconds: 60,
+        })
+        const rows = await dataSource.query(
+            'SELECT id, channel, fire_at, state FROM reminder_fires WHERE reminder_id = ? ORDER BY fire_at ASC',
+            [reminder.id],
+        ) as Array<{ id: string, channel: string, fire_at: string, state: string }>
+        expect(rows).toHaveLength(2)
+        expect(Date.parse(rows[1]?.fire_at as string) - Date.parse(rows[0]?.fire_at as string)).toBe(60_000)
+        await ackReminderFire(dataSource, 'user-1', rows[0]?.id as string)
+        const after = await dataSource.query(
+            'SELECT id, state FROM reminder_fires WHERE reminder_id = ? ORDER BY fire_at ASC',
+            [reminder.id],
+        ) as Array<{ id: string, state: string }>
+        expect(after[0]?.state).toBe('acked')
+        expect(after[1]?.state).toBe('cancelled')
+    })
+
     it('通知点击回写 ack，跨用户不可操作', async () => {
         const reminder = await createReminder(dataSource, 'user-1', 'task-1', {
             anchor: 'due',
