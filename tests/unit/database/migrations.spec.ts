@@ -1,0 +1,59 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDataSource } from '../../../server/database'
+
+const tempDirs: string[] = []
+
+async function createTempDatabase(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), 'caomei-todo-migrations-'))
+    tempDirs.push(dir)
+    return join(dir, 'test.sqlite')
+}
+
+afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map(async (dir) => {
+        await rm(dir, { recursive: true, force: true })
+    }))
+})
+
+describe('createDataSource 迁移', () => {
+    it('空库冷启动创建领域表，重复运行不重复迁移', async () => {
+        const database = await createTempDatabase()
+        const first = createDataSource(`sqlite://${database}`)
+        await first.initialize()
+        await first.runMigrations()
+
+        const tables = (await first.query('SELECT name FROM sqlite_master WHERE type = \'table\''))
+            .map((row: { name: string }) => row.name)
+        for (const table of ['list_groups', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences']) {
+            expect(tables).toContain(table)
+        }
+        const firstRuns = await first.query('SELECT name FROM migrations ORDER BY id')
+        await first.destroy()
+
+        const second = createDataSource(`sqlite://${database}`)
+        await second.initialize()
+        await second.runMigrations()
+        const secondRuns = await second.query('SELECT name FROM migrations ORDER BY id')
+        await second.destroy()
+
+        expect(secondRuns).toEqual(firstRuns)
+    })
+
+    it('foreign_keys 生效，非法 list 引用被拒绝', async () => {
+        const database = await createTempDatabase()
+        const dataSource = createDataSource(`sqlite://${database}`)
+        await dataSource.initialize()
+        await dataSource.runMigrations()
+
+        const now = new Date().toISOString()
+        await expect(dataSource.query(
+            'INSERT INTO tasks (id, list_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+            ['task-1', 'missing-list', '非法任务', now, now],
+        )).rejects.toThrow()
+
+        await dataSource.destroy()
+    })
+})

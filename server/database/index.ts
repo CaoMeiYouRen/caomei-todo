@@ -2,6 +2,8 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DataSource } from 'typeorm'
 import { getEnv } from '../../shared/validation/env'
+import { ListGroupSchema, TagSchema, TaskOccurrenceSchema, TaskSchema, TaskStepSchema, TaskTagSchema, TodoListSchema } from './entities'
+import { CreateTaskSchema1796700000000 } from './migrations/create-task-schema'
 import { DropLegacyAuth1796600000000 } from './migrations/drop-legacy-auth'
 
 let dataSourcePromise: Promise<DataSource> | null = null
@@ -30,8 +32,8 @@ export function createDataSource(databaseUrl: string): DataSource {
     return new DataSource({
         type: 'better-sqlite3',
         database,
-        entities: [],
-        migrations: [DropLegacyAuth1796600000000],
+        entities: [ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema],
+        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,
