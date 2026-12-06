@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDataSource } from '../../../server/database'
 import { deleteTask, updateTask } from '../../../server/services/tasks'
 import {
+    ackReminderFire,
     createReminder,
     deleteReminder,
     listReminders,
@@ -130,6 +131,30 @@ describe('提醒服务', () => {
         await deleteTask(dataSource, 'user-1', 'task-1')
         fires = await dataSource.query('SELECT id FROM reminder_fires WHERE reminder_id = ?', [reminder.id])
         expect(fires).toHaveLength(0)
+    })
+
+    it('通知点击回写 ack，跨用户不可操作', async () => {
+        const reminder = await createReminder(dataSource, 'user-1', 'task-1', {
+            anchor: 'due',
+            offsetSeconds: -900,
+            channels: ['webpush'],
+            escalateAfterSeconds: 300,
+        })
+        const rows = await dataSource.query(
+            'SELECT id FROM reminder_fires WHERE reminder_id = ?',
+            [reminder.id],
+        ) as Array<{ id: string }>
+        const fireId = rows[0]?.id
+        expect(fireId).toBeTruthy()
+        await expect(ackReminderFire(dataSource, 'user-2', fireId as string))
+            .rejects.toMatchObject({ statusCode: 404 })
+        await ackReminderFire(dataSource, 'user-1', fireId as string)
+        const acked = await dataSource.query(
+            'SELECT state, acked_at FROM reminder_fires WHERE id = ?',
+            [fireId],
+        ) as Array<{ state: string, acked_at: string | null }>
+        expect(acked[0]?.state).toBe('acked')
+        expect(acked[0]?.acked_at).not.toBeNull()
     })
 
     it('跨用户不可读写提醒', async () => {

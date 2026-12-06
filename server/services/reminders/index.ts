@@ -251,6 +251,33 @@ export async function deleteReminder(
 }
 
 /**
+ * 用户从通知或 App 内确认后回写 ack；重复 ack 幂等。
+ */
+export async function ackReminderFire(
+    dataSource: DataSource,
+    ownerId: string,
+    fireId: string,
+): Promise<void> {
+    const rows = await dataSource.query(
+        `SELECT f.id
+         FROM reminder_fires f
+         JOIN tasks t ON t.id = f.task_id
+         JOIN lists l ON l.id = t.list_id
+         WHERE f.id = ? AND l.owner_id = ?`,
+        [fireId, ownerId],
+    ) as Array<{ id: string }>
+    if (!rows[0]) {
+        notFound('提醒不存在')
+    }
+    await dataSource.query(
+        `UPDATE reminder_fires
+         SET state = 'acked', acked_at = ?, next_attempt_at = NULL
+         WHERE id = ? AND state NOT IN ('cancelled', 'skipped')`,
+        [nowIso(), fireId],
+    )
+}
+
+/**
  * 人类 assignee 优先；assignee 是 agent 或为空时回退到列表 owner。
  */
 export async function resolveReminderReceiver(

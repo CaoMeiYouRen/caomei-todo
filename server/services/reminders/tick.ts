@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm'
-import { dispatchFire } from './dispatch'
+import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
 import type { DispatchResult, FireDispatcher, ReminderFireRow } from './types'
@@ -166,7 +166,7 @@ export async function runReminderTick(
     const now = options.now ?? new Date()
     lastTickAt = now.toISOString()
     const limit = options.limit ?? DEFAULT_LIMIT
-    const dispatcher = options.dispatcher ?? dispatchFire
+    const dispatcher = options.dispatcher ?? createDefaultDispatcher(dataSource)
     const materialized = await extendReminderWindow(dataSource, now)
     const recovered = await recoverStuckFires(dataSource, now)
     const cleanup = await cleanupExpiredFires(dataSource, now)
