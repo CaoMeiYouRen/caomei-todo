@@ -71,9 +71,11 @@ while (Date.now() < deadline) {
     maxGapMs = Math.max(maxGapMs, now - lastAt)
     lastAt = now
     appendFileSync(logPath, `${JSON.stringify(record)}\n`, 'utf8')
-    if (Date.now() + intervalMs < deadline) {
-        await sleep(intervalMs)
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) {
+        break
     }
+    await sleep(Math.min(intervalMs, remaining))
 }
 
 console.info(JSON.stringify({
