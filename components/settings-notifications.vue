@@ -13,7 +13,6 @@
                 <div class="notify-actions">
                     <CaomeiButton
                         variant="primary"
-                        size="sm"
                         :loading="pushState.busy"
                         @click="subscribePush"
                     >
@@ -22,7 +21,6 @@
                     <CaomeiButton
                         v-if="pushState.subscribed"
                         variant="secondary"
-                        size="sm"
                         :disabled="pushState.busy"
                         @click="unsubscribePush"
                     >
@@ -117,7 +115,6 @@
                 <div class="notify-actions">
                     <CaomeiButton
                         type="submit"
-                        size="sm"
                         variant="primary"
                         :loading="savingChannel"
                     >
@@ -137,7 +134,6 @@
                     aria-label="测试通道"
                 />
                 <CaomeiButton
-                    size="sm"
                     :loading="testing"
                     @click="sendTest"
                 >
@@ -403,6 +399,7 @@ onMounted(() => {
 .notify-actions :deep(.caomei-button),
 .notify-inline :deep(.caomei-button) {
     min-height: 44px;
+    padding: 0 16px;
 }
 
 .notify-inline {

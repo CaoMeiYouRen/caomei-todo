@@ -94,7 +94,6 @@
             <div class="reminder-form__actions">
                 <CaomeiButton
                     type="submit"
-                    size="sm"
                     variant="primary"
                     :loading="saving"
                 >
@@ -103,7 +102,6 @@
                 <CaomeiButton
                     v-if="editingId"
                     type="button"
-                    size="sm"
                     variant="ghost"
                     @click="resetForm"
                 >
@@ -426,5 +424,6 @@ watch(() => props.taskId, () => {
 
 .reminder-form__actions :deep(.caomei-button) {
     min-height: 44px;
+    padding: 0 16px;
 }
 </style>

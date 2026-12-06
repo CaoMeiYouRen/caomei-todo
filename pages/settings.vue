@@ -268,6 +268,12 @@ async function importJson(): Promise<void> {
     gap: 8px;
 }
 
+.settings-actions :deep(.caomei-button) {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+}
+
 .settings-field {
     display: flex;
     max-width: 280px;
