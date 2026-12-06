@@ -34,7 +34,7 @@
 
 > G-M2-1 依赖实现产出，安排在 M2.2 收口后执行；它不是开工前置，但属于 M2 退出门槛。G-M2-3 不阻塞 M2.1–M2.5，只阻塞 M2.6.2。B15 备份演练保持 Backlog，不纳入 M2 门槛。
 >
-> M2.2.4 的双实例测试（`tests/unit/reminders/dual-instance.spec.ts`）与 `pnpm reminder:soak` 脚本已就绪；72 小时记录待部署环境运行，G-M2-1 未关闭。
+> M2.2.4 的双实例测试（`tests/unit/reminders/dual-instance.spec.ts`）与 `pnpm reminder:soak` 脚本已就绪；短时烟测通过，`docker-compose.yml` 已含每分钟 cron 容器。72 小时记录待部署环境运行，G-M2-1 未关闭。
 
 ### 2.1 提醒规则抽查候选
 

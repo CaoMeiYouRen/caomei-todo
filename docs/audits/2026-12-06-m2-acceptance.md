@@ -23,6 +23,7 @@
 | `pnpm test` | 24 个测试文件、144 个用例通过 |
 | `pnpm test:e2e` | 52 passed / 17 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页覆盖 Chromium / Firefox / mobile-chromium，WebKit 设置页用例跳过 |
 | `pnpm test:visual` | 3 passed；提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗 10 张，设置页 390 / 1440 亮暗 4 张 |
+| `pnpm reminder:soak` 短时烟测 | 通过：preview 实例 + `SOAK_HOURS=0.0002` 得到 1 次 200 与 JSONL 记录；72 小时记录未运行 |
 | 数据库 | 测试使用 SQLite 内存库与 WAL 临时库；无真实 VAPID / 外部通道凭据 |
 | 浏览器 | 尚未执行 Chrome 手机端模拟通知 |
 
@@ -42,7 +43,7 @@
 | 编号 | 状态 | 证据 / 待办 |
 | --- | --- | --- |
 | G-M2-1 / V10 | 通过 | 双实例测试：同一 fire 仅一次投递 |
-| G-M2-1 / V2 | 未运行 | `pnpm reminder:soak` 默认 72 小时，需要已部署实例与 `CRON_SECRET` |
+| G-M2-1 / V2 | 部分 | 短时烟测通过；72 小时记录需要持续运行的实例与 `CRON_SECRET`；`docker-compose.yml` 已含每分钟 cron 容器 |
 | G-M2-2 | 未通过（环境限制） | 已在 Google Chrome 158 + Xvfb 手机视口尝试：通知权限为「已授权」，但 `pushManager.subscribe` 返回 `Registration failed - permission denied`；容器无系统通知服务。保留 opt-in 脚本 `playwright.push.config.ts` 与 `tests/e2e/push-emulation.spec.ts`，需在真实桌面 Chrome 运行 |
 | G-M2-3 | 待确认 | 候选见 [todo §2.1](../plan/todo.md#21-提醒规则抽查候选) |
 | G-M2-5 | 待执行 | 飞书 / Server 酱 / 邮件 / ntfy 任一真实通道发送 |
