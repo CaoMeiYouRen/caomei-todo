@@ -29,14 +29,18 @@
         <section class="settings-card" aria-label="导入">
             <h2>导入 JSON</h2>
             <p>导入前建议先导出备份。选择“替换现有数据”会先删除当前账号的列表、任务与标签。</p>
-            <label class="settings-field">
-                <span>选择文件</span>
-                <input
-                    type="file"
-                    accept="application/json,.json"
-                    @change="onFileChange"
-                >
-            </label>
+            <CaomeiFileUpload
+                ref="fileUploadRef"
+                v-model="importFiles"
+                accept="application/json,.json"
+                :multiple="false"
+                :max-file-size="20 * 1024 * 1024"
+                mode="advanced"
+                choose-label="选择或拖入 JSON 文件"
+                @select="onFileSelect"
+                @remove="onFileRemove"
+                @clear="clearSelectedFile"
+            />
             <label class="settings-check">
                 <input v-model="replaceExisting" type="checkbox">
                 <span>替换现有数据</span>
@@ -107,32 +111,42 @@ const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { refresh: refreshTags } = useTags()
 
+const importFiles = ref<File[]>([])
 const importPackage = ref<ExportPackage | null>(null)
+const fileUploadRef = ref<{ clear: () => void } | null>(null)
 const replaceExisting = ref(false)
 const importing = ref(false)
 const importError = ref('')
 const importResult = ref<{ lists: number, tasks: number, tags: number } | null>(null)
 const requestFetch = useRequestFetch()
 
-function onFileChange(event: Event): void {
-    const input = event.target as HTMLInputElement
-    const file = input.files?.[0]
+async function onFileSelect(payload: { files: File[] }): Promise<void> {
+    const file = payload.files[0]
     if (!file) {
         importPackage.value = null
         return
     }
-    const reader = new FileReader()
-    reader.onload = () => {
-        importError.value = ''
-        importResult.value = null
-        try {
-            importPackage.value = JSON.parse(String(reader.result)) as ExportPackage
-        } catch {
-            importPackage.value = null
-            importError.value = '文件不是有效的 JSON'
-        }
+    importError.value = ''
+    importResult.value = null
+    try {
+        importPackage.value = JSON.parse(await file.text()) as ExportPackage
+    } catch {
+        importPackage.value = null
+        importError.value = '文件不是有效的 JSON'
+        fileUploadRef.value?.clear()
     }
-    reader.readAsText(file)
+}
+
+function onFileRemove(payload: { files: File[] }): void {
+    if (!payload.files.length) {
+        clearSelectedFile()
+    }
+}
+
+function clearSelectedFile(): void {
+    importFiles.value = []
+    importPackage.value = null
+    importError.value = ''
 }
 
 async function importJson(): Promise<void> {
@@ -153,6 +167,7 @@ async function importJson(): Promise<void> {
         })
         await Promise.all([refreshLists(true), refreshCounts(), refreshTags(true)])
         importPackage.value = null
+        fileUploadRef.value?.clear()
     } catch (cause) {
         importError.value = apiErrorMessage(cause)
     } finally {
@@ -227,14 +242,6 @@ async function importJson(): Promise<void> {
 
 .settings-link:hover {
     background: var(--caomei-color-bg-elevated);
-}
-
-.settings-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 500;
 }
 
 .settings-check {
