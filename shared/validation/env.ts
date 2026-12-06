@@ -21,6 +21,7 @@ export const envSchema = z.object({
     SESSION_SECRET: z.string().min(32, 'SESSION_SECRET 至少需要 32 个字符'),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+    CRON_SECRET: z.string().min(16, 'CRON_SECRET 至少需要 16 个字符').optional(),
 })
 
 export type AppEnv = z.infer<typeof envSchema>

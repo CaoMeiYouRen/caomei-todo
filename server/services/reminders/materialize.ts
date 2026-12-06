@@ -11,7 +11,7 @@ dayjs.extend(utc)
 dayjs.extend(timezone)
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const MATERIALIZE_DAYS = 30
+export const MATERIALIZE_DAYS = 30
 const WINDOW_GRACE_MS = 60 * 1000
 const ALL_DAY_REMINDER_HOUR = 9
 

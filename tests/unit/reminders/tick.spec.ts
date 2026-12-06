@@ -1,0 +1,118 @@
+import type { DataSource } from 'typeorm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createDataSource } from '../../../server/database'
+import { createReminder } from '../../../server/services/reminders'
+import { runReminderTick } from '../../../server/services/reminders/tick'
+import type { FireDispatcher, ReminderFireRow } from '../../../server/services/reminders/types'
+
+let dataSource: DataSource
+
+async function seed(): Promise<void> {
+    const now = new Date().toISOString()
+    await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-1'])
+    await dataSource.query(
+        'INSERT INTO lists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        ['list-1', 'user-1', '任务', now, now],
+    )
+    await dataSource.query(
+        `INSERT INTO tasks (id, list_id, title, due_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        ['task-1', 'list-1', '带提醒的任务', new Date(Date.now() + 60 * 60 * 1000).toISOString(), now, now],
+    )
+}
+
+async function makeDueFire(): Promise<string> {
+    const reminder = await createReminder(dataSource, 'user-1', 'task-1', {
+        anchor: 'due',
+        offsetSeconds: -900,
+        channels: ['webpush'],
+        escalateAfterSeconds: 300,
+    })
+    await dataSource.query(
+        'UPDATE reminder_fires SET fire_at = ? WHERE reminder_id = ?',
+        [new Date(Date.now() - 60_000).toISOString(), reminder.id],
+    )
+    return reminder.id
+}
+
+beforeEach(async () => {
+    dataSource = createDataSource('sqlite://:memory:')
+    await dataSource.initialize()
+    await dataSource.query('CREATE TABLE "user" ("id" text PRIMARY KEY NOT NULL)')
+    await dataSource.runMigrations()
+    await seed()
+})
+
+afterEach(async () => {
+    await dataSource.destroy()
+})
+
+describe('提醒 tick', () => {
+    it('按 due 扫描、claim 并投递一次', async () => {
+        const reminderId = await makeDueFire()
+        const delivered: ReminderFireRow[] = []
+        const dispatcher: FireDispatcher = async (fire) => {
+            delivered.push(fire)
+            return { ok: true }
+        }
+        const result = await runReminderTick(dataSource, { dispatcher })
+        expect(result.scanned).toBe(1)
+        expect(result.claimed).toBe(1)
+        expect(result.sent).toBe(1)
+        expect(delivered).toHaveLength(1)
+        const rows = await dataSource.query(
+            'SELECT state FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        ) as Array<{ state: string }>
+        expect(rows[0]?.state).toBe('sent')
+    })
+
+    it('已发送的 fire 不会在下一轮重复投递', async () => {
+        await makeDueFire()
+        let calls = 0
+        const dispatcher: FireDispatcher = async () => {
+            calls += 1
+            return { ok: true }
+        }
+        await runReminderTick(dataSource, { dispatcher })
+        const second = await runReminderTick(dataSource, { dispatcher })
+        expect(calls).toBe(1)
+        expect(second.scanned).toBe(0)
+    })
+
+    it('双并发 tick 对同一 fire 只投递一次', async () => {
+        await makeDueFire()
+        let calls = 0
+        const dispatcher: FireDispatcher = async () => {
+            calls += 1
+            await new Promise((resolve) => setTimeout(resolve, 20))
+            return { ok: true }
+        }
+        const [first, second] = await Promise.all([
+            runReminderTick(dataSource, { dispatcher }),
+            runReminderTick(dataSource, { dispatcher }),
+        ])
+        expect(calls).toBe(1)
+        expect(first.claimed + second.claimed).toBe(1)
+        expect(first.sent + second.sent).toBe(1)
+    })
+
+    it('投递失败写入 failed 与 last_error', async () => {
+        const reminderId = await makeDueFire()
+        const result = await runReminderTick(dataSource, {
+            dispatcher: async () => ({ ok: false, error: '通道不可用' }),
+        })
+        expect(result.failed).toBe(1)
+        const rows = await dataSource.query(
+            'SELECT state, last_error FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        ) as Array<{ state: string, last_error: string | null }>
+        expect(rows[0]).toEqual({ state: 'failed', last_error: '通道不可用' })
+    })
+
+    it('未配置通道时默认投递器标记失败', async () => {
+        await makeDueFire()
+        const result = await runReminderTick(dataSource)
+        expect(result.failed).toBe(1)
+    })
+})

@@ -37,4 +37,9 @@ describe('env schema', () => {
         delete withoutSecret.SESSION_SECRET
         expect(() => parseEnv(withoutSecret)).toThrow('SESSION_SECRET')
     })
+
+    it('CRON_SECRET 可省略，但提供时必须足够长', () => {
+        expect(parseEnv(valid).CRON_SECRET).toBeUndefined()
+        expect(() => parseEnv({ ...valid, CRON_SECRET: 'short' })).toThrow('CRON_SECRET')
+    })
 })

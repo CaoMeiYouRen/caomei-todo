@@ -1,4 +1,5 @@
 import { getDataSource } from '../database'
+import { getLastTickAt } from '../services/reminders/tick'
 
 /**
  * 健康检查：应用存活 + 数据库可查询。
@@ -12,6 +13,7 @@ export default defineEventHandler(async (event) => {
         return {
             status: 'ok',
             db: 'up',
+            lastTickAt: getLastTickAt(),
         }
     } catch {
         setResponseStatus(event, 503)
