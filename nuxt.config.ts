@@ -18,13 +18,48 @@ export default defineNuxtConfig({
     },
     pwa: {
         registerType: 'autoUpdate',
-        manifest: false,
+        injectRegister: 'script',
+        manifest: {
+            name: 'caomei-todo',
+            short_name: 'caomei-todo',
+            description: '自己拥有的个人任务管理器：Microsoft To Do 的精神续作 + AI 原生。',
+            lang: 'zh-CN',
+            start_url: '/',
+            scope: '/',
+            display: 'standalone',
+            background_color: '#ffffff',
+            theme_color: '#e63946',
+            categories: ['productivity'],
+            icons: [
+                { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+                { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+                { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+                { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+            ],
+            shortcuts: [
+                { name: '我的一天', short_name: '我的一天', url: '/', icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }] },
+                { name: '添加任务', short_name: '添加', url: '/?add=1', icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }] },
+            ],
+        },
+        generateSW: {
+            clientsClaim: true,
+            skipWaiting: true,
+            navigateFallback: '/offline',
+            globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+            cleanupOutdatedCaches: true,
+            cleanURLs: false,
+        },
     },
     css: ['~/assets/styles/main.scss'],
     app: {
         head: {
             htmlAttrs: { lang: 'zh-CN' },
             viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+            link: [
+                { rel: 'manifest', href: '/manifest.webmanifest' },
+                { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+                { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+            ],
             script: [
                 {
                     innerHTML: `(function(){try{var m=localStorage.getItem('caomei-todo-theme')||'auto';var d=m==='dark'||(m==='auto'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})()`,
