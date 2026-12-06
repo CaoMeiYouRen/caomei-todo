@@ -7,7 +7,10 @@ FROM nodejs AS builder
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /app/
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc /app/
+
+# 安装期 postinstall 会执行 nuxt prepare；先放一个最小配置，避免缺 nuxt.config.ts
+RUN printf "export default defineNuxtConfig({ devtools: { enabled: false } })\n" > nuxt.config.ts
 
 RUN pnpm i --frozen-lockfile
 
@@ -30,11 +33,15 @@ FROM runtime
 
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV DATABASE_URL=sqlite:///data/caomei-todo.sqlite
 
 WORKDIR /app
 
 COPY --from=docker-minifier /app /app
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", ".output/server/index.mjs"]

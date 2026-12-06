@@ -8,7 +8,18 @@ services:
       NODE_ENV: production
       PORT: 3000
       TZ: Asia/Shanghai
+      APP_URL: ${APP_URL:-http://localhost:3000}
       # 一期只支持 SQLite；数据库文件落在 /data，随卷持久化
       DATABASE_URL: sqlite:///data/caomei-todo.sqlite
+      # 必填：至少 32 字符；不要提交真实值
+      SESSION_SECRET: ${SESSION_SECRET:?请设置 SESSION_SECRET（至少 32 字符）}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - ./data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
