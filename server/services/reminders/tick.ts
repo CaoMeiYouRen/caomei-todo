@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm'
+import { writeDailyMirror } from '../export/markdown'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
@@ -206,6 +207,7 @@ export async function runReminderTick(
             failed += 1
         }
     }
+    await writeDailyMirror(dataSource, now)
     return {
         materialized,
         scanned: due.length,
