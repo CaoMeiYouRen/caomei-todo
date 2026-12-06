@@ -44,6 +44,16 @@
                 :back="false"
                 sticky
             >
+                <template #start>
+                    <CaomeiButton
+                        size="sm"
+                        variant="ghost"
+                        aria-label="打开导航"
+                        @click="drawerOpen = true"
+                    >
+                        ☰
+                    </CaomeiButton>
+                </template>
                 <template #end>
                     <CaomeiButton
                         size="sm"
@@ -70,6 +80,46 @@
             />
         </div>
 
+        <CaomeiDrawer
+            v-model:open="drawerOpen"
+            position="left"
+            size="sm"
+            title="导航"
+        >
+            <nav class="drawer-nav" aria-label="侧边导航">
+                <NuxtLink
+                    v-for="item in navItems"
+                    :key="item.to"
+                    :to="item.to"
+                    class="sidebar-link"
+                    :class="{'sidebar-link--active': isActive(item.to)}"
+                    @click="drawerOpen = false"
+                >
+                    <span class="sidebar-link__icon" aria-hidden="true">{{ item.icon }}</span>
+                    <span>{{ item.label }}</span>
+                </NuxtLink>
+            </nav>
+            <div class="drawer-footer">
+                <CaomeiButton
+                    size="sm"
+                    variant="ghost"
+                    block
+                    @click="cycleMode"
+                >
+                    主题：{{ labels[mode] }}
+                </CaomeiButton>
+                <CaomeiButton
+                    v-if="user"
+                    size="sm"
+                    variant="ghost"
+                    block
+                    @click="logout"
+                >
+                    退出（{{ user.username }}）
+                </CaomeiButton>
+            </div>
+        </CaomeiDrawer>
+
         <CaomeiActionSheet
             v-model:open="sheetOpen"
             title="更多"
@@ -84,6 +134,7 @@ const route = useRoute()
 const { mode, labels, cycleMode } = useAppTheme()
 const { user, logout } = useAuth()
 const sheetOpen = ref(false)
+const drawerOpen = ref(false)
 
 const navItems = [
     { to: '/', label: '我的一天', icon: '☀' },
@@ -198,11 +249,18 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     text-align: center;
 }
 
-.sidebar-footer {
+.sidebar-footer,
+.drawer-footer {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-top: auto;
+}
+
+.drawer-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
 .app-body {
