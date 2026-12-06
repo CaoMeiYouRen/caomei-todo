@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.5 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.6 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -291,7 +291,7 @@ CREATE TABLE push_subscriptions (
 CREATE TABLE notification_channels (
   id               TEXT PRIMARY KEY,
   user_id          TEXT NOT NULL REFERENCES "user"(id),
-  kind             TEXT NOT NULL CHECK (kind IN ('feishu', 'serverchan', 'email', 'ntfy')),
+  kind             TEXT NOT NULL,         -- 由 shared/channels/registry 校验，覆盖 push-all-in-one 通道
   config_encrypted TEXT NOT NULL,         -- AES-256-GCM
   enabled          INTEGER NOT NULL DEFAULT 1,
   created_at       TEXT NOT NULL,
@@ -589,6 +589,7 @@ WHERE id = :id
 ### 8.3 多通道
 
 - 使用 `push-all-in-one` 的服务端 API；不支持浏览器订阅管理，Web Push 仍由自己实现。
+- 通道注册表 `shared/channels/registry.ts` 定义 18 类通道（飞书 / 钉钉 / 企业微信应用 / 企业微信群机器人 / Telegram / Discord / Server 酱³ / Server 酱 Turbo / ntfy / 邮件 / Qmsg / PushPlus / PushDeer / 息知 / iGot / WxPusher / OneBot / WPush），设置页按注册表动态渲染字段；旧四类 camelCase 配置在投递前做兼容映射。
 - 通道配置加密存储（AES-256-GCM，密钥 `ENCRYPTION_KEY`）。
 - 发送结果写入 fire 行；失败按通道特性决定是否重试（例如邮件可重试，Webhook 4xx 不重试）。
 

@@ -19,8 +19,8 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、154 个单测、构建 |
-| `pnpm test` | 24 个测试文件、154 个用例通过 |
+| `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、155 个单测、构建 |
+| `pnpm test` | 25 个测试文件、155 个用例通过 |
 | `tests/unit/reminders/sample-rules.spec.ts` | 10 条抽查候选全部通过（S01–S10），待用户确认样本集 |
 | `pnpm test:e2e` | 55 passed / 18 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页覆盖 Chromium / Firefox / mobile-chromium，WebKit 设置页用例跳过 |
 | `pnpm test:visual` | 3 passed；提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗 10 张，设置页 390 / 1440 亮暗 4 张 |
@@ -55,7 +55,7 @@
 - `reminders` / `reminder_fires` 模型、30 天物化、三类锚点、全天当地 09:00、DST 用例。
 - 内部 tick、`CRON_SECRET`、条件 claim、失败退避、sending 超时回收、90 天清理、30 天订阅清理。
 - Web Push 订阅、独立 `/push/` scope 的 Service Worker、点击打开任务并 ack、404 / 410 清理。
-- 外部通道 AES-256-GCM 密文存储、push-all-in-one 四类通道、按通道顺序升级。
+- 外部通道 AES-256-GCM 密文存储、push-all-in-one 18 类通道（飞书 / 钉钉 / 企业微信 / Telegram / Discord / Server 酱 / 邮件 / ntfy / Qmsg / PushPlus / PushDeer / 息知 / iGot / WxPusher / OneBot / WPush 等）、按通道顺序升级。
 - 任务详情提醒卡片、设置页通道配置、测试提醒与投递记录、每日 `tasks.md` 镜像。
 
 ## 6. 未覆盖边界与残余风险
