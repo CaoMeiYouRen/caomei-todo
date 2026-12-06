@@ -62,9 +62,90 @@ a {
     text-decoration: none;
 }
 
+.app-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.app-user {
+    max-width: 160px;
+    overflow: hidden;
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.auth-shell {
+    display: flex;
+    min-height: 100dvh;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--caomei-color-bg-elevated);
+}
+
+.auth-main {
+    width: 100%;
+    max-width: 420px;
+}
+
+.login-page {
+    width: 100%;
+}
+
+.login-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 28px;
+    border: 1px solid var(--caomei-color-control-border);
+    border-radius: var(--caomei-radius-lg);
+    background: var(--caomei-color-bg);
+}
+
+.login-heading h1 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    line-height: 1.33;
+}
+
+.login-heading p {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: 14px;
+}
+
+.login-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.login-error {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--caomei-radius-md);
+    background: color-mix(in srgb, var(--caomei-color-danger) 12%, transparent);
+    color: var(--caomei-color-danger-text);
+    font-size: 14px;
+}
+
 @media (width <= 767px) {
     .app-header {
         padding: 8px 16px;
+    }
+
+    .auth-shell {
+        padding: 16px;
+    }
+
+    .login-card {
+        padding: 20px;
     }
 }
 
