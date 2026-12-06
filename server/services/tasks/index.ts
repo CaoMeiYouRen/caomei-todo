@@ -6,7 +6,7 @@ import { uuidv7 } from '../../utils/id'
 
 const SORT_STEP = 1024
 
-interface TaskRow {
+export interface TaskRow {
     id: string
     list_id: string
     title: string
@@ -64,7 +64,7 @@ function mapStep(row: StepRow): TaskStepDto {
     }
 }
 
-function mapTask(row: TaskRow, steps: TaskStepDto[]): TaskDto {
+export function mapTask(row: TaskRow, steps: TaskStepDto[]): TaskDto {
     return {
         id: row.id,
         listId: row.list_id,
@@ -88,7 +88,7 @@ function mapTask(row: TaskRow, steps: TaskStepDto[]): TaskDto {
     }
 }
 
-async function selectSteps(dataSource: DataSource, taskIds: string[]): Promise<Map<string, TaskStepDto[]>> {
+export async function listStepsForTasks(dataSource: DataSource, taskIds: string[]): Promise<Map<string, TaskStepDto[]>> {
     const map = new Map<string, TaskStepDto[]>()
     if (taskIds.length === 0) {
         return map
@@ -150,13 +150,13 @@ export async function listTasks(dataSource: DataSource, ownerId: string, listId:
          ORDER BY t.sort_order ASC, t.created_at ASC`,
         [listId, ownerId],
     )
-    const steps = await selectSteps(dataSource, rows.map((row) => row.id))
+    const steps = await listStepsForTasks(dataSource, rows.map((row) => row.id))
     return rows.map((row) => mapTask(row, steps.get(row.id) ?? []))
 }
 
 export async function getTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskDto> {
     const row = await selectOwnedTask(dataSource, ownerId, taskId)
-    const steps = await selectSteps(dataSource, [row.id])
+    const steps = await listStepsForTasks(dataSource, [row.id])
     return mapTask(row, steps.get(row.id) ?? [])
 }
 
