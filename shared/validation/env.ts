@@ -22,6 +22,9 @@ export const envSchema = z.object({
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     CRON_SECRET: z.string().min(16, 'CRON_SECRET 至少需要 16 个字符').optional(),
+    VAPID_PUBLIC_KEY: z.string().trim().optional(),
+    VAPID_PRIVATE_KEY: z.string().trim().optional(),
+    VAPID_SUBJECT: z.string().trim().optional(),
 })
 
 export type AppEnv = z.infer<typeof envSchema>
