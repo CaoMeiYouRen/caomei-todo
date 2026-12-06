@@ -1,5 +1,5 @@
 <template>
-    <header class="task-list-header">
+    <header class="task-list-header" :class="{'task-list-header--desktop-only': hideOnMobile}">
         <div class="task-list-header__main">
             <span class="task-list-header__emoji" aria-hidden="true">{{ emoji }}</span>
             <div class="task-list-header__text">
@@ -27,9 +27,11 @@ withDefaults(defineProps<{
     title: string
     emoji?: string
     count?: number
+    hideOnMobile?: boolean
 }>(), {
     emoji: '🍓',
     count: 0,
+    hideOnMobile: true,
 })
 </script>
 
@@ -100,7 +102,7 @@ withDefaults(defineProps<{
 }
 
 @media (width <= 767px) {
-    .task-list-header {
+    .task-list-header--desktop-only {
         display: none;
     }
 }

@@ -14,6 +14,7 @@
             <button
                 class="task-title"
                 type="button"
+                :title="title"
                 @click="$emit('open')"
             >
                 {{ title }}
@@ -113,6 +114,7 @@ defineEmits<{
 }
 
 .task-title {
+    display: -webkit-box;
     overflow: hidden;
     padding: 0;
     border: 0;
@@ -122,8 +124,8 @@ defineEmits<{
     font: inherit;
     line-height: 1.5;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 .task-row--completed .task-title {

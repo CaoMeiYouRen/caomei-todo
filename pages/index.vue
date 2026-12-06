@@ -7,7 +7,7 @@
                 :count="tasks.length"
             />
 
-            <div class="task-list">
+            <div class="task-list" role="list">
                 <TaskRow
                     v-for="task in tasks"
                     :key="task.id"
@@ -93,6 +93,8 @@ function addTask(): void {
 }
 
 .list-pane {
+    width: 100%;
+    max-width: 680px;
     min-width: 0;
 }
 
