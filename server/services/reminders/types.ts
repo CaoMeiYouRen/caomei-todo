@@ -9,6 +9,7 @@ export interface ReminderFireRow {
     fire_at: string
     state: ReminderFireState
     attempts: number
+    next_attempt_at: string | null
 }
 
 export interface DispatchResult {

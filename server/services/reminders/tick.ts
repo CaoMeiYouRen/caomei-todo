@@ -7,6 +7,10 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const DEFAULT_LIMIT = 20
 const EXTEND_BATCH = 100
 const EXTENSION_HORIZON_DAYS = MATERIALIZE_DAYS - 1
+const MAX_ATTEMPTS = 3
+const RETRY_BASE_SECONDS = 30
+const RETRY_MAX_SECONDS = 900
+const SENDING_TIMEOUT_MS = 5 * 60 * 1000
 
 export interface ReminderTickResult {
     materialized: number
@@ -15,6 +19,7 @@ export interface ReminderTickResult {
     sent: number
     failed: number
     cleaned: number
+    recovered: number
 }
 
 let lastTickAt: string | null = null
@@ -64,14 +69,37 @@ async function extendReminderWindow(dataSource: DataSource, now: Date): Promise<
     return result.inserted
 }
 
+async function recoverStuckFires(dataSource: DataSource, now: Date): Promise<number> {
+    const threshold = new Date(now.getTime() - SENDING_TIMEOUT_MS).toISOString()
+    const nextAttemptAt = new Date(now.getTime() + RETRY_BASE_SECONDS * 1000).toISOString()
+    const runner = dataSource.createQueryRunner()
+    await runner.connect()
+    try {
+        const result = await runner.query(
+            `UPDATE reminder_fires
+             SET state = 'failed',
+                 next_attempt_at = CASE WHEN attempts >= ? THEN NULL ELSE ? END,
+                 last_error = '发送超时'
+             WHERE state = 'sending' AND claimed_at IS NOT NULL AND claimed_at < ?`,
+            [MAX_ATTEMPTS, nextAttemptAt, threshold],
+            true,
+        ) as { affected?: number }
+        return Number(result.affected ?? 0)
+    } finally {
+        await runner.release()
+    }
+}
+
 async function selectDueFires(dataSource: DataSource, now: Date, limit: number): Promise<ReminderFireRow[]> {
+    const nowIso = now.toISOString()
     return dataSource.query(
-        `SELECT id, reminder_id, task_id, occurrence_at, channel, fire_at, state, attempts
+        `SELECT id, reminder_id, task_id, occurrence_at, channel, fire_at, state, attempts, next_attempt_at
          FROM reminder_fires
-         WHERE state = 'pending' AND fire_at <= ?
-         ORDER BY fire_at ASC
+         WHERE (state = 'pending' AND fire_at <= ?)
+            OR (state = 'failed' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?)
+         ORDER BY COALESCE(next_attempt_at, fire_at) ASC
          LIMIT ?`,
-        [now.toISOString(), limit],
+        [nowIso, nowIso, limit],
     ) as Promise<ReminderFireRow[]>
 }
 
@@ -79,11 +107,14 @@ async function claimFire(dataSource: DataSource, fireId: string, now: Date): Pro
     const runner = dataSource.createQueryRunner()
     await runner.connect()
     try {
+        const nowIso = now.toISOString()
         const result = await runner.query(
             `UPDATE reminder_fires
-             SET state = 'sending', claimed_at = ?, attempts = attempts + 1
-             WHERE id = ? AND state = 'pending'`,
-            [now.toISOString(), fireId],
+             SET state = 'sending', claimed_at = ?, attempts = attempts + 1, next_attempt_at = NULL
+             WHERE id = ?
+               AND ((state = 'pending' AND fire_at <= ?)
+                 OR (state = 'failed' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?))`,
+            [nowIso, fireId, nowIso, nowIso],
             true,
         ) as { affected?: number }
         return Number(result.affected ?? 0) === 1
@@ -99,10 +130,26 @@ async function markSent(dataSource: DataSource, fireId: string, now: Date): Prom
     )
 }
 
-async function markFailed(dataSource: DataSource, fireId: string, message: string): Promise<void> {
+function retryDelaySeconds(attempts: number): number {
+    return Math.min(RETRY_BASE_SECONDS * 2 ** Math.max(0, attempts - 1), RETRY_MAX_SECONDS)
+}
+
+interface FailureState {
+    fireId: string
+    now: Date
+    attempts: number
+    message: string
+    retryable: boolean | undefined
+}
+
+async function markFailed(dataSource: DataSource, failure: FailureState): Promise<void> {
+    const shouldRetry = failure.retryable !== false && failure.attempts < MAX_ATTEMPTS
+    const nextAttemptAt = shouldRetry
+        ? new Date(failure.now.getTime() + retryDelaySeconds(failure.attempts) * 1000).toISOString()
+        : null
     await dataSource.query(
-        'UPDATE reminder_fires SET state = \'failed\', last_error = ? WHERE id = ?',
-        [message, fireId],
+        'UPDATE reminder_fires SET state = \'failed\', last_error = ?, next_attempt_at = ? WHERE id = ?',
+        [failure.message, nextAttemptAt, failure.fireId],
     )
 }
 
@@ -120,6 +167,7 @@ export async function runReminderTick(
     const limit = options.limit ?? DEFAULT_LIMIT
     const dispatcher = options.dispatcher ?? dispatchFire
     const materialized = await extendReminderWindow(dataSource, now)
+    const recovered = await recoverStuckFires(dataSource, now)
     const due = await selectDueFires(dataSource, now, limit)
     let claimed = 0
     let sent = 0
@@ -130,9 +178,10 @@ export async function runReminderTick(
             continue
         }
         claimed += 1
+        const attempts = Number(fire.attempts) + 1
         let result: DispatchResult
         try {
-            result = await dispatcher({ ...fire, state: 'sending', attempts: Number(fire.attempts) + 1 })
+            result = await dispatcher({ ...fire, state: 'sending', attempts })
         } catch (error) {
             result = {
                 ok: false,
@@ -144,9 +193,15 @@ export async function runReminderTick(
             await markSent(dataSource, fire.id, now)
             sent += 1
         } else {
-            await markFailed(dataSource, fire.id, result.error ?? '投递失败')
+            await markFailed(dataSource, {
+                fireId: fire.id,
+                now,
+                attempts,
+                message: result.error ?? '投递失败',
+                retryable: result.retryable,
+            })
             failed += 1
         }
     }
-    return { materialized, scanned: due.length, claimed, sent, failed, cleaned: 0 }
+    return { materialized, scanned: due.length, claimed, sent, failed, cleaned: 0, recovered }
 }

@@ -32,4 +32,5 @@ export interface ReminderFireDto {
     sentAt: string | null
     ackedAt: string | null
     lastError: string | null
+    nextAttemptAt: string | null
 }

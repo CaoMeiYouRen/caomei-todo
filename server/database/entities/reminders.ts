@@ -30,6 +30,7 @@ export interface ReminderFire {
     sentAt: string | null
     ackedAt: string | null
     lastError: string | null
+    nextAttemptAt: string | null
 }
 
 export const ReminderSchema = new EntitySchema<Reminder>({
@@ -68,6 +69,7 @@ export const ReminderFireSchema = new EntitySchema<ReminderFire>({
         sentAt: { type: 'text', name: 'sent_at', nullable: true },
         ackedAt: { type: 'text', name: 'acked_at', nullable: true },
         lastError: { type: 'text', name: 'last_error', nullable: true },
+        nextAttemptAt: { type: 'text', name: 'next_attempt_at', nullable: true },
     },
     indices: [
         { name: 'idx_fires_due', columns: ['state', 'fireAt'] },

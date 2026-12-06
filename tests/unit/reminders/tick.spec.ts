@@ -97,17 +97,95 @@ describe('提醒 tick', () => {
         expect(first.sent + second.sent).toBe(1)
     })
 
-    it('投递失败写入 failed 与 last_error', async () => {
+    it('投递失败写入 failed 与 last_error，并安排退避重试', async () => {
         const reminderId = await makeDueFire()
         const result = await runReminderTick(dataSource, {
             dispatcher: async () => ({ ok: false, error: '通道不可用' }),
         })
         expect(result.failed).toBe(1)
         const rows = await dataSource.query(
-            'SELECT state, last_error FROM reminder_fires WHERE reminder_id = ?',
+            'SELECT state, last_error, next_attempt_at FROM reminder_fires WHERE reminder_id = ?',
             [reminderId],
-        ) as Array<{ state: string, last_error: string | null }>
-        expect(rows[0]).toEqual({ state: 'failed', last_error: '通道不可用' })
+        ) as Array<{ state: string, last_error: string | null, next_attempt_at: string | null }>
+        expect(rows[0]?.state).toBe('failed')
+        expect(rows[0]?.last_error).toBe('通道不可用')
+        expect(rows[0]?.next_attempt_at).not.toBeNull()
+    })
+
+    it('到退避时间后重试并成功', async () => {
+        const reminderId = await makeDueFire()
+        await runReminderTick(dataSource, {
+            dispatcher: async () => ({ ok: false, error: '通道不可用' }),
+        })
+        const rows = await dataSource.query(
+            'SELECT next_attempt_at FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        ) as Array<{ next_attempt_at: string | null }>
+        const retryAt = rows[0]?.next_attempt_at
+        expect(retryAt).not.toBeNull()
+        const result = await runReminderTick(dataSource, {
+            now: new Date(Date.parse(retryAt as string) + 1000),
+            dispatcher: async () => ({ ok: true }),
+        })
+        expect(result.claimed).toBe(1)
+        expect(result.sent).toBe(1)
+    })
+
+    it('达到最大尝试次数后不再重试', async () => {
+        const reminderId = await makeDueFire()
+        let now = new Date()
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+            await runReminderTick(dataSource, {
+                now,
+                dispatcher: async () => ({ ok: false, error: '通道不可用' }),
+            })
+            const rows = await dataSource.query(
+                'SELECT attempts, next_attempt_at FROM reminder_fires WHERE reminder_id = ?',
+                [reminderId],
+            ) as Array<{ attempts: number, next_attempt_at: string | null }>
+            expect(rows[0]?.attempts).toBe(attempt)
+            if (attempt < 3) {
+                expect(rows[0]?.next_attempt_at).not.toBeNull()
+                now = new Date(Date.parse(rows[0]?.next_attempt_at as string) + 1000)
+            } else {
+                expect(rows[0]?.next_attempt_at).toBeNull()
+            }
+        }
+        const final = await runReminderTick(dataSource, {
+            now: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            dispatcher: async () => ({ ok: true }),
+        })
+        expect(final.scanned).toBe(0)
+    })
+
+    it('不可重试失败不再安排重试', async () => {
+        const reminderId = await makeDueFire()
+        await runReminderTick(dataSource, {
+            dispatcher: async () => ({ ok: false, error: '永久失败', retryable: false }),
+        })
+        const rows = await dataSource.query(
+            'SELECT next_attempt_at FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        ) as Array<{ next_attempt_at: string | null }>
+        expect(rows[0]?.next_attempt_at).toBeNull()
+    })
+
+    it('回收超时的 sending fire 并进入退避', async () => {
+        const reminderId = await makeDueFire()
+        await dataSource.query(
+            'UPDATE reminder_fires SET state = \'sending\', claimed_at = ?, attempts = 1 WHERE reminder_id = ?',
+            [new Date(Date.now() - 6 * 60 * 1000).toISOString(), reminderId],
+        )
+        const result = await runReminderTick(dataSource, {
+            dispatcher: async () => ({ ok: true }),
+        })
+        expect(result.recovered).toBe(1)
+        const rows = await dataSource.query(
+            'SELECT state, next_attempt_at FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        ) as Array<{ state: string, next_attempt_at: string | null }>
+        expect(rows[0]?.state).toBe('failed')
+        expect(rows[0]?.next_attempt_at).not.toBeNull()
     })
 
     it('未配置通道时默认投递器标记失败', async () => {

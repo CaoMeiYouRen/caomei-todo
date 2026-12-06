@@ -238,11 +238,11 @@ export async function materializeRemindersForTask(
     const now = options.now ?? new Date()
     return dataSource.transaction(async (manager) => {
         const countRows = await manager.query(
-            'SELECT COUNT(*) AS count FROM reminder_fires WHERE task_id = ? AND state = \'pending\'',
+            'SELECT COUNT(*) AS count FROM reminder_fires WHERE task_id = ? AND state IN (\'pending\', \'failed\')',
             [taskId],
         ) as Array<{ count: number }>
         const deleted = Number(countRows[0]?.count ?? 0)
-        await manager.query('DELETE FROM reminder_fires WHERE task_id = ? AND state = \'pending\'', [taskId])
+        await manager.query('DELETE FROM reminder_fires WHERE task_id = ? AND state IN (\'pending\', \'failed\')', [taskId])
         if (!task || task.deleted_at || task.status === 'done' || task.status === 'cancelled') {
             return { deleted, inserted: 0 }
         }
