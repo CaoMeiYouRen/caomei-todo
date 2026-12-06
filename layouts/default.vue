@@ -45,14 +45,27 @@
                 sticky
             >
                 <template #start>
-                    <CaomeiButton
-                        size="sm"
-                        variant="ghost"
+                    <button
+                        type="button"
+                        class="mobile-menu-button"
                         aria-label="打开导航"
                         @click="drawerOpen = true"
                     >
-                        ☰
-                    </CaomeiButton>
+                        <svg
+                            viewBox="0 0 24 24"
+                            width="20"
+                            height="20"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4 7h16M4 12h16M4 17h16"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                            />
+                        </svg>
+                    </button>
                 </template>
                 <template #end>
                     <CaomeiButton
@@ -193,6 +206,7 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
 .app-shell {
     display: flex;
     min-height: 100dvh;
+    flex-direction: row;
     background: var(--caomei-color-bg);
 }
 
@@ -205,6 +219,26 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     padding: 20px 16px;
     border-right: 1px solid var(--caomei-color-border);
     background: var(--caomei-color-bg-elevated);
+}
+
+.mobile-menu-button {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text);
+    cursor: pointer;
+}
+
+.mobile-menu-button:focus-visible {
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: 2px;
 }
 
 .app-brand {
@@ -286,7 +320,7 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     }
 
     .app-mobile-nav {
-        display: block;
+        display: flex;
     }
 
     .app-tabbar {
