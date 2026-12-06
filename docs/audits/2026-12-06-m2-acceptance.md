@@ -1,0 +1,73 @@
+# M2 提醒验收记录
+
+> 版本：v0.9 │ 日期：2026-12-06 │ 阶段：M2 提醒
+> 关联：[里程碑 M2](../design/04-roadmap.md#5-m2-提醒) · [当前阶段待办](../plan/todo.md) · [提醒架构](../design/02-architecture.md#7-提醒引擎)
+
+## 1. 结论
+
+**M2 未收口。** M2.1–M2.5 的实现与单元证据已完成（15 / 17）；以下门禁仍待关闭：
+
+- **G-M2-1**：V10 双实例已有自动化证据；V2 连续 72 小时记录尚未运行。
+- **G-M2-2**：桌面 Chrome 手机端模拟的端到端提醒尚未执行。
+- **G-M2-3**：10 条提醒规则抽查候选已给出，尚未经用户确认。
+- **G-M2-5**：外部通道凭据可提供，尚未做真实通道发送。
+- **E1**：与 Vikunja + CalDAV 的退出条件对照尚未执行。
+
+因此不把 M2-A1 / M2-A5 记为「通过」，也不把 M2 归档。
+
+## 2. 验证环境与命令
+
+| 项目 | 结果 |
+| --- | --- |
+| `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、144 个单测、构建 |
+| `pnpm test` | 24 个测试文件、144 个用例通过 |
+| 数据库 | 测试使用 SQLite 内存库与 WAL 临时库；无真实 VAPID / 外部通道凭据 |
+| 浏览器 | 尚未执行 Chrome 手机端模拟通知 |
+
+## 3. 验收对照
+
+| 编号 | 结论 | 证据 / 说明 |
+| --- | --- | --- |
+| M2-A1 | 未验证 | 待 Chrome 手机端模拟：订阅 → 测试提醒 → 点击打开任务 → ack；真机锁屏与到达率列为 M4 遗留 |
+| M2-A2 | 通过（单元） | `tests/unit/reminders/tick.spec.ts`：已发送 fire 不再扫描；终态不可再 claim |
+| M2-A3 | 通过 | `tests/unit/reminders/dual-instance.spec.ts`：两个独立连接并发，只投递一次；`tick.spec.ts` 并发用例同样通过 |
+| M2-A4 | 通过（单元） | `tests/unit/reminders/reminders-service.spec.ts`：第二通道晚 `escalate_after_seconds`，ack 后取消；`tests/unit/push/external.spec.ts`：4xx 不重试、5xx 可重试 |
+| M2-A5 | 部分 | `tests/unit/push/webpush.spec.ts`：payload 不含任务标题；尚无锁屏截图 |
+| M2-A6 | 通过（单元） | `tests/unit/push/webpush.spec.ts`：404 删除；连续 5 次失败禁用；`tests/unit/push/subscriptions.spec.ts`：30 天未续订清理 |
+
+## 4. 门禁与验证
+
+| 编号 | 状态 | 证据 / 待办 |
+| --- | --- | --- |
+| G-M2-1 / V10 | 通过 | 双实例测试：同一 fire 仅一次投递 |
+| G-M2-1 / V2 | 未运行 | `pnpm reminder:soak` 默认 72 小时，需要已部署实例与 `CRON_SECRET` |
+| G-M2-2 | 未运行 | Chrome DevTools 手机端模拟；点击通知依赖真实 VAPID 订阅 |
+| G-M2-3 | 待确认 | 候选见 [todo §2.1](../plan/todo.md#21-提醒规则抽查候选) |
+| G-M2-5 | 待执行 | 飞书 / Server 酱 / 邮件 / ntfy 任一真实通道发送 |
+| E1 | 未执行 | 与 Vikunja + CalDAV 对照提醒可靠性、迁移成本、日常手感 |
+
+## 5. 已验证能力
+
+- `reminders` / `reminder_fires` 模型、30 天物化、三类锚点、全天当地 09:00、DST 用例。
+- 内部 tick、`CRON_SECRET`、条件 claim、失败退避、sending 超时回收、90 天清理、30 天订阅清理。
+- Web Push 订阅、独立 `/push/` scope 的 Service Worker、点击打开任务并 ack、404 / 410 清理。
+- 外部通道 AES-256-GCM 密文存储、push-all-in-one 四类通道、按通道顺序升级。
+- 任务详情提醒卡片、设置页通道配置、测试提醒与投递记录、每日 `tasks.md` 镜像。
+
+## 6. 未覆盖边界与残余风险
+
+1. 没有真实 Android / iOS 设备：锁屏样式、系统通知权限、到达率未验证。
+2. 没有真实 VAPID 订阅：Web Push 只在 mock 与 payload 层验证。
+3. 没有真实外部通道凭据：push-all-in-one 只在 mock 层验证。
+4. 没有 Chrome 手机端模拟：M2-A1 / M2-A5 不能判通过。
+5. 没有 72 小时 soak：cron 漏触发、进程重启、SQLite 锁竞争未长期验证。
+6. 没有 UI 视觉审计：`ReminderCard` 与 `SettingsNotifications` 尚未做 320 / 390 / 1440 亮暗截图。
+7. 没有 E1：无法确认是否应继续自研而非转向 Vikunja。
+
+## 7. 下一步
+
+1. 用户确认 10 条提醒规则样本。
+2. 生成 VAPID 与 `ENCRYPTION_KEY`，写入环境变量；在 Chrome 手机端模拟完成订阅与测试提醒。
+3. 启动部署实例，执行 `pnpm reminder:soak` 并保留 72 小时日志。
+4. 用真实外部通道发送一条测试提醒。
+5. 完成 UI 视觉审计与 E1 对照后，再更新 M2-A1 / M2-A5 与 M2 归档。
