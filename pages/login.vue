@@ -39,10 +39,11 @@
             </p>
 
             <CaomeiButton
-                type="submit"
+                type="button"
                 variant="primary"
                 block
                 :loading="loading"
+                @click="submit"
             >
                 登录
             </CaomeiButton>
