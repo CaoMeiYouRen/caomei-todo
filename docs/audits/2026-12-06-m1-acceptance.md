@@ -1,7 +1,7 @@
 # M1 验收记录
 
 > 版本：v1.0 │ 日期：2026-12-06 │ 阶段：M1 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线
-> 关联：[里程碑 M1](../design/04-roadmap.md#4-m1-核心-crud--离线) · [需求与验收](../design/01-requirements.md) · [当前阶段待办](../plan/todo.md)
+> 关联：[里程碑 M1](../design/04-roadmap.md#4-m1-核心-crud--离线) · [需求与验收](../design/01-requirements.md) · [M1 归档](../plan/archive/todo-archive-phases-m1.md)
 
 ## 1. 结论
 

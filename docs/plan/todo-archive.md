@@ -1,6 +1,6 @@
 # 待办归档
 
-> 版本：v1.1 │ 日期：2026-12-06
+> 版本：v1.2 │ 日期：2026-12-06
 > 只保留已收口阶段的索引；阶段正文在需要时迁入 `archive/todo-archive-phases-*.md`。归档规则见 [规划规范](../standards/planning.md) §8。
 
 ## 归档索引
@@ -8,6 +8,7 @@
 | 阶段 | 主题 | 结果 | 归档文件 | 日期 |
 | --- | --- | --- | --- | --- |
 | M0 | 脚手架：依赖、数据层、认证、壳层、PWA / Docker | 已归档；真机与远端 CI 遗留 | [todo-archive-phases-m0](./archive/todo-archive-phases-m0.md) | 2026-12-06 |
+| M1 | 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线 + 导出 | 已归档；Graph / Thunderbird / 真机遗留 | [todo-archive-phases-m1](./archive/todo-archive-phases-m1.md) | 2026-12-06 |
 
 ## 说明
 
