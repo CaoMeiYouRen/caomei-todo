@@ -44,10 +44,22 @@ export default defineNuxtConfig({
         generateSW: {
             clientsClaim: true,
             skipWaiting: true,
-            navigateFallback: '/offline',
+            navigateFallback: undefined,
             globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
             cleanupOutdatedCaches: true,
             cleanURLs: false,
+            runtimeCaching: [
+                {
+                    urlPattern: ({ request }) => request.mode === 'navigate',
+                    handler: 'NetworkFirst',
+                    options: {
+                        cacheName: 'pages',
+                        networkTimeoutSeconds: 3,
+                        expiration: { maxEntries: 20 },
+                        precacheFallback: { fallbackURL: '/offline' },
+                    },
+                },
+            ],
         },
     },
     css: ['~/assets/styles/main.scss'],
