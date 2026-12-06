@@ -50,6 +50,7 @@ export function createDataSource(databaseUrl: string): DataSource {
         prepareDatabase(db: { pragma: (source: string) => unknown }) {
             db.pragma('journal_mode = WAL')
             db.pragma('foreign_keys = ON')
+            db.pragma('busy_timeout = 5000')
         },
     })
 }
