@@ -16,6 +16,8 @@
                 </NuxtLink>
             </nav>
 
+            <SidebarLists class="app-sidebar-lists" />
+
             <div class="sidebar-footer">
                 <CaomeiButton
                     size="sm"
@@ -112,6 +114,7 @@
                     <span>{{ item.label }}</span>
                 </NuxtLink>
             </nav>
+            <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
             <div class="drawer-footer">
                 <CaomeiButton
                     size="sm"
@@ -146,8 +149,13 @@
 const route = useRoute()
 const { mode, labels, cycleMode } = useAppTheme()
 const { user, logout } = useAuth()
+const { lists, refresh } = useLists()
 const sheetOpen = ref(false)
 const drawerOpen = ref(false)
+
+if (user.value) {
+    await refresh()
+}
 
 const navItems = [
     { to: '/', label: '我的一天', icon: '☀' },
@@ -165,10 +173,25 @@ const pageTitles: Record<string, string> = {
     '/settings': '设置',
 }
 
-const pageTitle = computed(() => pageTitles[route.path] ?? 'caomei-todo')
-const activeTab = computed(() => (pageTitles[route.path] ? route.path : '/'))
+const pageTitle = computed(() => {
+    if (route.path.startsWith('/lists/')) {
+        const id = typeof route.params.id === 'string' ? route.params.id : ''
+        return lists.value.find((list) => list.id === id)?.name ?? '列表'
+    }
+    return pageTitles[route.path] ?? 'caomei-todo'
+})
+
+const activeTab = computed(() => {
+    if (route.path.startsWith('/lists')) {
+        return '/lists'
+    }
+    return pageTitles[route.path] ? route.path : '/'
+})
 
 function isActive(path: string): boolean {
+    if (path === '/lists') {
+        return route.path.startsWith('/lists')
+    }
     return route.path === path
 }
 
@@ -215,10 +238,19 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     width: 264px;
     flex: 0 0 264px;
     flex-direction: column;
-    gap: 24px;
+    gap: 16px;
     padding: 20px 16px;
     border-right: 1px solid var(--caomei-color-border);
     background: var(--caomei-color-bg-elevated);
+}
+
+.app-sidebar-lists {
+    min-height: 0;
+    flex: 1;
+}
+
+.drawer-lists {
+    margin-top: 16px;
 }
 
 .mobile-menu-button {
@@ -324,7 +356,7 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     }
 
     .app-tabbar {
-        display: block;
+        display: flex;
     }
 
     .app-main {
