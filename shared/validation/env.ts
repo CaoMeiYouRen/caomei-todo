@@ -19,6 +19,7 @@ export const envSchema = z.object({
         .default('sqlite://./data/caomei-todo.sqlite'),
     ALLOW_REGISTRATION: booleanish.default(false),
     SESSION_SECRET: z.string().min(32, 'SESSION_SECRET 至少需要 32 个字符'),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(100),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 })
 

@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// 登录 / 退出用例使用独立会话，避免注销共享 storageState 影响其他用例。
+test.use({ storageState: { cookies: [], origins: [] } })
+
 test('登录后进入应用', async ({ page }) => {
     await page.goto('/login')
     await page.waitForLoadState('networkidle')

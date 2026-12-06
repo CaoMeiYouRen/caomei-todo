@@ -52,6 +52,7 @@ export default defineConfig({
             DATABASE_URL: databaseUrl,
             SESSION_SECRET: 'visual-baseline-secret-0123456789abcdef',
             ALLOW_REGISTRATION: 'false',
+            AUTH_RATE_LIMIT_MAX: '10000',
         },
     },
 })
