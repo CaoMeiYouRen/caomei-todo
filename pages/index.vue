@@ -1,12 +1,6 @@
 <template>
-    <div>
-        {{ data?.message }}
-        <!-- <pre>{{ data }}</pre> -->
-        <NuxtWelcome />
+    <div class="page-shell">
+        <h1>我的一天</h1>
+        <p>登录后在这里查看今天要完成的任务。</p>
     </div>
 </template>
-
-<script lang="ts" setup>
-const { data } = await useFetch('/api/test')
-
-</script>

@@ -1,0 +1,74 @@
+import { mkdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { DataSource } from 'typeorm'
+import { getEnv } from '../../shared/validation/env'
+import { SessionSchema, UserSchema } from './entities'
+import { InitialSchema1796500000000 } from './migrations/initial-schema'
+
+let dataSourcePromise: Promise<DataSource> | null = null
+
+/**
+ * 把 sqlite:// URL 转为本地路径。
+ *
+ * 支持 sqlite://:memory:、sqlite:///data/app.sqlite（绝对）与 sqlite://./data/app.sqlite（相对）。
+ */
+export function resolveSqlitePath(databaseUrl: string): string {
+    const raw = databaseUrl.slice('sqlite://'.length)
+    if (!raw) {
+        throw new Error('DATABASE_URL 缺少 SQLite 路径')
+    }
+    if (raw === ':memory:') {
+        return raw
+    }
+    return raw.startsWith('/') ? raw : resolve(process.cwd(), raw)
+}
+
+export function createDataSource(databaseUrl: string): DataSource {
+    const database = resolveSqlitePath(databaseUrl)
+    if (database !== ':memory:') {
+        mkdirSync(dirname(database), { recursive: true })
+    }
+    return new DataSource({
+        type: 'better-sqlite3',
+        database,
+        entities: [UserSchema, SessionSchema],
+        migrations: [InitialSchema1796500000000],
+        migrationsTableName: 'migrations',
+        synchronize: false,
+        migrationsRun: false,
+        logging: false,
+        prepareDatabase(db: { pragma: (source: string) => unknown }) {
+            db.pragma('journal_mode = WAL')
+            db.pragma('foreign_keys = ON')
+        },
+    })
+}
+
+/**
+ * 获取（并初始化）应用数据源；失败时不缓存 rejected promise，便于重试与测试。
+ */
+export function getDataSource(): Promise<DataSource> {
+    if (!dataSourcePromise) {
+        const env = getEnv()
+        const dataSource = createDataSource(env.DATABASE_URL)
+        dataSourcePromise = dataSource.initialize()
+            .then(async (initialized) => {
+                await initialized.runMigrations()
+                return initialized
+            })
+            .catch((error: unknown) => {
+                dataSourcePromise = null
+                throw error
+            })
+    }
+    return dataSourcePromise
+}
+
+export async function closeDatabase(): Promise<void> {
+    if (!dataSourcePromise) {
+        return
+    }
+    const dataSource = await dataSourcePromise
+    dataSourcePromise = null
+    await dataSource.destroy()
+}
