@@ -103,6 +103,18 @@ function focus(): void {
     inputRef.value?.focus()
 }
 
+function onFocusRequest(): void {
+    focus()
+}
+
+onMounted(() => {
+    window.addEventListener('caomei:focus-add', onFocusRequest)
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('caomei:focus-add', onFocusRequest)
+})
+
 defineExpose({ focus })
 </script>
 

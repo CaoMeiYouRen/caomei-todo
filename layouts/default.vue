@@ -154,12 +154,49 @@ const { online, conflicts, dismissConflicts, start: startOfflineSync, stop: stop
 const sheetOpen = ref(false)
 const drawerOpen = ref(false)
 
+function onShortcut(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null
+    const typing = target?.tagName === 'INPUT'
+        || target?.tagName === 'TEXTAREA'
+        || target?.tagName === 'SELECT'
+        || target?.isContentEditable
+    if (typing) {
+        return
+    }
+    if (event.altKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault()
+        window.dispatchEvent(new CustomEvent('caomei:focus-add'))
+        return
+    }
+    if (event.altKey && event.key.toLowerCase() === 'l') {
+        event.preventDefault()
+        void navigateTo('/lists')
+        return
+    }
+    if (event.altKey && event.key.toLowerCase() === 'm') {
+        event.preventDefault()
+        void navigateTo('/')
+        return
+    }
+    if (event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        void navigateTo('/search')
+        return
+    }
+    if (event.key === '/') {
+        event.preventDefault()
+        void navigateTo('/search')
+    }
+}
+
 onMounted(() => {
     startOfflineSync()
+    window.addEventListener('keydown', onShortcut)
 })
 
 onBeforeUnmount(() => {
     stopOfflineSync()
+    window.removeEventListener('keydown', onShortcut)
 })
 
 if (user.value) {

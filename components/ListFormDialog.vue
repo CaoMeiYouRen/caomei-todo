@@ -77,7 +77,9 @@ const { createList, updateList } = useLists()
 
 const name = ref('')
 const icon = ref('')
+const color = ref<string | null>(null)
 const groupId = ref('none')
+const colorPresets = ['#ef4444', '#f59e0b', '#22c55e', '#2563eb', '#a855f7', '#64748b']
 const saving = ref(false)
 const error = ref('')
 
@@ -92,6 +94,7 @@ watch(() => props.open, (open) => {
     }
     name.value = props.list?.name ?? ''
     icon.value = props.list?.icon ?? ''
+    color.value = props.list?.color ?? null
     groupId.value = props.list?.groupId ?? 'none'
     error.value = ''
 })
@@ -114,6 +117,7 @@ async function submit(): Promise<void> {
     const payload = {
         name: trimmed,
         icon: icon.value.trim() || null,
+        color: color.value,
         groupId: groupId.value === 'none' ? null : groupId.value,
     }
     try {
@@ -143,6 +147,32 @@ async function submit(): Promise<void> {
     gap: 6px;
     font-size: 14px;
     font-weight: 500;
+}
+
+.list-form__colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.list-form__color {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid var(--caomei-color-control-border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--caomei-color-text-muted);
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.list-form__color--active {
+    border-color: var(--caomei-color-text);
+    box-shadow: 0 0 0 2px var(--caomei-color-bg), 0 0 0 4px var(--caomei-color-primary);
 }
 
 .list-form__error {

@@ -67,6 +67,20 @@
             </div>
         </section>
 
+        <section class="settings-card" aria-label="快捷键">
+            <h2>快捷键</h2>
+            <dl class="settings-meta">
+                <div><dt>Alt + N</dt><dd>聚焦当前页面的添加任务输入框</dd></div>
+                <div><dt>Alt + M</dt><dd>打开我的一天</dd></div>
+                <div><dt>Alt + L</dt><dd>打开列表管理</dd></div>
+                <div><dt>Alt + S</dt><dd>打开搜索</dd></div>
+                <div><dt>/</dt><dd>打开搜索（非输入状态）</dd></div>
+            </dl>
+            <p class="settings-hint">
+                纯 PWA 不提供系统级全局热键；由用户把快速添加 URL 绑定到系统快捷键。
+            </p>
+        </section>
+
         <section class="settings-card" aria-label="账户">
             <h2>账户</h2>
             <dl class="settings-meta">
@@ -244,6 +258,12 @@ async function importJson(): Promise<void> {
 
 .settings-success {
     color: var(--caomei-color-success) !important;
+}
+
+.settings-hint {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
 }
 
 .settings-meta {
