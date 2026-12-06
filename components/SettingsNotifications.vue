@@ -66,11 +66,19 @@
             <form class="notify-form" @submit.prevent="addChannel">
                 <label class="notify-field">
                     <span>类型</span>
-                    <CaomeiSelect
+                    <select
                         v-model="channelKind"
-                        :options="channelKindOptions"
+                        class="notify-input"
                         aria-label="外部通道类型"
-                    />
+                    >
+                        <option
+                            v-for="option in channelKindOptions"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </option>
+                    </select>
                 </label>
                 <div v-if="channelKind === 'feishu'" class="notify-grid">
                     <label class="notify-field">
@@ -102,7 +110,15 @@
                     </label>
                     <label class="notify-field">
                         <span>接收类型</span>
-                        <CaomeiSelect v-model="feishu.receiveIdType" :options="feishuIdTypeOptions" />
+                        <select v-model="feishu.receiveIdType" class="notify-input">
+                            <option
+                                v-for="option in feishuIdTypeOptions"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
                     </label>
                 </div>
                 <div v-else-if="channelKind === 'serverchan'" class="notify-grid">
@@ -220,11 +236,19 @@
         <section class="notify-block" aria-label="测试与投递记录">
             <h3>测试与投递记录</h3>
             <div class="notify-inline">
-                <CaomeiSelect
+                <select
                     v-model="testChannel"
-                    :options="testChannelOptions"
+                    class="notify-input notify-input--inline"
                     aria-label="测试通道"
-                />
+                >
+                    <option
+                        v-for="option in testChannelOptions"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
+                </select>
                 <CaomeiButton
                     size="sm"
                     :loading="testing"
@@ -390,7 +414,7 @@ async function addChannel(): Promise<void> {
     savingChannel.value = true
     channelError.value = ''
     try {
-        await requestFetch('/api/notification-channels', {
+        const created = await requestFetch<NotificationChannelDto>('/api/notification-channels', {
             method: 'POST',
             body: buildChannelPayload(),
         })
@@ -403,7 +427,7 @@ async function addChannel(): Promise<void> {
         } else {
             ntfy.auth = ''
         }
-        await loadChannels()
+        channels.value = [...channels.value, created]
     } catch (cause) {
         channelError.value = apiErrorMessage(cause)
     } finally {
@@ -415,7 +439,7 @@ async function removeChannel(id: string): Promise<void> {
     channelError.value = ''
     try {
         await requestFetch(`/api/notification-channels/${id}`, { method: 'DELETE' })
-        await loadChannels()
+        channels.value = channels.value.filter((channel) => channel.id !== id)
     } catch (cause) {
         channelError.value = apiErrorMessage(cause)
     }
@@ -493,6 +517,11 @@ onMounted(() => {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+}
+
+.notify-actions :deep(.caomei-button),
+.notify-inline :deep(.caomei-button) {
+    min-height: 44px;
 }
 
 .notify-inline {
@@ -586,6 +615,11 @@ onMounted(() => {
 .notify-input:focus {
     outline: 2px solid var(--caomei-color-primary);
     outline-offset: 0;
+}
+
+.notify-input--inline {
+    width: auto;
+    min-width: 140px;
 }
 
 .notify-check {

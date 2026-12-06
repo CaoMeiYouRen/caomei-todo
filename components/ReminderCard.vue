@@ -422,4 +422,8 @@ watch(() => props.taskId, () => {
     display: flex;
     gap: 8px;
 }
+
+.reminder-form__actions :deep(.caomei-button) {
+    min-height: 44px;
+}
 </style>
