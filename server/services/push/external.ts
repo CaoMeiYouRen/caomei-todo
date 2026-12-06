@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm'
 import { CustomEmail, Feishu, Ntfy, ServerChanV3, type SendResponse } from 'push-all-in-one'
+import type { NotificationChannelKind } from '../../../shared/types/channels'
 import { listEnabledChannels, type EnabledChannel } from '../channels'
 import { resolveReminderReceiver } from '../reminders'
 import type { DispatchResult, FireDispatcher, ReminderFireRow } from '../reminders/types'
@@ -77,6 +78,29 @@ async function sendWithChannel(channel: EnabledChannel, title: string, desp: str
     }
 }
 
+async function sendToChannels(
+    channels: EnabledChannel[],
+    title: string,
+    desp: string,
+): Promise<DispatchResult> {
+    let delivered = 0
+    let retryable = false
+    let lastError = ''
+    for (const channel of channels) {
+        const result = await sendWithChannel(channel, title, desp)
+        if (result.ok) {
+            delivered += 1
+        } else {
+            retryable = retryable || result.retryable
+            lastError = result.error
+        }
+    }
+    if (delivered > 0) {
+        return { ok: true }
+    }
+    return { ok: false, error: lastError || '外部通道发送失败', retryable }
+}
+
 /**
  * 外部通道投递：按任务的接收者查找同类型启用通道，逐个发送。
  */
@@ -95,21 +119,18 @@ export function createExternalDispatcher(dataSource: DataSource): FireDispatcher
         if (channels.length === 0) {
             return { ok: false, error: `没有启用的 ${fire.channel} 通道`, retryable: false }
         }
-        let delivered = 0
-        let retryable = false
-        let lastError = ''
-        for (const channel of channels) {
-            const result = await sendWithChannel(channel, '任务提醒', '点击查看任务')
-            if (result.ok) {
-                delivered += 1
-            } else {
-                retryable = retryable || result.retryable
-                lastError = result.error
-            }
-        }
-        if (delivered > 0) {
-            return { ok: true }
-        }
-        return { ok: false, error: lastError || '外部通道发送失败', retryable }
+        return sendToChannels(channels, '任务提醒', '点击查看任务')
     }
+}
+
+export async function sendTestExternal(
+    dataSource: DataSource,
+    userId: string,
+    kind: NotificationChannelKind,
+): Promise<DispatchResult> {
+    const channels = await listEnabledChannels(dataSource, userId, kind)
+    if (channels.length === 0) {
+        return { ok: false, error: `没有启用的 ${kind} 通道`, retryable: false }
+    }
+    return sendToChannels(channels, '测试提醒', '通知配置成功')
 }

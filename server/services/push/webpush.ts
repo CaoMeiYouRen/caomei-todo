@@ -11,6 +11,59 @@ interface SubscriptionRow {
     auth: string
 }
 
+async function sendPayloadToSubscriptions(
+    dataSource: DataSource,
+    userId: string,
+    payload: string,
+): Promise<DispatchResult> {
+    const config = getVapidConfig()
+    if (!config) {
+        return { ok: false, error: '未配置 VAPID 密钥', retryable: false }
+    }
+    const rows = await dataSource.query(
+        `SELECT id, endpoint, p256dh, auth
+         FROM push_subscriptions
+         WHERE user_id = ? AND disabled_at IS NULL`,
+        [userId],
+    ) as SubscriptionRow[]
+    if (rows.length === 0) {
+        return { ok: false, error: '没有可用的推送订阅', retryable: false }
+    }
+
+    setVapidDetails(config.subject, config.publicKey, config.privateKey)
+    let delivered = 0
+    let lastError = ''
+    let retryable = false
+    for (const row of rows) {
+        try {
+            await sendNotification({
+                endpoint: row.endpoint,
+                keys: { p256dh: row.p256dh, auth: row.auth },
+            }, payload)
+            delivered += 1
+        } catch (error) {
+            const statusCode = (error as { statusCode?: number }).statusCode
+            if (statusCode === 404 || statusCode === 410) {
+                await dataSource.query('DELETE FROM push_subscriptions WHERE id = ?', [row.id])
+                continue
+            }
+            await dataSource.query(
+                `UPDATE push_subscriptions
+                 SET failed_count = failed_count + 1,
+                     disabled_at = CASE WHEN failed_count + 1 >= 5 THEN ? ELSE disabled_at END
+                 WHERE id = ?`,
+                [new Date().toISOString(), row.id],
+            )
+            retryable = true
+            lastError = error instanceof Error ? error.message : '推送失败'
+        }
+    }
+    if (delivered > 0) {
+        return { ok: true }
+    }
+    return { ok: false, error: lastError || '没有成功送达的订阅', retryable }
+}
+
 /**
  * Web Push 投递：默认脱敏文案，点击打开对应任务。
  */
@@ -19,27 +72,12 @@ export function createWebPushDispatcher(dataSource: DataSource): FireDispatcher 
         if (fire.channel !== 'webpush') {
             return { ok: false, error: `通道 ${fire.channel} 尚未配置`, retryable: false }
         }
-        const config = getVapidConfig()
-        if (!config) {
-            return { ok: false, error: '未配置 VAPID 密钥', retryable: false }
-        }
         let userId: string
         try {
             userId = (await resolveReminderReceiver(dataSource, fire.task_id)).userId
         } catch {
             return { ok: false, error: '任务不存在或无权提醒', retryable: false }
         }
-        const rows = await dataSource.query(
-            `SELECT id, endpoint, p256dh, auth
-             FROM push_subscriptions
-             WHERE user_id = ? AND disabled_at IS NULL`,
-            [userId],
-        ) as SubscriptionRow[]
-        if (rows.length === 0) {
-            return { ok: false, error: '没有可用的推送订阅', retryable: false }
-        }
-
-        setVapidDetails(config.subject, config.publicKey, config.privateKey)
         const payload = JSON.stringify({
             title: '1 条任务到期',
             body: '点击查看任务',
@@ -50,37 +88,16 @@ export function createWebPushDispatcher(dataSource: DataSource): FireDispatcher 
                 url: `/tasks/${fire.task_id}`,
             },
         })
-
-        let delivered = 0
-        let lastError = ''
-        let retryable = false
-        for (const row of rows) {
-            try {
-                await sendNotification({
-                    endpoint: row.endpoint,
-                    keys: { p256dh: row.p256dh, auth: row.auth },
-                }, payload)
-                delivered += 1
-            } catch (error) {
-                const statusCode = (error as { statusCode?: number }).statusCode
-                if (statusCode === 404 || statusCode === 410) {
-                    await dataSource.query('DELETE FROM push_subscriptions WHERE id = ?', [row.id])
-                    continue
-                }
-                await dataSource.query(
-                    `UPDATE push_subscriptions
-                     SET failed_count = failed_count + 1,
-                         disabled_at = CASE WHEN failed_count + 1 >= 5 THEN ? ELSE disabled_at END
-                     WHERE id = ?`,
-                    [new Date().toISOString(), row.id],
-                )
-                retryable = true
-                lastError = error instanceof Error ? error.message : '推送失败'
-            }
-        }
-        if (delivered > 0) {
-            return { ok: true }
-        }
-        return { ok: false, error: lastError || '没有成功送达的订阅', retryable }
+        return sendPayloadToSubscriptions(dataSource, userId, payload)
     }
+}
+
+export async function sendTestWebPush(dataSource: DataSource, userId: string): Promise<DispatchResult> {
+    const payload = JSON.stringify({
+        title: '测试提醒',
+        body: '通知配置成功',
+        tag: 'caomei-test-reminder',
+        data: { url: '/settings' },
+    })
+    return sendPayloadToSubscriptions(dataSource, userId, payload)
 }

@@ -2,13 +2,14 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DataSource } from 'typeorm'
 import { getEnv } from '../../shared/validation/env'
-import { ListGroupSchema, NotificationChannelSchema, PushSubscriptionSchema, ReminderFireSchema, ReminderSchema, TagSchema, TaskOccurrenceSchema, TaskSchema, TaskStepSchema, TaskTagSchema, TodoListSchema } from './entities'
+import { ListGroupSchema, NotificationChannelSchema, PushSubscriptionSchema, ReminderFireSchema, ReminderSchema, ReminderTestLogSchema, TagSchema, TaskOccurrenceSchema, TaskSchema, TaskStepSchema, TaskTagSchema, TodoListSchema } from './entities'
 import { AddListSortMode1796900000000 } from './migrations/add-list-sort-mode'
 import { AddReminderRetry1797300000000 } from './migrations/add-reminder-retry'
 import { AddTagDeletedAt1797000000000 } from './migrations/add-tag-deleted-at'
 import { CreateChannelSchema1797500000000 } from './migrations/create-channel-schema'
 import { CreatePushSchema1797400000000 } from './migrations/create-push-schema'
 import { CreateReminderSchema1797200000000 } from './migrations/create-reminder-schema'
+import { CreateReminderTestLog1797600000000 } from './migrations/create-reminder-test-log'
 import { CreateSyncSchema1797100000000 } from './migrations/create-sync-schema'
 import { AddTaskStepDeletedAt1796800000000 } from './migrations/add-step-deleted-at'
 import { CreateTaskSchema1796700000000 } from './migrations/create-task-schema'
@@ -40,8 +41,8 @@ export function createDataSource(databaseUrl: string): DataSource {
     return new DataSource({
         type: 'better-sqlite3',
         database,
-        entities: [ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema, ReminderSchema, ReminderFireSchema, PushSubscriptionSchema, NotificationChannelSchema],
-        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000],
+        entities: [ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema, ReminderSchema, ReminderFireSchema, PushSubscriptionSchema, NotificationChannelSchema, ReminderTestLogSchema],
+        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,

@@ -87,39 +87,7 @@
 
         <section class="settings-card" aria-label="通知">
             <h2>通知</h2>
-            <p>浏览器推送需要 HTTPS；锁屏默认只显示脱敏计数，不显示任务标题。</p>
-            <p v-if="!pushState.supported" class="settings-hint">
-                当前浏览器不支持 Web Push。
-            </p>
-            <template v-else>
-                <p class="settings-hint">
-                    权限：{{ pushState.permission === 'granted' ? '已授权' : pushState.permission === 'denied' ? '已拒绝' : '未授权' }}
-                </p>
-                <div class="settings-actions">
-                    <CaomeiButton
-                        variant="primary"
-                        :loading="pushState.busy"
-                        @click="subscribePush"
-                    >
-                        {{ pushState.subscribed ? '重新订阅' : '启用通知' }}
-                    </CaomeiButton>
-                    <CaomeiButton
-                        v-if="pushState.subscribed"
-                        variant="secondary"
-                        :disabled="pushState.busy"
-                        @click="unsubscribePush"
-                    >
-                        关闭通知
-                    </CaomeiButton>
-                </div>
-                <p
-                    v-if="pushState.error"
-                    class="settings-error"
-                    role="alert"
-                >
-                    {{ pushState.error }}
-                </p>
-            </template>
+            <SettingsNotifications />
         </section>
 
         <section class="settings-card" aria-label="账户">
@@ -144,12 +112,6 @@ import type { ExportPackage } from '~~/shared/validation/export'
 useHead({ title: '设置 · caomei-todo' })
 
 const { user } = useAuth()
-const {
-    state: pushState,
-    refresh: refreshPush,
-    subscribe: subscribePush,
-    unsubscribe: unsubscribePush,
-} = usePushSubscription()
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { refresh: refreshTags } = useTags()
@@ -162,10 +124,6 @@ const importing = ref(false)
 const importError = ref('')
 const importResult = ref<{ lists: number, tasks: number, tags: number } | null>(null)
 const requestFetch = useRequestFetch()
-
-onMounted(() => {
-    void refreshPush()
-})
 
 async function onFileSelect(payload: { files: File[] }): Promise<void> {
     const file = payload.files[0]

@@ -12,6 +12,7 @@ export {
     type TaskStep,
 } from './tasks'
 export { TagSchema, TaskTagSchema, type Tag, type TaskTag } from './tags'
+export { ReminderTestLogSchema, type ReminderTestLog, type ReminderTestState } from './test-logs'
 export {
     ReminderFireSchema,
     ReminderSchema,

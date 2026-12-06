@@ -83,5 +83,10 @@ export const updateReminderSchema = z.object({
     '至少提供一个字段',
 )
 
+export const sendTestReminderSchema = z.object({
+    channel: reminderChannelSchema.default('webpush'),
+})
+
 export type CreateReminderInput = z.infer<typeof createReminderSchema>
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>
+export type SendTestReminderInput = z.infer<typeof sendTestReminderSchema>

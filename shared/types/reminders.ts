@@ -19,6 +19,17 @@ export interface ReminderDto {
     updatedAt: string
 }
 
+export interface ReminderDeliveryDto {
+    id: string
+    source: 'task' | 'test'
+    title: string
+    channel: ReminderChannel
+    state: string
+    attempts: number
+    lastError: string | null
+    at: string
+}
+
 export interface ReminderFireDto {
     id: string
     reminderId: string
