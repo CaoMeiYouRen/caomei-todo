@@ -7,8 +7,8 @@
 
 | 阶段 | 状态 | 主题 | 详情 |
 | --- | --- | --- | --- |
-| M0 | 进行中（M0.1–M0.4、M0.5.1/5.2 完成；M0.5.3 待真机 / 远端 CI） | 脚手架：依赖、数据层、本地账号、基础布局、PWA / Docker | [04 §3](../design/04-roadmap.md#3-m0-脚手架) · [todo](./todo.md) |
-| M1 | 未开始 | 核心 CRUD + 离线 + Graph 迁移 | [04 §4](../design/04-roadmap.md#4-m1-核心-crud--离线) |
+| M0 | 已归档（真机 / 远端 CI 遗留） | 脚手架：依赖、数据层、本地账号、基础布局、PWA / Docker | [04 §3](../design/04-roadmap.md#3-m0-脚手架) · [todo](./todo.md) |
+| M1 | 进行中 | 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线 + 导出 | [04 §4](../design/04-roadmap.md#4-m1-核心-crud--离线) |
 | M2 | 未开始 | 提醒 | [04 §5](../design/04-roadmap.md#5-m2-提醒) |
 | M3 | 未开始 | AI + MCP | [04 §6](../design/04-roadmap.md#6-m3-ai--mcp) |
 | M4 | 未开始 | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) |

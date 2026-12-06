@@ -1,120 +1,133 @@
 # 当前阶段待办
 
-> 版本：v1.0 │ 日期：2026-12-06
-> 只登记已获授权启动的当前阶段；准入、双轴、粒度与归档规则见 [规划规范](../standards/planning.md)。已收口内容只进 [todo-archive](./todo-archive.md) 与 git 历史。
+> 版本：v2.0 │ 日期：2026-12-06
+> 只登记已获授权启动的当前阶段；准入、双轴、粒度与归档规则见 [规划规范](../standards/planning.md)。M0 已归档，见 [M0 归档](./archive/todo-archive-phases-m0.md)。
 
 ## 当前状态
 
-**当前进行中阶段：M0 脚手架**（2026-12-06 登记；M0.1–M0.4 已闭环，M0.5.1 / M0.5.2 已闭环；M0.5.3 等待真机与远端 CI，阶段暂不归档）。
+**当前进行中阶段：M1 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线**（2026-12-06 启动；M0 已归档；0 / 5 条主线）。
 
-已完成的前置工作（不在本阶段条目内）：
+M0 遗留（作为 M1 已知边界，不新增 M1 条目）：
 
-- Git 初始化、`nuxt-latest-template` 项目骨架。
-- AI 基建：`.github/skills` / `.github/agents` 快照、平台链接、`.ai/overrides`、`docs/standards`。
-- 质量门：`ai:check` / ESLint / Stylelint / lint-md / typecheck / test / build。
-- Dockerfile / Compose 骨架与 Test workflow。
+- 真实 Windows / Android 设备验收未执行。
+- 远端 CI 未运行；以本地 `pnpm check` 为当前证据。
+- 200% 真实浏览器缩放未执行，仅用 720px 视口代理。
 
 ### 阶段进度
 
 | 大条目 | 小条目 | 状态 | 提交 | 审计 | 容量 |
 | --- | --- | --- | --- | --- | --- |
-| M0.1 依赖与 Nuxt 基线 | 3 / 3 | 已闭环 | 76145c6 / d4898fa / b2f4c32 | 通过 | 3 → 3 |
-| M0.2 数据层与健康检查 | 2 / 2 | 已闭环 | 544e36e / 686652d | 通过 | 2 → 2 |
-| M0.3 本地账号与会话 | 3 / 3 | 已闭环 | 27b6a4f / 22ba74a / 03a565e | 通过 | 3 → 5 |
-| M0.4 基础布局与视觉基线 | 3 / 3 | 已闭环 | 373b9af / 068a69f / cd33d6c | 通过 | 3 → 5 |
-| M0.5 PWA / Docker / 验收 | 2 / 3 | 已阻塞 | b133e6a / 17f94f8 / 5fcd922 | 部分 | 3 → 4 |
+| M1.1 领域模型与列表 / 任务 CRUD | 0 / 4 | 未开始 | — | 待执行 | 4 → 0 |
+| M1.2 智能清单与查找 | 0 / 3 | 未开始 | — | 待执行 | 3 → 0 |
+| M1.3 捕获与整理 | 0 / 3 | 未开始 | — | 待执行 | 3 → 0 |
+| M1.4 重复 / 同步 / 离线 | 0 / 3 | 未开始 | — | 待执行 | 3 → 0 |
+| M1.5 导出 / 迁移 / 验收 | 0 / 4 | 未开始 | — | 待执行 | 4 → 0 |
 
-## M0 原子条目
+## M1 原子条目
 
-### M0.1 依赖与 Nuxt 基线
+### M1.1 领域模型与列表 / 任务 CRUD
 
-- **M0.1.1 运行依赖与模块接入（P0）**
-    - 目标：安装 `caomei-ui ^1.6.0`、Pinia、Zod、TypeORM / better-sqlite3、`@vite-pwa/nuxt`、`@playwright/test` 与 better-auth；Nuxt 配置接入 `caomei-ui/nuxt`、Pinia 与 PWA 模块。
-    - 验收：`pnpm typecheck` / `pnpm build` 通过；Nuxt 启动无模块解析错误；`pnpm why caomei-ui` 指向 1.6.x；Playwright 浏览器可安装。
-    - 交付物：`package.json`、`pnpm-lock.yaml`、`nuxt.config.ts`。
-    - 依赖：模板骨架。
-- **M0.1.2 主题、密度与安全区基线（P0）**
-    - 目标：全局最小主题 token、亮 / 暗 / 跟随系统、`data-density="touch"`、`viewport-fit=cover` 与安全区 token。
-    - 验收：320 / 390 / 1440 无横向溢出；安全区在移动壳底部只由最底部固定件承担；主题切换不闪白。
-    - 交付物：`app.vue` / `layouts/` / `assets/styles/` / `nuxt.config.ts`。
-    - 依赖：M0.1.1。
-- **M0.1.3 环境变量与配置校验（P0）**
-    - 目标：`.env.example` 与启动期 Zod 校验；`DATABASE_URL` 只接受 SQLite，`ALLOW_REGISTRATION` 默认关闭。
-    - 验收：缺关键变量时启动失败并给出明确错误；`.env` 不入库；示例文件可复制运行。
-    - 交付物：`.env.example`、`shared/validation/env.ts`。
-    - 依赖：M0.1.1。
+- **M1.1.1 领域模型与 migration（P0）**
+    - 目标：新增 `list_groups` / `lists` / `tasks` / `task_steps` / `tags` / `task_tags` / `task_occurrences` EntitySchema 与 migration；包含 owner、软删除、version、sort_order、due 与 scheduled 分离、my_day_on、rrule 字段。
+    - 验收：空库冷启动建表；重复启动不重复 migration；任务可按 owner 隔离查询；`pnpm typecheck` / `pnpm build` 通过。
+    - 交付物：`server/database/entities/`、`server/database/migrations/`、repository。
+    - 依赖：M0 数据库与 better-auth。
+- **M1.1.2 列表与分组 CRUD（P0）**
+    - 目标：`GET/POST /api/lists`、`PATCH/DELETE /api/lists/:id`、分组 CRUD；首用户空库自动建默认“任务”列表；列表计数与排序。
+    - 验收：列表可建 / 改 / 软删 / 恢复；按 owner 隔离；默认列表只建一次；分组折叠不丢数据。
+    - 交付物：`server/services/lists/`、`server/api/lists/`、侧栏列表 UI。
+    - 依赖：M1.1.1。
+- **M1.1.3 任务与步骤 CRUD（P0）**
+    - 目标：任务 CRUD（标题、备注、重要、状态、到期 / 计划时间块、my_day_on）；步骤增删改 / 勾选 / 排序；完成与取消完成。
+    - 验收：到期与 scheduled 分开存；步骤完成不影响到期；同一任务步步骤顺序稳定；软删除后可恢复。
+    - 交付物：`server/services/tasks/`、`server/api/tasks/`、`server/api/steps/`。
+    - 依赖：M1.1.2。
+- **M1.1.4 任务列表 / 详情 UI（P0）**
+    - 目标：列表页接真实任务；底部连续添加；任务行完成 / 星标 / 到期 / 步骤计数 / 备注图标；详情面板快捷卡片、步骤内联添加、保存与删除。
+    - 验收：CRUD 闭环；移动端单页头 + 详情独立页；320 / 390 / 1440 无横向溢出；键盘可达。
+    - 交付物：`pages/index.vue`、`components/task/`、`components/TaskDetail*`。
+    - 依赖：M1.1.3。
 
-### M0.2 数据层与健康检查
+### M1.2 智能清单与查找
 
-- **M0.2.1 TypeORM + SQLite 初始化（P0）**
-    - 目标：better-sqlite3（WAL）、TypeORM 连接生命周期、旧认证表清理 migration；better-auth schema 由认证插件管理。
-    - 验收：冷启动创建数据库；重复启动不报错；migration 可正向执行；`/data` 卷路径可用。
-    - 交付物：`server/database/`、`server/database/migrations/`、better-auth schema。
-    - 依赖：M0.1.1 / M0.1.3。
-- **M0.2.2 健康检查接口（P0）**
-    - 目标：`GET /api/health` 返回应用与数据库状态；不泄漏路径 / 版本细节。
-    - 验收：数据库可用时 200；不可用时 503；响应含 `status` / `db` 最小字段。
-    - 交付物：`server/api/health.get.ts`、测试。
-    - 依赖：M0.2.1。
+- **M1.2.1 我的一天与智能清单（P0）**
+    - 目标：我的一天加入 / 移除与按日期查询；重要 / 已计划（逾期、今天、明天、以后）/ 全部 / 已完成；侧栏计数；已完成折叠。
+    - 验收：跨天不再显示但保留历史；未完成回到全部任务；计数与查询一致；空清单状态可读。
+    - 交付物：`server/services/smart-lists/`、`server/api/smart-lists/`、侧栏与列表页。
+    - 依赖：M1.1.3。
+- **M1.2.2 搜索（P0）**
+    - 目标：任务标题、备注、步骤、标签、列表名搜索；默认排除已完成，可切换。
+    - 验收：中文 / 英文关键词均可命中；结果可跳转任务或列表；空查询有提示。
+    - 交付物：`server/api/search.get.ts`、`pages/search.vue`。
+    - 依赖：M1.1.3。
+- **M1.2.3 排序模式与已完成折叠（P0）**
+    - 目标：手动 / 到期 / 重要 / 字母 / 创建时间；排序偏好按列表保存；与拖拽排序可切换；已完成默认折叠。
+    - 验收：切换排序不改数据；刷新保持偏好；拖拽后手动顺序持久化。
+    - 交付物：排序服务、`server/api/lists/[id]/sort`、列表页。
+    - 依赖：M1.1.2 / M1.1.3。
 
-### M0.3 本地账号与会话
+### M1.3 捕获与整理
 
-- **M0.3.1 首用户创建与密码哈希（P0）**
-    - 目标：用 better-auth 创建首用户（scrypt 由库管理）；`ALLOW_REGISTRATION` 默认 false；提供 CLI。
-    - 验收：空库可创建首用户；重复创建被拒绝；密码不出现在日志。
-    - 交付物：`server/utils/auth.ts`、`scripts/create-user.ts`、测试。
-    - 依赖：M0.2.1。
-- **M0.3.2 登录 / 退出 / 会话（P0）**
-    - 目标：better-auth 登录、退出、会话校验；cookie `HttpOnly` / `Secure` / `SameSite`。
-    - 验收：错误密码不区分“用户不存在 / 密码错误”；退出后会话失效；未登录访问受保护 API 返回 401。
-    - 交付物：`server/api/auth/[...all].ts`、`middleware/auth.global.ts`、测试。
-    - 依赖：M0.3.1。
-- **M0.3.3 登录页与路由守卫（P0）**
-    - 目标：登录页、注册页（受 `ALLOW_REGISTRATION` 控制）与未登录跳转。
-    - 验收：未登录访问首页跳转登录；登录后回到原目标；表单错误可读。
-    - 交付物：`pages/login.vue`、`pages/register.vue`、路由中间件、测试。
-    - 依赖：M0.3.2。
+- **M1.3.1 标签 CRUD 与任务标签（P0）**
+    - 目标：标签 CRUD；任务多标签；按标签筛选；标题 `#tag` 可识别。
+    - 验收：标签按 owner 隔离；同标签不重复创建；任务删除后标签仍可复用。
+    - 交付物：`server/services/tags/`、`server/api/tags/`、任务详情标签 UI。
+    - 依赖：M1.1.3。
+- **M1.3.2 快速添加与自然语言（P0）**
+    - 目标：底部添加行连续创建；解析 `明天下午 3 点 交周报 #工作 !重要`；解析失败退化为纯标题。
+    - 验收：日期 / 时间 / `#列表` / `!重要` 至少各一条用例；解析结果在创建前可预览（P1 高亮不做）。
+    - 交付物：`shared/quick-add/`、添加行组件、测试。
+    - 依赖：M1.1.3 / M1.3.1。
+- **M1.3.3 批量操作与回收站（P0）**
+    - 目标：多选完成 / 删除 / 移动 / 加标签；软删除与回收站恢复；删除列表说明任务进回收站。
+    - 验收：批量操作幂等；恢复后数据完整；回收站可分页 / 清空（清空需二次确认）。
+    - 交付物：`server/api/batch/`、`pages/trash.vue`、多选 UI。
+    - 依赖：M1.1.3 / M1.3.1。
 
-### M0.4 基础布局与视觉基线
+### M1.4 重复 / 同步 / 离线
 
-- **M0.4.1 桌面 / 移动壳骨架（P0）**
-    - 目标：桌面侧栏 + 列表占位；移动 `NavBar` + `Tabbar` + `ActionSheet` 占位；只渲染一个移动页头。
-    - 验收：320 / 390 / 768 / 1024 / 1440 布局不溢出；移动端列表头并入 `NavBar`；Tabbar 文案不截断。
-    - 交付物：`layouts/default.vue`、`components/shell/`、页面占位。
-    - 依赖：M0.1.2。
-- **M0.4.2 四张视觉基线（P0）**
-    - 目标：任务行 / 详情 / 列表头 / 移动壳四张基线；亮 / 暗、六档视口。
-    - 验收：截图基线可重复；200% 缩放不重叠；基线差异可定位。
-    - 交付物：`tests/visual/`、基线图、运行说明。
-    - 依赖：M0.4.1。
-- **M0.4.3 UI 审计渲染层复查（P0）**
-    - 目标：按 [UI 设计审计](../design/08-ui-design-audit.md) 的 5 blocker / 10 warning 逐条复查。
-    - 验收：每条 finding 有 before / after 或明确未覆盖边界；blocker 不得 deferred。
-    - 交付物：`docs/audits/2026-12-*-ui-m0.md`、`artifacts/ui/` 原始证据。
-    - 依赖：M0.4.2。
+- **M1.4.1 RRULE 与 occurrence 完成（P0）**
+    - 目标：RRULE + 时区 + DST；完成本次只推进到下一次；跳过本次；结束重复。
+    - 验收：10 条规则抽查；春季 DST 时间不偏移；`task_occurrences` 唯一约束生效。
+    - 交付物：`shared/recurrence/`、`task_occurrences`、测试。
+    - 依赖：M1.1.1。
+- **M1.4.2 增量同步（P0）**
+    - 目标：`change_log`、`/api/sync/pull`、`/api/sync/push`、`opId` 幂等、版本冲突。
+    - 验收：飞行模式新增 / 修改 / 完成，恢复后 30 秒内同步且不重复；同 `opId` 两次只产生一条。
+    - 交付物：`server/services/sync/`、`server/api/sync/`、迁移。
+    - 依赖：M1.1.3。
+- **M1.4.3 离线镜像与 outbox（P0）**
+    - 目标：Dexie 镜像列表 / 任务 / 步骤 / 标签；outbox 自动重试；冲突提示与恢复。
+    - 验收：断网打开不白屏；离线完成恢复后不丢；冲突提示可读；清理已同步操作。
+    - 交付物：`app/db/` / `composables/useOffline*`、同步状态 UI。
+    - 依赖：M1.4.2。
 
-### M0.5 PWA / Docker / 验收
+### M1.5 导出 / 迁移 / 验收
 
-- **M0.5.1 PWA manifest 与 Service Worker 骨架（P0）**
-    - 目标：可安装；断网打开不白屏；manifest 含快捷方式占位。
-    - 验收：Chrome installabilityErrors 为空；离线导航回退到 `/offline`；API 不缓存。
-    - 交付物：PWA 配置、图标、离线页。
-    - 依赖：M0.4.1。
-- **M0.5.2 Docker 健康检查与数据卷（P0）**
-    - 目标：镜像启动后健康检查通过；SQLite 数据落 `/data`；不在镜像内写业务数据。
-    - 验收：`docker compose up -d --build` 后健康检查通过；重启后数据仍在。
-    - 交付物：`Dockerfile`、`docker-compose.yml`、健康检查脚本。
-    - 依赖：M0.2.2。
-- **M0.5.3 M0 验收与阶段收口（P0，已阻塞）**
-    - 状态：**已阻塞**。M0-A2 / A3 / A5 / A6 / A7 已通过；M0-A1 缺真实 Windows / Android 设备，M0-A4 缺远端 CI（本地提交未推送）。验收记录见 [M0 验收记录](../audits/2026-12-06-m0-acceptance.md)。
-    - 目标：对照 [04 §3](../design/04-roadmap.md#3-m0-脚手架) 的 M0-A1 ~ A7 逐项验收；归档本阶段。
-    - 验收：三端登录同一账号、PWA 可安装、Docker 健康检查、备份可恢复、六档无溢出、UI 审计复查完成。
-    - 交付物：验收记录、`todo-archive.md` 索引、roadmap 状态更新。
-    - 依赖：M0.1 ~ M0.5 其余条目。
+- **M1.5.1 JSON 导出 / 导入（P0）**
+    - 目标：全量导出 / 导入列表、任务、步骤、标签；带 schema 版本与校验。
+    - 验收：导出 → 清库 → 导入后计数一致；非法文件拒绝并说明原因。
+    - 交付物：`server/api/export/json`、`server/api/import/json`、测试。
+    - 依赖：M1.1.3 / M1.3.1。
+- **M1.5.2 ICS VTODO 导出（P0）**
+    - 目标：DUE / RRULE / VALARM / PRIORITY / STATUS；时区与全天日期正确。
+    - 验收：Thunderbird 可读取；时间不偏移；重复规则可展开。
+    - 交付物：`server/services/export/ics.ts`、`/api/export/ics`、测试。
+    - 依赖：M1.4.1。
+- **M1.5.3 Graph 只读迁移工具（P1，条件触发）**
+    - 目标：读取清单 / 任务 / 步骤 / 分类 / 重复 / 提醒 / 附件；输出原始 JSON + 规范化导入包 + 警告。
+    - 验收：真实个人账号 `Tasks.Read` 可导出；不可得字段列入报告；token 不入库。
+    - 交付物：`scripts/migrate-graph/`、导入包 schema、报告。
+    - 依赖：用户提供 Microsoft 账号授权；未授权时仅实现离线样本解析。
+- **M1.5.4 M1 验收与视觉基线（P0）**
+    - 目标：M1-A1 ~ A10 逐项验收；任务行 / 详情 / 列表头 / 搜索 / 回收站视觉基线；更新路线图与归档。
+    - 验收：P0 清单通过；离线 / 同步 / 重复 / ICS 证据完整；真机与远端 CI 遗留显式登记。
+    - 交付物：`docs/audits/2026-12-*-m1-acceptance.md`、`tests/visual/`、`todo-archive`。
+    - 依赖：M1.1 ~ M1.5 其余条目。
 
 ## 相关文档
 
 - [阶段路线图索引](./roadmap.md)
 - [Backlog](./backlog.md)
 - [规划规范](../standards/planning.md)
-- [里程碑 M0–M5](../design/04-roadmap.md)
+- [里程碑 M1](../design/04-roadmap.md#4-m1-核心-crud--离线)
