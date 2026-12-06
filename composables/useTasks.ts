@@ -18,6 +18,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
     const error = ref('')
     const requestFetch = useRequestFetch()
     const { refresh: refreshLists } = useLists()
+    const { refresh: refreshSmartCounts } = useSmartListCounts()
 
     const listIdValue = computed(() => toValue(listId))
 
@@ -43,7 +44,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
             body: payload,
         })
         tasks.value = [...tasks.value, created]
-        await refreshLists(true)
+        await Promise.all([refreshLists(true), refreshSmartCounts()])
         return created
     }
 
@@ -53,7 +54,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
             body: patch,
         })
         tasks.value = replaceTask(tasks.value, updated)
-        await refreshLists(true)
+        await Promise.all([refreshLists(true), refreshSmartCounts()])
         return updated
     }
 
@@ -61,10 +62,18 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         return update(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
     }
 
+    async function reorder(taskIds: string[]): Promise<void> {
+        await requestFetch(`/api/lists/${listIdValue.value}/reorder`, {
+            method: 'POST',
+            body: { taskIds },
+        })
+        await load()
+    }
+
     async function remove(taskId: string): Promise<void> {
         await requestFetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
         tasks.value = tasks.value.filter((task) => task.id !== taskId)
-        await refreshLists(true)
+        await Promise.all([refreshLists(true), refreshSmartCounts()])
     }
 
     function replace(updated: TaskDto): void {
@@ -83,6 +92,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         create,
         update,
         toggle,
+        reorder,
         remove,
         replace,
         removeLocal,
@@ -98,6 +108,7 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
     const error = ref('')
     const requestFetch = useRequestFetch()
     const { refresh: refreshLists } = useLists()
+    const { refresh: refreshSmartCounts } = useSmartListCounts()
 
     const taskIdValue = computed(() => toValue(taskId))
 
@@ -122,7 +133,7 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
             body: patch,
         })
         task.value = updated
-        await refreshLists(true)
+        await Promise.all([refreshLists(true), refreshSmartCounts()])
         return updated
     }
 
@@ -164,7 +175,7 @@ export function useTaskDetail(taskId: MaybeRefOrGetter<string>) {
     async function remove(): Promise<void> {
         await requestFetch(`/api/tasks/${taskIdValue.value}`, { method: 'DELETE' })
         task.value = null
-        await refreshLists(true)
+        await Promise.all([refreshLists(true), refreshSmartCounts()])
     }
 
     return {

@@ -17,6 +17,20 @@
                     {{ error || actionError }}
                 </p>
 
+                <div class="list-toolbar">
+                    <label class="list-toolbar__sort">
+                        <span>排序</span>
+                        <CaomeiSelect
+                            :model-value="sortMode"
+                            :options="sortOptions"
+                            @update:model-value="changeSort"
+                        />
+                    </label>
+                    <span class="list-toolbar__hint">
+                        {{ sortMode === 'manual' ? '拖动左侧手柄调整顺序' : '切换为手动排序后可拖拽' }}
+                    </span>
+                </div>
+
                 <AddTaskRow
                     ref="addRow"
                     :list-id="list.id"
@@ -32,14 +46,33 @@
                     class="task-list"
                     role="list"
                 >
-                    <TaskListItem
-                        v-for="task in incompleteTasks"
-                        :key="task.id"
-                        :task="task"
-                        @toggle="toggleTask(task)"
-                        @open="openTask(task.id)"
-                        @toggle-important="toggleImportant(task)"
-                    />
+                    <CaomeiDragSort
+                        v-if="sortMode === 'manual' && incompleteTasks.length"
+                        :model-value="incompleteTasks"
+                        :item-key="taskKey"
+                        handle=".drag-handle"
+                        @update:model-value="onReorder"
+                    >
+                        <template #default="{item}">
+                            <TaskListItem
+                                :task="item as TaskDto"
+                                draggable
+                                @toggle="toggleTask(item as TaskDto)"
+                                @open="openTask((item as TaskDto).id)"
+                                @toggle-important="toggleImportant(item as TaskDto)"
+                            />
+                        </template>
+                    </CaomeiDragSort>
+                    <template v-else>
+                        <TaskListItem
+                            v-for="task in incompleteTasks"
+                            :key="task.id"
+                            :task="task"
+                            @toggle="toggleTask(task)"
+                            @open="openTask(task.id)"
+                            @toggle-important="toggleImportant(task)"
+                        />
+                    </template>
                     <p v-if="incompleteTasks.length === 0" class="task-list-pane__empty">
                         还没有未完成的任务。在上方输入框添加一条。
                     </p>
@@ -116,18 +149,19 @@
 </template>
 
 <script setup lang="ts">
+import type { ListSortMode } from '~~/shared/types/lists'
 import type { TaskDto } from '~~/shared/types/tasks'
 
 const route = useRoute()
 const router = useRouter()
-const { lists, refreshing, refresh } = useLists()
+const { lists, refreshing, refresh, updateList } = useLists()
 
 await refresh()
 
 const listId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const list = computed(() => lists.value.find((item) => item.id === listId.value))
 
-const { tasks, loading, error, load, update, toggle, replace, removeLocal } = useTasks(listId)
+const { tasks, loading, error, load, update, toggle, reorder, replace, removeLocal } = useTasks(listId)
 
 if (list.value) {
     await load()
@@ -140,6 +174,14 @@ const actionError = ref('')
 const addRow = ref<{ focus: () => void } | null>(null)
 
 const incompleteTasks = computed(() => tasks.value.filter((task) => task.status !== 'done' && task.status !== 'cancelled'))
+const sortMode = computed<ListSortMode>(() => list.value?.sortMode ?? 'manual')
+const sortOptions = [
+    { label: '手动', value: 'manual' },
+    { label: '到期', value: 'due' },
+    { label: '重要', value: 'importance' },
+    { label: '字母', value: 'alpha' },
+    { label: '创建时间', value: 'created' },
+]
 const completedTasks = computed(() => tasks.value
     .filter((task) => task.status === 'done' || task.status === 'cancelled')
     .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
@@ -172,6 +214,38 @@ watch(() => route.query.task, (value) => {
 useHead(() => ({
     title: list.value ? `${list.value.name} · caomei-todo` : '列表 · caomei-todo',
 }))
+
+function taskKey(task: unknown): string {
+    return (task as TaskDto).id
+}
+
+async function changeSort(value: string | number | null | undefined): Promise<void> {
+    if (!list.value || typeof value !== 'string') {
+        return
+    }
+    actionError.value = ''
+    try {
+        await updateList(list.value.id, { sortMode: value as ListSortMode })
+        await load()
+    } catch (cause) {
+        actionError.value = apiErrorMessage(cause)
+    }
+}
+
+async function onReorder(values: unknown[]): Promise<void> {
+    const ordered = values as TaskDto[]
+    const listIdValue = list.value?.id
+    if (!listIdValue) {
+        return
+    }
+    actionError.value = ''
+    try {
+        await reorder(ordered.map((task) => task.id))
+    } catch (cause) {
+        actionError.value = apiErrorMessage(cause)
+        await load()
+    }
+}
 
 function onTaskCreated(task: TaskDto): void {
     tasks.value = [...tasks.value, task]
@@ -256,6 +330,29 @@ function closeDetail(): void {
     font-size: 14px;
 }
 
+.list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 12px;
+}
+
+.list-toolbar__sort {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.list-toolbar__hint {
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
+}
+
 .task-list-pane__error {
     margin: 8px 12px;
     padding: 8px 12px;
@@ -263,6 +360,16 @@ function closeDetail(): void {
     background: var(--caomei-color-bg-elevated);
     color: var(--caomei-color-danger);
     font-size: 14px;
+}
+
+.task-list :deep(.caomei-drag-sort__move) {
+    opacity: 0;
+    transition: opacity var(--caomei-motion-duration-base) var(--caomei-motion-ease-standard);
+}
+
+.task-list :deep(.caomei-drag-sort__item:hover .caomei-drag-sort__move),
+.task-list :deep(.caomei-drag-sort__item:focus-within .caomei-drag-sort__move) {
+    opacity: 1;
 }
 
 .completed-section {

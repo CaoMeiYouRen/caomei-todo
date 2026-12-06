@@ -1,5 +1,31 @@
 <template>
-    <article class="task-item" :class="{'task-item--completed': completed}">
+    <article
+        class="task-item"
+        :class="{'task-item--completed': completed, 'task-item--draggable': draggable}"
+    >
+        <button
+            v-if="draggable"
+            type="button"
+            class="drag-handle task-item__drag"
+            aria-label="拖动排序"
+            tabindex="-1"
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                aria-hidden="true"
+            >
+                <path
+                    d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                />
+            </svg>
+        </button>
+
         <button
             type="button"
             class="task-item__check"
@@ -34,7 +60,8 @@
             @click="emit('open')"
         >
             <span class="task-item__title">{{ task.title }}</span>
-            <span v-if="stepsLabel || dueLabel || hasNotes" class="task-item__meta">
+            <span v-if="stepsLabel || dueLabel || hasNotes || listName" class="task-item__meta">
+                <span v-if="listName" class="task-item__list">{{ listName }}</span>
                 <span v-if="stepsLabel" class="task-item__chip">
                     <svg
                         viewBox="0 0 24 24"
@@ -114,6 +141,8 @@ import { formatDueLabel, isOverdue } from '~~/shared/utils/dates'
 
 const props = defineProps<{
     task: TaskDto
+    listName?: string
+    draggable?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -140,8 +169,30 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
     border-radius: var(--caomei-radius-md);
 }
 
+.task-item--draggable {
+    padding-left: 2px;
+}
+
 .task-item:hover {
     background: var(--caomei-color-bg-elevated);
+}
+
+.task-item__drag {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--caomei-color-text-muted);
+    cursor: grab;
+}
+
+.task-item__drag:active {
+    cursor: grabbing;
 }
 
 .task-item__check {
@@ -221,6 +272,16 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
     display: inline-flex;
     align-items: center;
     gap: 3px;
+}
+
+.task-item__list {
+    max-width: 140px;
+    overflow: hidden;
+    padding: 0 6px;
+    border-radius: var(--caomei-radius-sm);
+    background: var(--caomei-color-bg-elevated);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .task-item__due--overdue {

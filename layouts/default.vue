@@ -3,18 +3,7 @@
         <aside class="app-sidebar" aria-label="侧边栏">
             <NuxtLink to="/" class="app-brand">🍓 caomei-todo</NuxtLink>
 
-            <nav class="sidebar-nav" aria-label="主导航">
-                <NuxtLink
-                    v-for="item in navItems"
-                    :key="item.to"
-                    :to="item.to"
-                    class="sidebar-link"
-                    :class="{'sidebar-link--active': isActive(item.to)}"
-                >
-                    <span class="sidebar-link__icon" aria-hidden="true">{{ item.icon }}</span>
-                    <span>{{ item.label }}</span>
-                </NuxtLink>
-            </nav>
+            <SidebarMainNav />
 
             <SidebarLists class="app-sidebar-lists" />
 
@@ -101,19 +90,7 @@
             size="sm"
             title="导航"
         >
-            <nav class="drawer-nav" aria-label="侧边导航">
-                <NuxtLink
-                    v-for="item in navItems"
-                    :key="item.to"
-                    :to="item.to"
-                    class="sidebar-link"
-                    :class="{'sidebar-link--active': isActive(item.to)}"
-                    @click="drawerOpen = false"
-                >
-                    <span class="sidebar-link__icon" aria-hidden="true">{{ item.icon }}</span>
-                    <span>{{ item.label }}</span>
-                </NuxtLink>
-            </nav>
+            <SidebarMainNav @navigate="drawerOpen = false" />
             <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
             <div class="drawer-footer">
                 <CaomeiButton
@@ -150,27 +127,31 @@ const route = useRoute()
 const { mode, labels, cycleMode } = useAppTheme()
 const { user, logout } = useAuth()
 const { lists, refresh } = useLists()
+const { refresh: refreshSmartCounts } = useSmartListCounts()
 const sheetOpen = ref(false)
 const drawerOpen = ref(false)
 
 if (user.value) {
-    await refresh()
+    await Promise.all([refresh(), refreshSmartCounts()])
 }
 
-const navItems = [
-    { to: '/', label: '我的一天', icon: '☀' },
-    { to: '/lists', label: '列表', icon: '≡' },
-    { to: '/search', label: '搜索', icon: '⌕' },
-    { to: '/settings', label: '设置', icon: '⚙' },
+const tabItems = [
+    { value: '/', label: '我的一天' },
+    { value: '/lists', label: '列表' },
+    { value: '/search', label: '搜索' },
+    { value: '/settings', label: '设置' },
 ]
-
-const tabItems = navItems.map((item) => ({ value: item.to, label: item.label }))
 
 const pageTitles: Record<string, string> = {
     '/': '我的一天',
     '/lists': '列表',
     '/search': '搜索',
     '/settings': '设置',
+    '/smart/my-day': '我的一天',
+    '/smart/important': '重要',
+    '/smart/planned': '已计划',
+    '/smart/all': '全部任务',
+    '/smart/completed': '已完成',
 }
 
 const pageTitle = computed(() => {
@@ -188,15 +169,11 @@ const activeTab = computed(() => {
     if (route.path.startsWith('/lists') || route.path.startsWith('/tasks')) {
         return '/lists'
     }
+    if (route.path.startsWith('/smart/')) {
+        return ''
+    }
     return pageTitles[route.path] ? route.path : '/'
 })
-
-function isActive(path: string): boolean {
-    if (path === '/lists') {
-        return route.path.startsWith('/lists') || route.path.startsWith('/tasks')
-    }
-    return route.path === path
-}
 
 async function onTabChange(value: string | number | undefined): Promise<void> {
     if (typeof value === 'string' && value !== route.path) {
@@ -284,52 +261,12 @@ async function onSheetSelect(value: string | number | undefined): Promise<void> 
     text-decoration: none;
 }
 
-.sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.sidebar-link {
-    display: flex;
-    min-height: 44px;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    border-radius: var(--caomei-radius-md);
-    color: var(--caomei-color-text-muted);
-    font-size: 15px;
-    text-decoration: none;
-}
-
-.sidebar-link:hover,
-.sidebar-link--active {
-    background: var(--caomei-color-bg);
-    color: var(--caomei-color-text);
-}
-
-.sidebar-link--active {
-    font-weight: 600;
-}
-
-.sidebar-link__icon {
-    width: 20px;
-    color: var(--caomei-color-text-muted);
-    text-align: center;
-}
-
 .sidebar-footer,
 .drawer-footer {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-top: auto;
-}
-
-.drawer-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
 }
 
 .app-body {

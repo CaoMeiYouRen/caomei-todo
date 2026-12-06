@@ -32,10 +32,12 @@
 
 <script setup lang="ts">
 import type { TaskDto } from '~~/shared/types/tasks'
+import type { CreateTaskInput } from '~~/shared/validation/tasks'
 
 const props = withDefaults(defineProps<{
     listId: string
     placeholder?: string
+    defaults?: Partial<CreateTaskInput>
 }>(), {
     placeholder: '添加任务，回车保存',
 })
@@ -59,7 +61,7 @@ async function submit(): Promise<void> {
     saving.value = true
     error.value = ''
     try {
-        const created = await create(value)
+        const created = await create({ ...props.defaults, title: value })
         emit('created', created)
         title.value = ''
         await nextTick()
