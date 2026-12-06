@@ -193,4 +193,72 @@ describe('提醒 tick', () => {
         const result = await runReminderTick(dataSource)
         expect(result.failed).toBe(1)
     })
+
+    it('超过 24 小时的 pending 标记 skipped，不再补发', async () => {
+        const reminderId = await makeDueFire()
+        await dataSource.query(
+            'UPDATE reminder_fires SET fire_at = ? WHERE reminder_id = ?',
+            [new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(), reminderId],
+        )
+        let calls = 0
+        const result = await runReminderTick(dataSource, {
+            dispatcher: async () => {
+                calls += 1
+                return { ok: true }
+            },
+        })
+        expect(result.scanned).toBe(0)
+        expect(result.cleaned).toBe(1)
+        expect(calls).toBe(0)
+        const rows = await dataSource.query(
+            'SELECT state FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        ) as Array<{ state: string }>
+        expect(rows[0]?.state).toBe('skipped')
+    })
+
+    it('清理 90 天前的终态 fire', async () => {
+        const reminderId = await makeDueFire()
+        await dataSource.query(
+            'UPDATE reminder_fires SET state = \'sent\', sent_at = ?, fire_at = ? WHERE reminder_id = ?',
+            [
+                new Date().toISOString(),
+                new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString(),
+                reminderId,
+            ],
+        )
+        const result = await runReminderTick(dataSource)
+        expect(result.cleaned).toBe(1)
+        const rows = await dataSource.query(
+            'SELECT id FROM reminder_fires WHERE reminder_id = ?',
+            [reminderId],
+        )
+        expect(rows).toHaveLength(0)
+    })
+
+    it('窗口内没有 pending 的重复任务会在 tick 时延窗', async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const occurrence = new Date(now.getTime() + 60 * 60 * 1000).toISOString()
+        await dataSource.query(
+            `INSERT INTO tasks (id, list_id, title, due_at, tz, rrule, rrule_dtstart, next_occurrence_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            ['task-2', 'list-1', '重复任务', occurrence, 'Asia/Shanghai', 'FREQ=DAILY', occurrence, occurrence, now.toISOString(), now.toISOString()],
+        )
+        await dataSource.query(
+            `INSERT INTO reminders (id, task_id, anchor, offset_seconds, channels, created_at, updated_at)
+             VALUES (?, ?, 'due', 0, '["webpush"]', ?, ?)`,
+            ['reminder-2', 'task-2', now.toISOString(), now.toISOString()],
+        )
+        const result = await runReminderTick(dataSource, {
+            now,
+            dispatcher: async () => ({ ok: true }),
+        })
+        expect(result.materialized).toBeGreaterThan(0)
+        const rows = await dataSource.query(
+            'SELECT fire_at, occurrence_at FROM reminder_fires WHERE reminder_id = ?',
+            ['reminder-2'],
+        ) as Array<{ fire_at: string, occurrence_at: string }>
+        expect(rows[0]?.fire_at).toBe(occurrence)
+        expect(rows[0]?.occurrence_at).toBe(occurrence)
+    })
 })
