@@ -1,12 +1,26 @@
 <template>
     <div class="app-shell">
-        <header class="app-header">
-            <NuxtLink to="/" class="app-brand">caomei-todo</NuxtLink>
-            <div class="app-actions">
-                <span v-if="user" class="app-user">{{ user.username }}</span>
+        <aside class="app-sidebar" aria-label="侧边栏">
+            <NuxtLink to="/" class="app-brand">🍓 caomei-todo</NuxtLink>
+
+            <nav class="sidebar-nav" aria-label="主导航">
+                <NuxtLink
+                    v-for="item in navItems"
+                    :key="item.to"
+                    :to="item.to"
+                    class="sidebar-link"
+                    :class="{'sidebar-link--active': isActive(item.to)}"
+                >
+                    <span class="sidebar-link__icon" aria-hidden="true">{{ item.icon }}</span>
+                    <span>{{ item.label }}</span>
+                </NuxtLink>
+            </nav>
+
+            <div class="sidebar-footer">
                 <CaomeiButton
                     size="sm"
                     variant="ghost"
+                    block
                     @click="cycleMode"
                 >
                     主题：{{ labels[mode] }}
@@ -15,19 +29,214 @@
                     v-if="user"
                     size="sm"
                     variant="ghost"
+                    block
                     @click="logout"
                 >
-                    退出
+                    退出（{{ user.username }}）
                 </CaomeiButton>
             </div>
-        </header>
-        <main class="app-main">
-            <slot />
-        </main>
+        </aside>
+
+        <div class="app-body">
+            <CaomeiNavBar
+                class="app-mobile-nav"
+                :title="pageTitle"
+                :back="false"
+                sticky
+            >
+                <template #end>
+                    <CaomeiButton
+                        size="sm"
+                        variant="ghost"
+                        aria-label="更多操作"
+                        @click="sheetOpen = true"
+                    >
+                        更多
+                    </CaomeiButton>
+                </template>
+            </CaomeiNavBar>
+
+            <main class="app-main">
+                <slot />
+            </main>
+
+            <CaomeiTabbar
+                class="app-tabbar"
+                :model-value="activeTab"
+                :items="tabItems"
+                fixed
+                label="主导航"
+                @update:model-value="onTabChange"
+            />
+        </div>
+
+        <CaomeiActionSheet
+            v-model:open="sheetOpen"
+            title="更多"
+            :groups="sheetGroups"
+            @select="onSheetSelect"
+        />
     </div>
 </template>
 
 <script setup lang="ts">
+const route = useRoute()
 const { mode, labels, cycleMode } = useAppTheme()
 const { user, logout } = useAuth()
+const sheetOpen = ref(false)
+
+const navItems = [
+    { to: '/', label: '我的一天', icon: '☀' },
+    { to: '/lists', label: '列表', icon: '≡' },
+    { to: '/search', label: '搜索', icon: '⌕' },
+    { to: '/settings', label: '设置', icon: '⚙' },
+]
+
+const tabItems = navItems.map((item) => ({ value: item.to, label: item.label }))
+
+const pageTitles: Record<string, string> = {
+    '/': '我的一天',
+    '/lists': '列表',
+    '/search': '搜索',
+    '/settings': '设置',
+}
+
+const pageTitle = computed(() => pageTitles[route.path] ?? 'caomei-todo')
+const activeTab = computed(() => (pageTitles[route.path] ? route.path : '/'))
+
+function isActive(path: string): boolean {
+    return route.path === path
+}
+
+async function onTabChange(value: string | number | undefined): Promise<void> {
+    if (typeof value === 'string' && value !== route.path) {
+        await navigateTo(value)
+    }
+}
+
+const sheetGroups = computed(() => [{
+    items: [
+        { label: `主题：${labels[mode.value]}`, value: 'theme' },
+        { label: '设置', value: '/settings' },
+        { label: '退出', value: 'logout', danger: true },
+    ],
+}])
+
+async function onSheetSelect(value: string | number | undefined): Promise<void> {
+    sheetOpen.value = false
+    if (value === 'theme') {
+        cycleMode()
+        return
+    }
+    if (value === 'logout') {
+        await logout()
+        return
+    }
+    if (typeof value === 'string') {
+        await navigateTo(value)
+    }
+}
 </script>
+
+<style scoped lang="scss">
+.app-shell {
+    display: flex;
+    min-height: 100dvh;
+    background: var(--caomei-color-bg);
+}
+
+.app-sidebar {
+    display: flex;
+    width: 264px;
+    flex: 0 0 264px;
+    flex-direction: column;
+    gap: 24px;
+    padding: 20px 16px;
+    border-right: 1px solid var(--caomei-color-border);
+    background: var(--caomei-color-bg-elevated);
+}
+
+.app-brand {
+    padding: 0 8px;
+    color: var(--caomei-color-text);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sidebar-link {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--caomei-radius-md);
+    color: var(--caomei-color-text-muted);
+    font-size: 15px;
+    text-decoration: none;
+}
+
+.sidebar-link:hover,
+.sidebar-link--active {
+    background: var(--caomei-color-bg);
+    color: var(--caomei-color-text);
+}
+
+.sidebar-link--active {
+    font-weight: 600;
+}
+
+.sidebar-link__icon {
+    width: 20px;
+    color: var(--caomei-color-text-muted);
+    text-align: center;
+}
+
+.sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.app-body {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+.app-main {
+    min-width: 0;
+    flex: 1;
+}
+
+.app-mobile-nav,
+.app-tabbar {
+    display: none;
+}
+
+@media (width <= 1023px) {
+    .app-sidebar {
+        display: none;
+    }
+
+    .app-mobile-nav {
+        display: block;
+    }
+
+    .app-tabbar {
+        display: block;
+    }
+
+    .app-main {
+        padding-bottom: calc(64px + var(--caomei-safe-area-bottom));
+    }
+}
+</style>
