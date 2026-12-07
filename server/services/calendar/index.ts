@@ -34,6 +34,10 @@ function isAllDayDue(dueAt: string, dueTz: string | null): boolean {
     return local.hour() === 0 && local.minute() === 0 && local.second() === 0
 }
 
+function localDateKey(value: string, timeZone: string): string {
+    return dayjs(value).tz(timeZone).format('YYYY-MM-DD')
+}
+
 function overlaps(start: string, end: string | null, from: string, to: string): boolean {
     const blockEnd = end ?? start
     return Date.parse(start) < Date.parse(to) && Date.parse(blockEnd) > Date.parse(from)
@@ -111,6 +115,7 @@ export async function listCalendarEvents(
                     status: row.status,
                     kind: assigneeType === 'agent' ? 'marker' : 'due',
                     allDay,
+                    dateKey: localDateKey(occurrence, row.due_tz ?? query.tz ?? 'UTC'),
                     start: occurrence,
                     end: null,
                     overdue: overdue(occurrence),
@@ -133,6 +138,7 @@ export async function listCalendarEvents(
                 status: row.status,
                 kind: assigneeType === 'agent' ? 'marker' : 'due',
                 allDay,
+                dateKey: localDateKey(row.due_at, row.due_tz ?? query.tz ?? 'UTC'),
                 start: row.due_at,
                 end: null,
                 overdue: overdue(row.due_at),
@@ -152,6 +158,7 @@ export async function listCalendarEvents(
                 status: row.status,
                 kind: 'scheduled',
                 allDay: false,
+                dateKey: localDateKey(row.scheduled_start, query.tz ?? 'UTC'),
                 start: row.scheduled_start,
                 end: row.scheduled_end ?? row.scheduled_start,
                 overdue: overdue(row.scheduled_start),

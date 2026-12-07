@@ -185,6 +185,7 @@ const pageTitles: Record<string, string> = {
     '/smart/all': '全部任务',
     '/smart/completed': '已完成',
     '/trash': '回收站',
+    '/calendar': '日历',
 }
 
 const pageTitle = computed(() => {

@@ -12,6 +12,8 @@ export interface CalendarEventDto {
     status: TaskStatus
     kind: CalendarEventKind
     allDay: boolean
+    /** 事件在任务时区（due）或查询时区（scheduled）下的日期键 */
+    dateKey: string
     start: string
     end: string | null
     overdue: boolean
