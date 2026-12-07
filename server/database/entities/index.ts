@@ -1,5 +1,6 @@
 export { AgentSchema, type Agent, type AgentScope } from './agents'
 export { AiRunSchema, type AiRun, type AiRunStatus } from './ai-runs'
+export { McpRequestSchema, type McpRequest, type McpRequestStatus } from './mcp-requests'
 export { TaskArtifactSchema, type TaskArtifact, type ArtifactKind } from './task-artifacts'
 export { TaskAssignmentSchema, type TaskAssignment, type AssignmentStatus } from './task-assignments'
 export { NotificationChannelSchema, type NotificationChannel, type NotificationChannelKind } from './channels'

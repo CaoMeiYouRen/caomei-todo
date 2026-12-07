@@ -6,7 +6,18 @@ import type { ZodType } from 'zod'
  */
 export async function readValidatedJson<T>(event: H3Event, schema: ZodType<T>): Promise<T> {
     const body: unknown = await readBody(event).catch(() => undefined)
-    const result = schema.safeParse(body)
+    return parseOrThrow(schema, body)
+}
+
+/**
+ * 解析并校验 query 参数。
+ */
+export function readValidatedQuery<T>(event: H3Event, schema: ZodType<T>): T {
+    return parseOrThrow(schema, getQuery(event))
+}
+
+function parseOrThrow<T>(schema: ZodType<T>, value: unknown): T {
+    const result = schema.safeParse(value)
     if (!result.success) {
         const issue = result.error.issues[0]
         const path = issue?.path.join('.')

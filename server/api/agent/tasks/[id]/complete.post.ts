@@ -1,5 +1,5 @@
 import { getDataSource } from '../../../../database'
-import { completeAssignment } from '../../../../services/ai/state'
+import { completeTaskForAgent } from '../../../../services/ai/agent-tools'
 import { requireAgentScope } from '../../../../utils/agent-auth'
 
 /**
@@ -12,5 +12,5 @@ export default defineEventHandler(async (event) => {
         throw createError({ statusCode: 400, statusMessage: '缺少任务 ID' })
     }
     const dataSource = await getDataSource()
-    return completeAssignment(dataSource, agent, taskId)
+    return completeTaskForAgent(dataSource, agent, taskId)
 })

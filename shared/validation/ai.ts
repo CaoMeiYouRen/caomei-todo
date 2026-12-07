@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { createTaskSchema } from './tasks'
 
 const acceptanceSchema = z.array(z.discriminatedUnion('type', [
     z.object({ type: z.literal('url'), value: z.string().url('验收链接需为合法 URL') }),
@@ -31,12 +32,50 @@ const artifactLocationSchema = z.string()
     .min(1, '产出物内容不能为空')
     .max(100_000, '产出物内容最多 100000 个字符')
 
-export const createArtifactSchema = z.object({
+export const artifactInputSchema = z.object({
     kind: z.enum(['url', 'file', 'summary', 'diff']),
     label: z.string().trim().min(1, '产出物名称不能为空').max(200, '产出物名称最多 200 个字符'),
     location: artifactLocationSchema,
     metadata: z.record(z.string(), z.unknown()).optional(),
 })
+
+export const createArtifactSchema = artifactInputSchema
+
+export const agentTaskQuerySchema = z.object({
+    status: z.enum(['todo', 'doing', 'blocked_on_agent', 'awaiting_human', 'done', 'cancelled']).optional(),
+    listId: z.string().trim().min(1).optional(),
+    dueBefore: z.string().trim().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
+export const agentSearchQuerySchema = z.object({
+    query: z.string().trim().min(1, '搜索词不能为空').max(200),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
+export const agentAgendaQuerySchema = z.object({
+    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'today 需为 YYYY-MM-DD').optional(),
+})
+
+export const agentCreateTaskSchema = createTaskSchema.extend({
+    clientRequestId: z.string().trim().min(1, '缺少 clientRequestId').max(200),
+    listId: z.string().trim().min(1).optional(),
+})
+
+export const agentUpdateTaskSchema = z.object({
+    title: z.string().trim().min(1).max(500).optional(),
+    notes: z.string().max(20_000).nullable().optional(),
+    dueAt: z.string().trim().min(1).nullable().optional(),
+    importance: z.number().int().min(0).max(1).optional(),
+    artifacts: z.array(artifactInputSchema).max(20).optional(),
+}).refine(
+    (value) => value.title !== undefined
+        || value.notes !== undefined
+        || value.dueAt !== undefined
+        || value.importance !== undefined
+        || (value.artifacts && value.artifacts.length > 0),
+    '至少提供一个字段',
+)
 
 export const failTaskSchema = z.object({
     error: z.string().trim().min(1, '失败原因不能为空').max(2000, '失败原因最多 2000 个字符'),

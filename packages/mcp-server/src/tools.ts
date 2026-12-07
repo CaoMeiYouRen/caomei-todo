@@ -108,7 +108,11 @@ export function registerTools(server: McpServer, api: TodoApi): void {
                 today: z.string().optional().describe('YYYY-MM-DD；缺省用服务器本地日期'),
             }),
         },
-        async (input) => textResult(await api.agenda(input)),
+        async (input) => {
+            const result = await api.agenda(input)
+            const summary = (result as { summary?: unknown } | null)?.summary
+            return textResult(typeof summary === 'string' ? summary : result)
+        },
     )
 
     server.registerTool(

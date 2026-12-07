@@ -3,7 +3,16 @@ import { expect, test } from '@playwright/test'
 
 const BASE_URL = 'http://127.0.0.1:3000'
 
-test('MCP HTTP：无 token 401，有效 token 暴露 7 工具', async ({ page }) => {
+interface ToolResult {
+    content: Array<{ type: string, text?: string }>
+}
+
+function parseToolResult<T>(result: unknown): T {
+    const content = (result as ToolResult).content[0]
+    return JSON.parse(content?.text ?? 'null') as T
+}
+
+test('MCP HTTP：7 工具端到端与 scope 校验', async ({ page }) => {
     await page.goto('/login')
     await page.waitForLoadState('networkidle')
     await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
@@ -18,8 +27,19 @@ test('MCP HTTP：无 token 401，有效 token 暴露 7 工具', async ({ page })
 
     const suffix = Date.now().toString(36)
     const agent = await (await page.request.post('/api/agents', {
-        data: { name: `MCP HTTP ${suffix}`, scopes: ['tasks:read', 'tasks:write'] },
+        data: { name: `MCP HTTP ${suffix}`, scopes: ['tasks:read', 'tasks:write', 'lists:read'] },
     })).json() as { id: string, token: string }
+    const readOnly = await (await page.request.post('/api/agents', {
+        data: { name: `MCP 只读 ${suffix}`, scopes: ['tasks:read'] },
+    })).json() as { id: string, token: string }
+
+    const list = await (await page.request.post('/api/lists', {
+        data: { name: `MCP 列表 ${suffix}` },
+    })).json() as { id: string }
+    const task = await (await page.request.post(`/api/lists/${list.id}/tasks`, {
+        data: { title: `MCP 调研 ${suffix}` },
+    })).json() as { id: string }
+    await page.request.post(`/api/tasks/${task.id}/assign`, { data: { agentId: agent.id } })
 
     const client = new Client({ name: 'e2e-mcp', version: '0.0.0' })
     const transport = new StreamableHTTPClientTransport(new URL(`${BASE_URL}/mcp`), {
@@ -30,17 +50,67 @@ test('MCP HTTP：无 token 401，有效 token 暴露 7 工具', async ({ page })
         await client.connect(transport)
         const { tools } = await client.listTools()
         expect(tools).toHaveLength(7)
-        expect(tools.map((tool) => tool.name).sort()).toEqual([
-            'lists_overview',
-            'tasks_agenda',
-            'tasks_complete',
-            'tasks_create',
-            'tasks_list',
-            'tasks_search',
-            'tasks_update',
-        ])
+
+        const listed = parseToolResult<Array<{ id: string }>>(await client.callTool({
+            name: 'tasks_list',
+            arguments: { listId: list.id },
+        }))
+        expect(listed.map((item) => item.id)).toContain(task.id)
+
+        const updated = parseToolResult<{ title: string }>(await client.callTool({
+            name: 'tasks_update',
+            arguments: {
+                taskId: task.id,
+                title: `MCP 更新 ${suffix}`,
+                artifacts: [{ kind: 'summary', label: '摘要', location: '结论' }],
+            },
+        }))
+        expect(updated.title).toBe(`MCP 更新 ${suffix}`)
+
+        const completed = parseToolResult<{ status: string }>(await client.callTool({
+            name: 'tasks_complete',
+            arguments: { taskId: task.id },
+        }))
+        expect(completed.status).toBe('awaiting_human')
+
+        const first = parseToolResult<{ id: string }>(await client.callTool({
+            name: 'tasks_create',
+            arguments: { clientRequestId: `req-${suffix}`, title: `MCP 新任务 ${suffix}`, listId: list.id },
+        }))
+        const second = parseToolResult<{ id: string }>(await client.callTool({
+            name: 'tasks_create',
+            arguments: { clientRequestId: `req-${suffix}`, title: `MCP 新任务 ${suffix}`, listId: list.id },
+        }))
+        expect(second.id).toBe(first.id)
+
+        const searched = parseToolResult<Array<{ id: string }>>(await client.callTool({
+            name: 'tasks_search',
+            arguments: { query: suffix },
+        }))
+        expect(searched.map((item) => item.id)).toContain(first.id)
+
+        const agendaResult = await client.callTool({
+            name: 'tasks_agenda',
+            arguments: {},
+        }) as ToolResult
+        expect(agendaResult.content[0]?.text).toContain('今天')
+
+        const overview = parseToolResult<{ lists: Array<{ id: string }> }>(await client.callTool({
+            name: 'lists_overview',
+            arguments: {},
+        }))
+        expect(overview.lists.map((item) => item.id)).toContain(list.id)
+
+        const forbidden = await page.request.post('/api/agent/tasks', {
+            headers: { Authorization: `Bearer ${readOnly.token}` },
+            data: { clientRequestId: `read-${suffix}`, title: '越权创建' },
+        })
+        expect(forbidden.status()).toBe(403)
     } finally {
         await client.close().catch(() => undefined)
-        await page.request.delete(`/api/agents/${agent.id}`)
+        await page.request.delete(`/api/tasks/${task.id}`).catch(() => undefined)
+        await page.request.delete(`/api/lists/${list.id}`).catch(() => undefined)
+        await page.request.delete(`/api/agents/${agent.id}`).catch(() => undefined)
+        await page.request.delete(`/api/agents/${readOnly.id}`).catch(() => undefined)
     }
 })
