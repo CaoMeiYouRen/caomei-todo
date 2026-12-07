@@ -11,7 +11,7 @@
 | M1 | 已归档（Graph / Thunderbird / 真机遗留） | 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线 + 导出 | [04 §4](../design/04-roadmap.md#4-m1-核心-crud--离线) · [验收](../audits/2026-12-06-m1-acceptance.md) · [归档](./archive/todo-archive-phases-m1.md) |
 | M2 | 已归档（soak / 真机推送 / 外部通道遗留） | 提醒 | [04 §5](../design/04-roadmap.md#5-m2-提醒) · [验收](../audits/2026-12-06-m2-acceptance.md) · [归档](./archive/todo-archive-phases-m2.md) |
 | M3 | 已归档（有边界） | AI + MCP | [04 §6](../design/04-roadmap.md#6-m3-ai--mcp) · [归档](./archive/todo-archive-phases-m3.md) |
-| M4 | 进行中（规划已登记，未开工 0 / 15） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [todo](./todo.md) |
+| M4 | 进行中（4 / 15） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [todo](./todo.md) |
 | M5 | 未开始 | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) |
 
 ## 状态说明
