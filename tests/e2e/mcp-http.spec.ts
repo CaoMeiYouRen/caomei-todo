@@ -106,6 +106,14 @@ test('MCP HTTP：7 工具端到端与 scope 校验', async ({ page }) => {
             data: { clientRequestId: `read-${suffix}`, title: '越权创建' },
         })
         expect(forbidden.status()).toBe(403)
+
+        const audit = await (await page.request.get('/api/ai/audit?limit=200')).json() as Array<{ action: string, meta: Record<string, unknown> }>
+        const actions = audit.map((entry) => entry.action)
+        for (const action of ['tasks_list', 'tasks_update', 'tasks_complete', 'tasks_create', 'tasks_search', 'tasks_agenda', 'lists_overview']) {
+            expect(actions).toContain(action)
+        }
+        expect(JSON.stringify(audit)).not.toContain(`MCP 新任务 ${suffix}`)
+        expect(audit.find((entry) => entry.action === 'tasks_list')?.meta.outcome).toBe('succeeded')
     } finally {
         await client.close().catch(() => undefined)
         await page.request.delete(`/api/tasks/${task.id}`).catch(() => undefined)

@@ -1,6 +1,7 @@
 import { agentUpdateTaskSchema } from '../../../../shared/validation/ai'
 import { getDataSource } from '../../../database'
 import { updateTaskForAgent } from '../../../services/ai/agent-tools'
+import { withAgentAudit } from '../../../services/ai/audit'
 import { requireAgentScope } from '../../../utils/agent-auth'
 import { readValidatedJson } from '../../../utils/validate'
 
@@ -15,5 +16,9 @@ export default defineEventHandler(async (event) => {
     }
     const input = await readValidatedJson(event, agentUpdateTaskSchema)
     const dataSource = await getDataSource()
-    return updateTaskForAgent(dataSource, agent, taskId, input)
+    return withAgentAudit(dataSource, agent, 'tasks_update', {
+        taskId,
+        fields: Object.keys(input).filter((key) => key !== 'artifacts'),
+        artifactCount: input.artifacts?.length ?? 0,
+    }, () => updateTaskForAgent(dataSource, agent, taskId, input))
 })

@@ -1,6 +1,7 @@
 import { agentSearchQuerySchema } from '../../../../shared/validation/ai'
 import { getDataSource } from '../../../database'
 import { searchTasksForAgent } from '../../../services/ai/agent-tools'
+import { withAgentAudit } from '../../../services/ai/audit'
 import { requireAgentScope } from '../../../utils/agent-auth'
 import { readValidatedQuery } from '../../../utils/validate'
 
@@ -11,5 +12,8 @@ export default defineEventHandler(async (event) => {
     const agent = await requireAgentScope(event, 'tasks:read')
     const query = readValidatedQuery(event, agentSearchQuerySchema)
     const dataSource = await getDataSource()
-    return searchTasksForAgent(dataSource, agent, query)
+    return withAgentAudit(dataSource, agent, 'tasks_search', {
+        queryLength: query.query.length,
+        limit: query.limit ?? null,
+    }, () => searchTasksForAgent(dataSource, agent, query))
 })

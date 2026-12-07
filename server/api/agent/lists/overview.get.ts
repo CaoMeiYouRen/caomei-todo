@@ -1,5 +1,6 @@
 import { getDataSource } from '../../../database'
 import { listsOverviewForAgent } from '../../../services/ai/agent-tools'
+import { withAgentAudit } from '../../../services/ai/audit'
 import { requireAgentScope } from '../../../utils/agent-auth'
 
 /**
@@ -8,5 +9,5 @@ import { requireAgentScope } from '../../../utils/agent-auth'
 export default defineEventHandler(async (event) => {
     const agent = await requireAgentScope(event, 'lists:read')
     const dataSource = await getDataSource()
-    return listsOverviewForAgent(dataSource, agent)
+    return withAgentAudit(dataSource, agent, 'lists_overview', {}, () => listsOverviewForAgent(dataSource, agent))
 })
