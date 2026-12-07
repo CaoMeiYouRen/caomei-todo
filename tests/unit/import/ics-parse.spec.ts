@@ -32,7 +32,7 @@ describe('ICS 解析', () => {
         expect(task.summary).toBe('交周报, 并归档')
         expect(task.description).toBe('第一行\n第二行')
         expect(task.allDay).toBe(true)
-        expect(task.dueAt).toBe(new Date(2026, 11, 11, 0, 0, 0, 0).toISOString())
+        expect(task.dueAt).toBe('2026-12-10T16:00:00.000Z')
         expect(task.dueTz).toBe('Asia/Shanghai')
         expect(task.status).toBe('doing')
         expect(task.importance).toBe(1)
