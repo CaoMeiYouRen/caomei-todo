@@ -196,3 +196,59 @@ test('AI review page visual baselines', async ({ page }) => {
         }
     }
 })
+
+test('calendar visual baselines', async ({ page }) => {
+    await page.goto('/login')
+    await page.waitForLoadState('networkidle')
+    await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
+    await page.getByLabel('密码').fill(process.env.E2E_PASSWORD ?? 'admin-test-password')
+    await page.getByRole('button', { name: '登录' }).click()
+    await page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 15_000 })
+
+    const suffix = Date.now().toString(36)
+    let listId = ''
+    let taskId = ''
+    try {
+        const list = await (await page.request.post('/api/lists', {
+            data: { name: `视觉日历 ${suffix}` },
+        })).json() as { id: string }
+        listId = list.id
+        const task = await (await page.request.post(`/api/lists/${listId}/tasks`, {
+            data: {
+                title: '日历视觉基线',
+                dueAt: '2030-01-09T09:00:00.000Z',
+                dueTz: 'UTC',
+                scheduledStart: '2030-01-09T02:00:00.000Z',
+                scheduledEnd: '2030-01-09T03:00:00.000Z',
+            },
+        })).json() as { id: string }
+        taskId = task.id
+
+        for (const theme of themes) {
+            await page.evaluate((value) => {
+                localStorage.setItem('caomei-todo-theme', value)
+            }, theme)
+            for (const viewport of [
+                { width: 320, height: 700 },
+                { width: 390, height: 844 },
+                { width: 768, height: 1024 },
+                { width: 1024, height: 768 },
+                { width: 1440, height: 900 },
+                { width: 1920, height: 1080 },
+            ]) {
+                await page.setViewportSize(viewport)
+                await page.goto('/calendar?date=2030-01-07&view=week')
+                await expect(page.locator('.calendar-event').first()).toBeVisible()
+                await page.waitForTimeout(250)
+                await expect(page).toHaveScreenshot(`page-calendar-${viewport.width}x${viewport.height}-${theme}.png`, { fullPage: true })
+            }
+        }
+    } finally {
+        if (taskId) {
+            await page.request.delete(`/api/tasks/${taskId}`)
+        }
+        if (listId) {
+            await page.request.delete(`/api/lists/${listId}`)
+        }
+    }
+})

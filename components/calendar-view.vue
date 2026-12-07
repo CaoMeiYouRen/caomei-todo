@@ -174,7 +174,10 @@ const requestFetch = useRequestFetch()
 const route = useRoute()
 const router = useRouter()
 const todayKey = localDateKey()
-const anchorKey = ref(todayKey)
+const initialDate = typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date)
+    ? route.query.date
+    : todayKey
+const anchorKey = ref(initialDate)
 const mode = ref<'week' | 'month'>(route.query.view === 'month' ? 'month' : 'week')
 const events = ref<CalendarEventDto[]>([])
 const loading = ref(false)
@@ -235,8 +238,8 @@ function goToday(): void {
 
 await load()
 watch([anchorKey, mode], load)
-watch(mode, (value) => {
-    void router.replace({ query: { ...route.query, view: value } })
+watch([mode, anchorKey], () => {
+    void router.replace({ query: { ...route.query, view: mode.value, date: anchorKey.value } })
 })
 
 useHead(() => ({ title: `日历 · caomei-todo` }))
