@@ -30,10 +30,28 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run build
       - run: pnpm run test
+
+  # ── 原生多架构构建 ──────────────────────────────────────────
+  # amd64 / arm64 分别在对应架构的 runner 上构建，避免 QEMU 模拟下
+  # 安装 better-sqlite3、打包 Nuxt 产物导致 build job 触顶超时。
+  # 各架构按 digest 推送（每个 registry 各推一次、各存 digest），
+  # 由 merge job 合成 manifest list；任一架构失败时 merge 不执行，
+  # 因此不会发出单架构的 latest。
   build:
+    name: Build (${{ matrix.arch }})
     needs: test # 等待 test 执行成功
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            arch: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     permissions:
       packages: write
       contents: read
@@ -41,8 +59,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+      # Docker registry 要求镜像名为小写，github.repository 会保留 owner 大小写
+      - name: Lowercase the repo name
+        run: echo "REPO=${GITHUB_REPOSITORY,,}" >>"${GITHUB_ENV}"
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Login to GitHub Container Registry
@@ -51,45 +70,312 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # - name: Login to Docker Hub
-      #   uses: docker/login-action@v3
-      #   with:
-      #     username: ${{ secrets.DOCKER_USERNAME }}
-      #     password: ${{ secrets.DOCKER_PASSWORD }}
-      # - name: Login to Alibaba Cloud Container Registry
-      #   uses: docker/login-action@v3
-      #   with:
-      #     registry: registry.cn-hangzhou.aliyuncs.com
-      #     username: ${{ secrets.ALIYUN_USERNAME }}
-      #     password: ${{ secrets.ALIYUN_PASSWORD }}
-      - name: Extract Docker metadata
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      # 阿里云 ACR 属于可选发布目标：登录失败时降级为仅发布 docker.io / ghcr.io，
+      # 避免第三方 registry 网络抖动阻断全部镜像发布；凭据失效则硬失败。
+      - name: Login to Alibaba Cloud Container Registry
+        id: login_aliyun
+        continue-on-error: true
+        env:
+          ALIYUN_USERNAME: ${{ secrets.ALIYUN_USERNAME }}
+          ALIYUN_PASSWORD: ${{ secrets.ALIYUN_PASSWORD }}
+        run: |
+          for attempt in 1 2 3; do
+            if log=$(printf '%s' "$ALIYUN_PASSWORD" | timeout 60 docker login registry.cn-hangzhou.aliyuncs.com --username "$ALIYUN_USERNAME" --password-stdin 2>&1); then
+              echo "$log"
+              echo "阿里云 ACR 登录成功（第 ${attempt} 次尝试）"
+              echo "status=ok" >>"${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "$log"
+            if printf '%s' "$log" | grep -Eiq 'unauthorized|40[13]|forbidden|access ?denied|authentication required|incorrect username or password|wrong username or password|denied:'; then
+              echo "::error::阿里云 ACR 鉴权失败，疑似凭据失效或权限变更（非网络问题）"
+              echo "status=auth_failed" >>"${GITHUB_OUTPUT}"
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::阿里云 ACR 登录失败（第 ${attempt}/3 次尝试），10 秒后重试"
+              sleep 10
+            fi
+          done
+          echo "::warning::阿里云 ACR 登录连续 3 次失败（网络类错误），本次跳过 ACR 发布目标"
+          echo "status=network_failed" >>"${GITHUB_OUTPUT}"
+          exit 1
+      - name: Fail fast on invalid Alibaba Cloud credentials
+        if: ${{ steps.login_aliyun.outputs.status == 'auth_failed' }}
+        run: |
+          echo "::error::阿里云 ACR 凭据无效，发布中止（请检查 ALIYUN_USERNAME / ALIYUN_PASSWORD）"
+          exit 1
+      # OCI 标签（source / revision / created）由构建阶段写入，manifest 合成阶段补不上。
+      - name: Extract Docker metadata (labels)
         id: metadata
         uses: docker/metadata-action@v5
         with:
-          # 发布到 docker.io / ghcr.io / registry.cn-hangzhou.aliyuncs.com
-          # registry.cn-hangzhou.aliyuncs.com/${{ github.repository }}
-          images: |
-            ${{ github.repository }}
-            ghcr.io/${{ github.repository }}
+          images: ${{ env.REPO }}
+      # 三个 registry 的镜像名不同（Docker Hub / ACR 为 <owner>/<repo>，GHCR 为 ghcr.io/<owner>/<repo>），
+      # digest 各自独立，故每个 registry 各推一次，merge job 用各自 digest 组装 manifest list。
+      # provenance / sbom 关闭：ACR 个人版拒绝 OCI attestation manifest，
+      # 且 imagetools create 不支持跨 registry 传递 attestation。
+      - name: Build and push by digest (Docker Hub)
+        id: build-dockerhub
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.REPO }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.metadata.outputs.labels }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Build and push by digest (GHCR)
+        id: build-ghcr
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=ghcr.io/${{ env.REPO }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.metadata.outputs.labels }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Build and push by digest (Alibaba Cloud ACR)
+        id: build-acr
+        if: ${{ steps.login_aliyun.outputs.status == 'ok' }}
+        # ACR 是可选目标：推送失败只降级，不能让该架构 leg 失败，
+        # 否则 merge 被跳过、docker.io / ghcr.io 也一并发不出去。
+        continue-on-error: true
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=registry.cn-hangzhou.aliyuncs.com/${{ env.REPO }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.metadata.outputs.labels }}
+          provenance: false
+          sbom: false
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - name: Export digests
+        run: |
+          set -euo pipefail
+          digest_dir="${RUNNER_TEMP}/digests"
+          mkdir -p "${digest_dir}"
+          printf '%s' "${{ steps.build-dockerhub.outputs.digest }}" >"${digest_dir}/dockerhub-${{ matrix.arch }}.digest"
+          printf '%s' "${{ steps.build-ghcr.outputs.digest }}" >"${digest_dir}/ghcr-${{ matrix.arch }}.digest"
+          if [ "${{ steps.build-acr.outcome }}" = "success" ] && [ -n "${{ steps.build-acr.outputs.digest }}" ]; then
+            printf '%s' "${{ steps.build-acr.outputs.digest }}" >"${digest_dir}/acr-${{ matrix.arch }}.digest"
+          else
+            echo "::warning::阿里云 ACR 推送未完成（登录或推送失败），跳过本架构的 ACR digest"
+          fi
+          # 空 digest 会让 merge 阶段拼出 image@ 的晦涩报错，这里提前失败
+          for f in "${digest_dir}"/*.digest; do
+            [ -s "$f" ] || { echo "::error::digest 为空：${f}"; exit 1; }
+          done
+          ls -l "${digest_dir}"
+      - name: Upload digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # 合成多架构 manifest 并打 tag：只做 registry manifest 操作，不重复构建。
+  merge:
+    name: Publish multi-arch manifests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Lowercase the repo name
+        run: echo "REPO=${GITHUB_REPOSITORY,,}" >>"${GITHUB_ENV}"
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Login to Alibaba Cloud Container Registry
+        id: login_aliyun
+        continue-on-error: true
+        env:
+          ALIYUN_USERNAME: ${{ secrets.ALIYUN_USERNAME }}
+          ALIYUN_PASSWORD: ${{ secrets.ALIYUN_PASSWORD }}
+        run: |
+          for attempt in 1 2 3; do
+            if log=$(printf '%s' "$ALIYUN_PASSWORD" | timeout 60 docker login registry.cn-hangzhou.aliyuncs.com --username "$ALIYUN_USERNAME" --password-stdin 2>&1); then
+              echo "$log"
+              echo "阿里云 ACR 登录成功（第 ${attempt} 次尝试）"
+              echo "status=ok" >>"${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "$log"
+            if printf '%s' "$log" | grep -Eiq 'unauthorized|40[13]|forbidden|access ?denied|authentication required|incorrect username or password|wrong username or password|denied:'; then
+              echo "::error::阿里云 ACR 鉴权失败，疑似凭据失效或权限变更（非网络问题）"
+              echo "status=auth_failed" >>"${GITHUB_OUTPUT}"
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::阿里云 ACR 登录失败（第 ${attempt}/3 次尝试），10 秒后重试"
+              sleep 10
+            fi
+          done
+          echo "::warning::阿里云 ACR 登录连续 3 次失败（网络类错误），本次跳过 ACR 发布目标"
+          echo "status=network_failed" >>"${GITHUB_OUTPUT}"
+          exit 1
+      - name: Fail fast on invalid Alibaba Cloud credentials
+        if: ${{ steps.login_aliyun.outputs.status == 'auth_failed' }}
+        run: |
+          echo "::error::阿里云 ACR 凭据无效，发布中止（请检查 ALIYUN_USERNAME / ALIYUN_PASSWORD）"
+          exit 1
+      # 各 registry 分别生成 tag 列表：镜像名不同，且需要与下方 manifest 组装保持同步。
+      - name: Extract Docker metadata (Docker Hub)
+        id: metadata-dockerhub
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REPO }}
           tags: |
             type=raw,value=latest,enable=true
             type=raw,value={{date 'YYYY-MM-DD' tz='Asia/Shanghai'}},enable=true
             type=sha,format=short,prefix=sha-,enable=true
           flavor: latest=false
-      - name: Build and push Docker images
-        uses: docker/build-push-action@v5
+      - name: Extract Docker metadata (GHCR)
+        id: metadata-ghcr
+        uses: docker/metadata-action@v5
         with:
-          context: .
-          file: ./Dockerfile
-          # 推送到 dockerhub
-          push: false
-          tags: ${{ steps.metadata.outputs.tags }}
-          labels: ${{ steps.metadata.outputs.labels }}
-          platforms: linux/amd64,linux/arm64
-      # - name: Docker Hub README & description sync
-      #   uses: meeDamian/sync-readme@v1.0.6
-      #   with:
-      #     user: ${{ secrets.DOCKER_USERNAME }}
-      #     pass: ${{ secrets.DOCKER_PASSWORD }}
-      #     slug: ${{ github.repository }}
-      #     description: "基于 Hono 和 TypeScript 的云函数模板"
+          images: ghcr.io/${{ env.REPO }}
+          tags: |
+            type=raw,value=latest,enable=true
+            type=raw,value={{date 'YYYY-MM-DD' tz='Asia/Shanghai'}},enable=true
+            type=sha,format=short,prefix=sha-,enable=true
+          flavor: latest=false
+      - name: Extract Docker metadata (Alibaba Cloud ACR)
+        id: metadata-acr
+        if: ${{ steps.login_aliyun.outputs.status == 'ok' }}
+        uses: docker/metadata-action@v5
+        with:
+          images: registry.cn-hangzhou.aliyuncs.com/${{ env.REPO }}
+          tags: |
+            type=raw,value=latest,enable=true
+            type=raw,value={{date 'YYYY-MM-DD' tz='Asia/Shanghai'}},enable=true
+            type=sha,format=short,prefix=sha-,enable=true
+          flavor: latest=false
+      - name: Create and push multi-arch manifest (Docker Hub)
+        env:
+          IMAGE: ${{ env.REPO }}
+          TAGS: ${{ steps.metadata-dockerhub.outputs.tags }}
+        run: |
+          set -euo pipefail
+          digest_dir="${RUNNER_TEMP}/digests"
+          sources="${IMAGE}@$(cat "${digest_dir}/dockerhub-amd64.digest") ${IMAGE}@$(cat "${digest_dir}/dockerhub-arm64.digest")"
+          echo "sources: ${sources}"
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            echo "::group::docker buildx imagetools create -t ${tag}"
+            docker buildx imagetools create -t "${tag}" ${sources}
+            echo "::endgroup::"
+          done <<<"${TAGS}"
+      - name: Create and push multi-arch manifest (GHCR)
+        env:
+          IMAGE: ghcr.io/${{ env.REPO }}
+          TAGS: ${{ steps.metadata-ghcr.outputs.tags }}
+        run: |
+          set -euo pipefail
+          digest_dir="${RUNNER_TEMP}/digests"
+          sources="${IMAGE}@$(cat "${digest_dir}/ghcr-amd64.digest") ${IMAGE}@$(cat "${digest_dir}/ghcr-arm64.digest")"
+          echo "sources: ${sources}"
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            echo "::group::docker buildx imagetools create -t ${tag}"
+            docker buildx imagetools create -t "${tag}" ${sources}
+            echo "::endgroup::"
+          done <<<"${TAGS}"
+      - name: Create and push multi-arch manifest (Alibaba Cloud ACR)
+        id: publish-acr
+        if: ${{ steps.login_aliyun.outputs.status == 'ok' }}
+        # 同上：ACR 组装失败只降级，不能阻断后续的双架构回读校验。
+        continue-on-error: true
+        env:
+          IMAGE: registry.cn-hangzhou.aliyuncs.com/${{ env.REPO }}
+          TAGS: ${{ steps.metadata-acr.outputs.tags }}
+        run: |
+          set -euo pipefail
+          digest_dir="${RUNNER_TEMP}/digests"
+          # 构建阶段 ACR 登录或推送失败时不会产出 acr digest：整体跳过 ACR 目标并告警，
+          # 不允许用单架构 digest 拼出 ACR manifest。
+          if [ ! -s "${digest_dir}/acr-amd64.digest" ] || [ ! -s "${digest_dir}/acr-arm64.digest" ]; then
+            echo "::warning::ACR 缺少某一架构的 digest（构建阶段 ACR 推送未完成），本次跳过 ACR 发布目标"
+            echo "published=false" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          sources="${IMAGE}@$(cat "${digest_dir}/acr-amd64.digest") ${IMAGE}@$(cat "${digest_dir}/acr-arm64.digest")"
+          echo "sources: ${sources}"
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            echo "::group::docker buildx imagetools create -t ${tag}"
+            docker buildx imagetools create -t "${tag}" ${sources}
+            echo "::endgroup::"
+          done <<<"${TAGS}"
+          echo "published=true" >>"${GITHUB_OUTPUT}"
+      - name: Warn when Alibaba Cloud ACR publish is skipped
+        if: ${{ steps.publish-acr.outcome == 'failure' }}
+        run: echo "::warning::阿里云 ACR manifest 组装失败，已跳过 ACR 目标；docker.io / ghcr.io 不受影响"
+      # 双架构门禁：manifest 合成后回读 index，确认 amd64 + arm64 都在。
+      # 失败即红，不留「以为发了其实只有单架构」的静默 tag。
+      - name: Verify multi-arch manifests
+        env:
+          TAGS_DOCKERHUB: ${{ steps.metadata-dockerhub.outputs.tags }}
+          TAGS_GHCR: ${{ steps.metadata-ghcr.outputs.tags }}
+          TAGS_ACR: ${{ steps.publish-acr.outcome == 'success' && steps.publish-acr.outputs.published == 'true' && steps.metadata-acr.outputs.tags || '' }}
+        run: |
+          set -euo pipefail
+          verify() {
+            tag="$1"
+            [ -z "$tag" ] && return 0
+            plats=$(docker buildx imagetools inspect "${tag}" --raw \
+              | jq -r '.manifests[]?.platform | "\(.os)/\(.architecture)"' | sort -u | tr '\n' ' ')
+            echo "inspect ${tag} → ${plats}"
+            case "${plats}" in
+              *"linux/amd64"*"linux/arm64"*|*"linux/arm64"*"linux/amd64"*) ;;
+              *) echo "::error::${tag} 不是双架构（${plats}）"; exit 1 ;;
+            esac
+          }
+          for t in ${TAGS_DOCKERHUB} ${TAGS_GHCR} ${TAGS_ACR}; do verify "$t"; done
+      # Docker Hub 仓库描述与 README 同步：仅在镜像发布成功后执行，
+      # 用仓库内 README.md 作为完整描述，相对链接自动补全为绝对地址。
+      - name: Docker Hub README & description sync
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          repository: ${{ env.REPO }}
+          readme-filepath: ./README.md
+          short-description: "自己拥有的个人任务管理器 · Microsoft To Do 的精神续作 · AI 原生"
+          enable-url-completion: true
