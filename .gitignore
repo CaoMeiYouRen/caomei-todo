@@ -20,6 +20,7 @@ pnpm-debug.log*
 Thumbs.db
 .fleet
 .idea
+.tmp/
 
 # Local env files
 .env

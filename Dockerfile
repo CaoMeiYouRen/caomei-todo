@@ -8,6 +8,7 @@ FROM nodejs AS builder
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc /app/
+COPY packages/mcp-server/package.json /app/packages/mcp-server/package.json
 
 # 安装期 postinstall 会执行 nuxt prepare；先放一个最小配置，避免缺 nuxt.config.ts
 RUN printf "export default defineNuxtConfig({ devtools: { enabled: false } })\n" > nuxt.config.ts

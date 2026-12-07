@@ -1,5 +1,6 @@
 packages:
   - .
+  - packages/*
 overrides:
   "@vitejs/plugin-vue": 6.0.4
   "@vitejs/plugin-vue-jsx": ^5.1.5
