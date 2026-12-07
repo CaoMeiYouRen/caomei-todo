@@ -29,6 +29,54 @@
                 正在加载任务…
             </p>
 
+            <section
+                v-if="view === 'my-day' && suggestionsReady && visibleSuggestions.length"
+                class="suggestions"
+                aria-label="建议加入我的一天"
+            >
+                <div class="suggestions__header">
+                    <h2>建议</h2>
+                    <span>来自逾期、今天到期、重要与昨日未完成</span>
+                </div>
+                <ul class="suggestions__list">
+                    <li
+                        v-for="item in visibleSuggestions"
+                        :key="item.taskId"
+                        class="suggestion"
+                    >
+                        <div class="suggestion__main">
+                            <span class="suggestion__title">{{ item.title }}</span>
+                            <span class="suggestion__meta">
+                                {{ suggestionLabels[item.reason] }}<template v-if="item.listName"> · {{ item.listName }}</template>
+                            </span>
+                        </div>
+                        <div class="suggestion__actions">
+                            <CaomeiButton
+                                variant="secondary"
+                                :loading="suggestionBusyId === item.taskId"
+                                @click="addSuggestion(item)"
+                            >
+                                加入
+                            </CaomeiButton>
+                            <button
+                                type="button"
+                                class="suggestion__ignore"
+                                @click="ignoreSuggestion(item)"
+                            >
+                                忽略
+                            </button>
+                        </div>
+                    </li>
+                </ul>
+                <p
+                    v-if="suggestionError"
+                    class="smart-pane__error"
+                    role="alert"
+                >
+                    {{ suggestionError }}
+                </p>
+            </section>
+
             <template v-else>
                 <template v-for="section in plannedSections" :key="section.key">
                     <section
@@ -164,8 +212,10 @@
 
 <script setup lang="ts">
 import type { SmartListKey, SmartTaskDto } from '~~/shared/types/smart-lists'
+import type { MyDaySuggestionDto, MyDaySuggestionResponse } from '~~/shared/types/suggestions'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput } from '~~/shared/validation/tasks'
+import { MY_DAY_SUGGESTION_LABELS } from '~~/shared/types/suggestions'
 import {
     addDaysKey,
     currentTimeZone,
@@ -225,13 +275,90 @@ const {
     removeLocal,
 } = useSmartTasks(() => props.view)
 
-await Promise.all([refreshLists(), load()])
-
 const actionError = ref('')
 const completedCollapsed = ref(true)
 const selectedTaskId = ref('')
 const isDesktop = ref(false)
 const addRow = ref<{ focus: () => void } | null>(null)
+
+const requestFetch = useRequestFetch()
+const suggestionLabels = MY_DAY_SUGGESTION_LABELS
+const suggestions = ref<MyDaySuggestionDto[]>([])
+const ignoredIds = ref<string[]>([])
+const suggestionsReady = ref(false)
+const suggestionBusyId = ref('')
+const suggestionError = ref('')
+const todayKey = localDateKey()
+
+function ignoredStorageKey(): string {
+    return `caomei-todo:my-day-ignored:${todayKey}`
+}
+
+function loadIgnoredIds(): string[] {
+    if (!import.meta.client) {
+        return []
+    }
+    try {
+        const raw = localStorage.getItem(ignoredStorageKey())
+        const parsed: unknown = raw ? JSON.parse(raw) : []
+        return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+    } catch {
+        return []
+    }
+}
+
+function persistIgnoredIds(taskId: string): void {
+    ignoredIds.value = [...new Set([...ignoredIds.value, taskId])]
+    if (!import.meta.client) {
+        return
+    }
+    localStorage.setItem(ignoredStorageKey(), JSON.stringify(ignoredIds.value))
+}
+
+const visibleSuggestions = computed(() => suggestions.value
+    .filter((item) => !ignoredIds.value.includes(item.taskId)))
+
+async function loadSuggestions(): Promise<void> {
+    suggestionError.value = ''
+    if (!import.meta.client || props.view !== 'my-day') {
+        suggestions.value = []
+        return
+    }
+    suggestionsReady.value = false
+    try {
+        const response = await requestFetch<MyDaySuggestionResponse>('/api/my-day/suggestions', {
+            query: { today: todayKey, tz: currentTimeZone() },
+        })
+        ignoredIds.value = loadIgnoredIds()
+        suggestions.value = response.suggestions
+    } catch (cause) {
+        suggestions.value = []
+        suggestionError.value = apiErrorMessage(cause)
+    } finally {
+        suggestionsReady.value = true
+    }
+}
+
+async function addSuggestion(item: MyDaySuggestionDto): Promise<void> {
+    suggestionBusyId.value = item.taskId
+    suggestionError.value = ''
+    try {
+        await patch(item.taskId, { myDayOn: todayKey })
+        suggestions.value = suggestions.value.filter((entry) => entry.taskId !== item.taskId)
+        await load()
+    } catch (cause) {
+        suggestionError.value = apiErrorMessage(cause)
+    } finally {
+        suggestionBusyId.value = ''
+    }
+}
+
+function ignoreSuggestion(item: MyDaySuggestionDto): void {
+    persistIgnoredIds(item.taskId)
+    suggestions.value = suggestions.value.filter((entry) => entry.taskId !== item.taskId)
+}
+
+await Promise.all([refreshLists(), load(), loadSuggestions()])
 
 const detailOpen = computed({
     get: () => Boolean(selectedTaskId.value),
@@ -306,6 +433,8 @@ onMounted(() => {
     mediaQuery = window.matchMedia('(min-width: 1024px)')
     onViewportChange(mediaQuery)
     mediaQuery.addEventListener('change', onViewportChange)
+    ignoredIds.value = loadIgnoredIds()
+    void loadSuggestions()
 })
 
 onBeforeUnmount(() => {
@@ -313,7 +442,7 @@ onBeforeUnmount(() => {
 })
 
 watch(() => props.view, async () => {
-    await Promise.all([load(), refreshLists()])
+    await Promise.all([load(), refreshLists(), loadSuggestions()])
 })
 
 useHead(() => ({ title: `${meta.value.title} · caomei-todo` }))
@@ -416,6 +545,100 @@ async function onDetailDeleted(): Promise<void> {
     background: var(--caomei-color-bg-elevated);
     color: var(--caomei-color-danger);
     font-size: 14px;
+}
+
+.suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+}
+
+.suggestions__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.suggestions__header h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.suggestions__header span {
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
+}
+
+.suggestions__list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.suggestion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid var(--caomei-color-border);
+}
+
+.suggestion:first-child {
+    border-top: 0;
+}
+
+.suggestion__main {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.suggestion__title {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.suggestion__meta {
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
+}
+
+.suggestion__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.suggestion__actions :deep(.caomei-button) {
+    min-height: 44px;
+    padding: 0 14px;
+}
+
+.suggestion__ignore {
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    color: var(--caomei-color-text-muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+}
+
+.suggestion__ignore:hover {
+    color: var(--caomei-color-text);
 }
 
 .planned-section {
