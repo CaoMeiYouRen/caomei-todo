@@ -26,6 +26,7 @@ export const envSchema = z.object({
     VAPID_PRIVATE_KEY: z.string().trim().optional(),
     VAPID_SUBJECT: z.string().trim().optional(),
     ENCRYPTION_KEY: z.string().min(16, 'ENCRYPTION_KEY 至少需要 16 个字符').optional(),
+    MCP_TOKEN_PEPPER: z.string().min(32, 'MCP_TOKEN_PEPPER 至少需要 32 个字符').optional(),
     MARKDOWN_MIRROR_PATH: z.string().trim().optional(),
 })
 
