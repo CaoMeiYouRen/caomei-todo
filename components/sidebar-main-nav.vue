@@ -6,6 +6,7 @@
             :to="item.to"
             class="main-nav__link"
             :class="{'main-nav__link--active': isActive(item.to)}"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
             @click="emit('navigate')"
         >
             <span class="main-nav__icon" aria-hidden="true">{{ item.icon }}</span>
@@ -21,6 +22,7 @@
             :to="item.to"
             class="main-nav__link"
             :class="{'main-nav__link--active': isActive(item.to)}"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
             @click="emit('navigate')"
         >
             <span class="main-nav__icon" aria-hidden="true">{{ item.icon }}</span>

@@ -32,6 +32,42 @@ a {
     color: var(--caomei-color-primary);
 }
 
+:focus-visible {
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+
+.skip-link {
+    position: absolute;
+    top: -48px;
+    left: 12px;
+    z-index: 1100;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 16px;
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-primary);
+    color: var(--caomei-color-primary-foreground);
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.skip-link:focus {
+    top: 8px;
+}
 
 .app-main {
     flex: 1;

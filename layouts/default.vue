@@ -1,5 +1,6 @@
 <template>
     <div class="app-shell">
+        <a class="skip-link" href="#main-content">跳到主内容</a>
         <aside class="app-sidebar" aria-label="侧边栏">
             <NuxtLink to="/" class="app-brand">🍓 caomei-todo</NuxtLink>
 
@@ -73,7 +74,11 @@
                 </button>
             </div>
 
-            <main class="app-main">
+            <main
+                id="main-content"
+                class="app-main"
+                tabindex="-1"
+            >
                 <slot />
             </main>
 
