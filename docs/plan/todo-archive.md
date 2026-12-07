@@ -1,6 +1,6 @@
 # 待办归档
 
-> 版本：v1.4 │ 日期：2026-12-07
+> 版本：v1.5 │ 日期：2026-12-07
 > 只保留已收口阶段的索引；阶段正文在需要时迁入 `archive/todo-archive-phases-*.md`。归档规则见 [规划规范](../standards/planning.md) §8。
 
 ## 归档索引
@@ -11,6 +11,7 @@
 | M1 | 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线 + 导出 | 已归档；Graph / Thunderbird / 真机遗留 | [todo-archive-phases-m1](./archive/todo-archive-phases-m1.md) | 2026-12-06 |
 | M2 | 提醒：规则、tick / claim、Web Push、多通道、UI 与验收 | 已归档；72 小时 soak / 真实推送 / 外部通道实发遗留 | [todo-archive-phases-m2](./archive/todo-archive-phases-m2.md) | 2026-12-07 |
 | M3 | AI + MCP：agent、指派 / 验收、成本预算、7 工具、审计 | 已归档；真实 MCP 宿主 / LLM / 多实例限流遗留 | [todo-archive-phases-m3](./archive/todo-archive-phases-m3.md) | 2026-12-07 |
+| M4 | 互操作与打磨：日历、ICS、建议、高亮、移动壳、性能 / 视觉基线 | 已归档（有边界）；第三方 ICS 验收 / 列表背景图遗留 | [todo-archive-phases-m4](./archive/todo-archive-phases-m4.md) | 2026-12-07 |
 
 ## 说明
 

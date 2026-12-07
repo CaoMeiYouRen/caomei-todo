@@ -1,6 +1,6 @@
 # 阶段路线图索引
 
-> 版本：v1.5 │ 日期：2026-12-07
+> 版本：v1.6 │ 日期：2026-12-07
 > **范围与验收的唯一事实源是 [docs/design/04-roadmap.md](../design/04-roadmap.md)**；本文件只维护阶段状态索引，不复制正文。
 
 ## 当前阶段
@@ -11,8 +11,8 @@
 | M1 | 已归档（Graph / Thunderbird / 真机遗留） | 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线 + 导出 | [04 §4](../design/04-roadmap.md#4-m1-核心-crud--离线) · [验收](../audits/2026-12-06-m1-acceptance.md) · [归档](./archive/todo-archive-phases-m1.md) |
 | M2 | 已归档（soak / 真机推送 / 外部通道遗留） | 提醒 | [04 §5](../design/04-roadmap.md#5-m2-提醒) · [验收](../audits/2026-12-06-m2-acceptance.md) · [归档](./archive/todo-archive-phases-m2.md) |
 | M3 | 已归档（有边界） | AI + MCP | [04 §6](../design/04-roadmap.md#6-m3-ai--mcp) · [归档](./archive/todo-archive-phases-m3.md) |
-| M4 | 进行中（13 / 15，2 条待人工门槛） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [todo](./todo.md) |
-| M5 | 未开始 | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) |
+| M4 | 已归档（有边界） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [归档](./archive/todo-archive-phases-m4.md) |
+| M5 | 进行中（规划已登记，未开工 0 / 15） | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) · [todo](./todo.md) |
 
 ## 状态说明
 
