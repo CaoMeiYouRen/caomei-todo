@@ -1,304 +1,275 @@
 # 当前阶段待办
 
-> 版本：v4.2 │ 日期：2026-12-07
+> 版本：v5.0 │ 日期：2026-12-07
 > 只登记已获授权启动的当前阶段；准入、双轴、粒度与归档规则见 [规划规范](../standards/planning.md)。已归档阶段只保留在 [待办归档](./todo-archive.md)。
 
 ## 当前状态
 
-**M2 提醒：进行中（15 / 17）。** 6 条主线、17 个原子条目，估算 5–8 个工作日；范围与验收以 [路线图 §5](../design/04-roadmap.md#5-m2-提醒) 为准。实现批次已过 Review Gate（`standard`，无 blocker，边界见 [验收 §8](../audits/2026-12-06-m2-acceptance.md#8-review-gate)）；M2.2.4 的 72 小时记录与 M2.6.2 验收待收口。
+**M3 AI + MCP：规划已登记，未开工（0 / 17）。** 6 条主线、17 个原子条目，估算 6–10 个工作日；范围与验收以 [路线图 §6](../design/04-roadmap.md#6-m3-ai--mcp) 为准。M2 已于 2026-12-07 按边界归档，见 [M2 归档](./archive/todo-archive-phases-m2.md)。
 
-- 条目组合：17 条全量执行。
-- 提醒样本：S01–S10 已于 2026-12-07 经用户确认，见 [§2.1](#21-提醒规则抽查候选)。
-- 真机：用桌面 Chrome 手机端模拟替代；真机锁屏与到达率列为 M4 遗留。
-- 备份演练：B15 保持 Backlog，不纳入 M2。
-- 外部通道：凭据已有，需要时由用户写入环境变量。
+- 条目组合：17 条全量执行；实施前如需调整，由用户重新裁定。
+- 开工门槛：G-M3-1（MCP SDK 2.x 最小 server）与 G-M3-2（单价表与预算口径）未关闭前，不进入 M3.5 / M3.3.3。
+- M2 遗留：72 小时 soak、真实 Web Push、外部通道实发、E1 复评均在 [Backlog](./backlog.md)（B17–B20），不阻塞 M3；M3-A6 只用接收者解析单测与投递记录验证。
+- E1 复评：建议 2026-12-21 前完成，结果只影响退出方案，不改变 M3 范围。
 
 ## 1. 阶段目标与边界
 
-- **目标**：手机关屏准时收到；桌面在浏览器运行时收到；重启与多实例不重复；只有用户确认才算已读。
-- **范围内**：提醒规则与物化、tick + claim、Web Push、多通道降级、回执与订阅健康、每日 Markdown 镜像、测试入口与投递记录。
-- **范围外**：系统级全局热键、原生壳、Declarative Web Push 主路径、共享清单的提醒归属（M5）、AI 指派提醒（M3）。
-- **M1 遗留**：Graph 迁移（M1-A8）与 Thunderbird 实机（M1-A5）不阻塞 M2；M2 验收时保留原登记，不把未验证项翻为通过。
-- **环境要求**：HTTPS（localhost 例外）；`CRON_SECRET`；`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`；`ENCRYPTION_KEY`；至少一个真实推送通道。
-- **新增依赖**：`web-push`（4.x）与 `push-all-in-one`（4.x），已在 [架构 §3](../design/02-architecture.md) 与 [ADR-007](../design/03-decisions.md) 登记，许可证为 MIT。
+- **目标**：自然语言派活 → 任务落库 → agent 执行 → 人类验收；agent 是独立 principal，有凭据、范围、预算与审计。
+- **范围内**：agent principal、上下文快照、指派状态机、`ai_runs` 成本、artifacts、7 个 MCP 工具、stdio + HTTP、审计、预算拦截、人工验收。
+- **范围外**：AI 反向派活（FR-AI-09，M5）、自动验收、Webhook 回调、多模型路由 / 自动降级、附件正文上传、共享列表中的 agent。
+- **依赖**：M1 任务与列表 API；M2 提醒接收者解析（M2-A6）；Nuxt Server Routes；现有 TypeORM / Zod 约束。
+- **环境要求**：`MCP_TOKEN_PEPPER`；HTTP MCP 必须 HTTPS（localhost 例外）；`AI_PRICING_JSON`（可选覆盖单价表）。
+- **新增依赖**：MCP TS SDK 2.x（包名按 [决策事实修正](../design/03-decisions.md) 核对后钉版本）；不引入第二套校验或 ORM。
 
 ## 2. 启动门槛与待确认
 
 | 编号 | 门槛 | 状态 | 关闭方式 |
 | --- | --- | --- | --- |
-| G-M2-1 | V2（cron 72 小时）与 V10（双实例 claim）验证通过 | 未开始 | 由 M2.2.4 产出脚本与记录；未通过不进入 M2.6.2 验收 |
-| G-M2-2 | 桌面 Chrome 手机端模拟完成端到端提醒 | 已确认（模拟） | 订阅 → 测试提醒 → 点击打开任务 → ack；真机锁屏与到达率列为 M4 遗留，不伪装为真机通过 |
-| G-M2-3 | 10 条提醒规则抽查样本经用户确认 | 已确认（2026-12-07） | 样本锁定为 S01–S10，见 [§2.1](#21-提醒规则抽查候选) |
-| G-M2-5 | push-all-in-one 至少一个外部通道可用（V8） | 凭据可提供 | 飞书 / Server 酱 / 邮件 / ntfy 任选其一；凭据由用户按需写入环境变量 |
-| G-M2-6 | 通知文案与点击语义：单条脱敏计数还是多条聚合计数 | 待用户确认 | 需求 FR-REM-07 示例为聚合计数，M2-A1 要求点击打开对应任务；默认按「单条脱敏计数 + 点击对应任务」，聚合口径留到 M4 评估 |
+| G-M3-1 | MCP SDK 2.x 最小 server 跑通 stdio 与 HTTP（V6） | 未开始 | 实现前按官方 README 核对 transport 与工具注册；stdio / HTTP 共用同一注册表 |
+| G-M3-2 | 模型单价表与预算口径 | 待确认 | 用户提供模型与单价（USD / 1M tokens）；确认 `monthly_budget_usd` 为 `null` 与 `0` 的语义 |
+| G-M3-3 | MCP 与 AI 环境变量 | 未开始 | `MCP_TOKEN_PEPPER`、`MCP_HTTP_BASE`、可选 `AI_PRICING_JSON` 写入 env 校验、示例与部署说明 |
+| G-M3-4 | 幂等表与架构同步 | 未开始 | `mcp_requests` 若新增，先补 ADR-013 与架构 §5.4 表结构，再实现 |
 
-> G-M2-1 依赖实现产出，安排在 M2.2 收口后执行；它不是开工前置，但属于 M2 退出门槛。G-M2-3 不阻塞 M2.1–M2.5，只阻塞 M2.6.2。B15 备份演练保持 Backlog，不纳入 M2 门槛。
->
-> M2.2.4 的双实例测试（`tests/unit/reminders/dual-instance.spec.ts`）与 `pnpm reminder:soak` 脚本已就绪；短时烟测通过，`docker-compose.yml` 已含每分钟 cron 容器。72 小时记录待部署环境运行，G-M2-1 未关闭。
-
-### 2.1 提醒规则抽查候选
-
-> 10 条候选覆盖三类锚点、同一任务多提醒、全天、重复、DST 与多通道；已由 `tests/unit/reminders/sample-rules.spec.ts` 自动化，并于 2026-12-07 经用户确认锁定为 S01–S10，写入 M2 验收记录。编辑 / 删除取消、ack 取消后续、30 天窗口边界与唯一约束由其他单测覆盖，不占这 10 条样本。
-
-| 编号 | 场景 | 输入 | 期望 |
-| --- | --- | --- | --- |
-| S01 | 相对到期 15 分钟 | 非重复；`due_at=2026-12-21T18:00+08:00`；`anchor=due`；`offset_seconds=-900`；`channels=[webpush]` | `fire_at=17:45` 当地；`occurrence_at=''`；只生成 1 行 |
-| S02 | 相对到期 1 天 + 多通道 | `due_at=2026-12-22T09:00+08:00`；`offset_seconds=-86400`；`channels=[webpush,feishu]`；`escalate_after_seconds=300` | 两个通道各 1 行；飞书 `fire_at` 比 Web Push 晚 300 秒；ack 或任务完成后飞书取消 |
-| S03 | 相对计划开始 10 分钟 | `scheduled_start=2026-12-21T14:00+08:00`；`anchor=scheduled_start`；`offset_seconds=-600` | `fire_at=13:50`；与 `due_at` 无关 |
-| S04 | 绝对时间 | `absolute_at=2026-12-20T14:30+08:00`；`anchor=absolute` | 存 UTC `06:30`；单次；修改任务到期不影响该 fire |
-| S05 | 同一任务多提醒 | 同一任务配置 `-1d`、`-1h` 与绝对时间 `14:30` | 3 行按 `fire_at` 排序；互不去重；取消其中一条不影响另外两条 |
-| S06 | 全天任务 | `due_tz=Asia/Shanghai`；`due_at` 为当地 `2026-12-21 00:00`；默认全天提醒 | `fire_at=当地 09:00`（UTC `01:00`）；不按 `00:00` |
-| S07 | 每周重复 + 本次完成 | `FREQ=WEEKLY;BYDAY=MO;DTSTART=2026-12-07T09:00` | 完成 12-07 后取消该次 pending，预生成 12-14；规则不结束 |
-| S08 | 间隔 + COUNT | `FREQ=DAILY;INTERVAL=2;COUNT=5;DTSTART=2026-12-07T09:00` | 窗口内最多 5 次；第 6 次不生成；跳过只影响本次 occurrence |
-| S09 | 春季 DST 不存在时间 | `America/New_York`，`2027-03-14 02:30` | 顺延为 `03:30 EDT`；只生成 1 行，不双发 |
-| S10 | 秋季 DST 重复时间 | `Europe/London`，`2026-10-25 01:30` | 取第一次 BST `01:30`；只生成 1 行，不双发 |
+> G-M3-1 与 G-M3-2 不是开工前置，但分别阻塞 M3.5 与 M3.3.3；未关闭前不假装通过。G-M3-4 在 M3.5.3 开始前确认。
 
 ## 3. 进度表
 
 | 大条目 | 小条目 | 状态 | 提交 | 审计 | 容量 |
 | --- | --- | --- | --- | --- | --- |
-| M2.1 提醒模型与规则引擎 | 3 / 3 | 已闭环 | `d3adfde` / `626be29` / `67050fd` | Pass（边界见验收 §8） | 4 → 3 |
-| M2.2 tick、claim 与状态机 | 3 / 4 | 进行中 | `53c2c33` / `1b9cd66` / `6c7eefe` | Pass（边界见验收 §8） | 5 → 3 |
-| M2.3 Web Push 与订阅健康 | 3 / 3 | 已闭环 | `3cb91a0` / `c066406` / `a723204` | Pass（边界见验收 §8） | 4 → 3 |
-| M2.4 多通道降级与回执 | 3 / 3 | 已闭环 | `7ee4b0e` / `05156e1` / `6d699cb` | Pass（边界见验收 §8） | 4 → 3 |
-| M2.5 提醒 UI 与测试入口 | 2 / 2 | 已闭环 | `27050f7` / `7ef3f82` | Pass（边界见验收 §8） | 3 → 2 |
-| M2.6 Markdown 镜像与验收 | 1 / 2 | 进行中 | `6179c42` | Pass（边界见验收 §8） | 3 → 1 |
+| M3.1 Agent principal 与凭据 | 0 / 3 | 未开始 | — | 未开始 | 计划 4 → 0 |
+| M3.2 指派、快照与状态机 | 0 / 3 | 未开始 | — | 未开始 | 计划 4 → 0 |
+| M3.3 AI 运行与成本 | 0 / 3 | 未开始 | — | 未开始 | 计划 4 → 0 |
+| M3.4 产出物与人工验收 | 0 / 2 | 未开始 | — | 未开始 | 计划 3 → 0 |
+| M3.5 MCP server 7 工具 | 0 / 4 | 未开始 | — | 未开始 | 计划 5 → 0 |
+| M3.6 验收、隐私与归档准备 | 0 / 2 | 未开始 | — | 未开始 | 计划 2 → 0 |
 
 ## 4. 主线与原子条目
 
-### M2.1 提醒模型与规则引擎
+### M3.1 Agent principal 与凭据
 
-- **目标**：把提醒规则变成可查询的物化投递行，覆盖相对到期、相对计划开始与绝对时间三类锚点。
+- **目标**：agent 作为独立 principal，有独立 token、scope、预算与启停；不能使用人类会话。
 - **优先级**：P0。
-- **范围**：`reminders` / `reminder_fires` 实体与 migration；提醒 CRUD；未来 30 天物化；任务变更、occurrence 完成 / 跳过与删除时的重算与取消；接收者解析。
+- **范围**：`agents` 表；token 生成 / 哈希 / 轮换 / 撤销；scope；owner 隔离；agent 鉴权中间件。
 - **验收标准**：
-  1. 三类锚点各有单测，`UNIQUE(reminder_id, occurrence_at, channel)` 能阻止重复 fire。
-  2. 修改任务的到期、计划时间或重复规则后，旧的 pending fire 被删除并按新规则重建。
-  3. 完成或跳过某次 occurrence 后，该次 pending fire 取消，下一次 fire 已预生成。
-  4. 全天任务按 `due_tz` 当地 09:00 生成 fire，不按当地 00:00。
-- **不做什么**：不做发送、通道实现与 UI（分别归 M2.2–M2.5）；不做按标签或智能清单的批量提醒。
-- **依赖**：M1.4.1 RRULE 与 [任务需求 §4.1](../design/01-requirements.md#41-列表与任务)。
-- **交付物**：实体、migration、`server/services/reminders/`、`shared/types/reminders.ts`、单测。
-- **风险与缓解**：RRULE 展开与物化窗口重复计算导致漏发；把展开收敛到单一 occurrence 服务，并用唯一约束兜底。
+  1. 人类会话无法调用 agent 鉴权接口；agent token 无法访问页面或人类会话 API。
+  2. token 只存哈希（HMAC-SHA256 + `MCP_TOKEN_PEPPER`），明文只在创建时返回一次；撤销后立即 401。
+  3. 跨 owner 不可读 / 改 agent；scope 不足返回 403；错误 token 与不存在 token 返回相同 401。
+- **不做什么**：不做 OAuth、多用户共享 agent、agent 网页登录。
+- **依赖**：M1 用户与会话。
+- **交付物**：`server/database/entities/agents.ts`、migration、`server/services/agents/`、`server/api/agents*`、Zod、测试。
+- **风险与缓解**：token 泄露；提供轮换 / 撤销、按 agent 限流与审计。
 
-#### M2.1.1 提醒数据模型与 migration（P0）
+#### M3.1.1 agents 数据模型与 migration（P0）
 
-- 目标：新增 `reminders` / `reminder_fires` EntitySchema 与 migration，包含 anchor、offset、channels、状态机、attempts、claimed / sent / acked 与唯一约束。
-- 验收：空库与 M1 库都能迁移且重复启动幂等；`occurrence_at` 非重复任务用空串；唯一约束与索引生效；`pnpm typecheck` / `pnpm build` 通过。
-- 交付物：`server/database/entities/reminders.ts`、`server/database/migrations/create-reminder-schema.ts`、`shared/types/reminders.ts`、Zod 校验。
-- 依赖：M1 任务与 occurrence 模型。
+- 目标：新增 `agents` 表，包含 owner、name、`token_hash` 唯一、scopes JSON、`monthly_budget_usd`、enabled 与时间戳。
+- 验收：空库与 M2 库均可迁移且幂等；`token_hash` 唯一约束生效；owner 隔离索引存在；`pnpm typecheck` 通过。
+- 交付物：entity、migration、迁移测试。
+- 依赖：M1.1.1。
 
-#### M2.1.2 规则计算与 30 天物化（P0）
+#### M3.1.2 agent CRUD 与 token 生命周期（P0）
 
-- 目标：按 anchor 计算 `fire_at`，为未来 30 天生成 fire；重复任务按 occurrence 展开，每天向后延窗。
-- 验收：三类锚点、全天 09:00、`America/New_York` / `Europe/London` / `Asia/Shanghai` 的 DST 用例通过；重复物化结果幂等；窗口外不生成。
-- 交付物：`server/services/reminders/materialize.ts`、复用 `shared/recurrence`、单测。
-- 依赖：M2.1.1 / M1.4.1。
+- 目标：创建 / 列表 / 更新 / 禁用 / 删除 agent；创建时生成 `mcp_<agentId>_<secret>` 并只返回一次明文；轮换使旧 token 失效。
+- 验收：明文不落库；轮换后旧 token 401；禁用立即生效；跨用户访问返回 404；删除为软删除并保留审计。
+- 交付物：`server/services/agents/`、`server/api/agents/`、Zod schema、测试。
+- 依赖：M3.1.1。
 
-#### M2.1.3 提醒 CRUD 与变更重算（P0）
+#### M3.1.3 agent 鉴权与 scope 中间件（P0）
 
-- 目标：提醒增删改查 API；任务 / occurrence 变更触发重算或取消；接收者按 assignee → 列表 owner 解析。
-- 验收：同一任务可有多条提醒；跨用户不可读写；assignee 是 agent 时回退列表 owner；删除提醒后对应 pending fire 取消。
-- 交付物：`server/services/reminders/`、`server/api/tasks/[id]/reminders*`、`shared/validation/reminders.ts`、测试。
-- 依赖：M2.1.2。
+- 目标：解析 Bearer token，常量时间比对哈希，检查 scope 与 enabled，按 agent 限流，注入 actor。
+- 验收：缺失 / 格式错误 / 错误 token 均 401 且响应无差异；`tasks:read` 不能写；超限返回 429；鉴权失败不写业务数据。
+- 交付物：`server/utils/agent-auth.ts`、限流与测试。
+- 依赖：M3.1.2。
 
-### M2.2 tick、claim 与状态机
+### M3.2 指派、快照与状态机
 
-- **目标**：单一 tick 完成窗口扩展、到期扫描、claim、投递编排与清理；双实例只发一次，重启不重发。
+- **目标**：人类把任务指派给 agent 并写上下文快照，任务进入 `blocked_on_agent`；agent 完成后进入 `awaiting_human`；人类确认或驳回。
 - **优先级**：P0。
-- **范围**：`POST /api/internal/tick`、`CRON_SECRET`、条件更新 claim、退避与最大尝试、sending 超时回收、每日维护、V2 / V10 验证脚本。
+- **范围**：快照 schema 与脱敏；指派 / 重派 / 驳回 API；状态迁移；attempt 与失败重试。
 - **验收标准**：
-  1. 无 / 错误 `CRON_SECRET` 返回 401，正确时返回扩展 / 扫描 / claim / 投递 / 清理计数。
-  2. 两个 worker 并发处理同一 fire 只产生 1 次投递，另一个 claim 影响 0 行。
-  3. `sending` 超过 5 分钟被下一轮回收为 `failed` 并按退避重试。
-  4. 服务重启后已 `sent` / `acked` 的 fire 不再发送。
-  5. V2 连续 72 小时与 V10 并发脚本有可复查证据。
-- **不做什么**：不在应用内启动常驻定时器；不引入 Redis / 分布式锁 / 消息队列。
-- **依赖**：M2.1；宿主 cron 或独立 cron 容器（M0）。
-- **交付物**：tick API、claim / 状态机服务、maintenance 服务、验证脚本与记录。
-- **风险与缓解**：cron 未配置导致静默漏发；健康检查暴露 `lastTickAt`，超过 5 分钟即告警。
+  1. 指派写快照（标题、备注、步骤、验收标准）；附件正文不入快照，疑似密钥被脱敏。
+  2. 指派后修改任务不自动更新快照；重新指派生成新 attempt 并保留旧快照。
+  3. 状态只按 `todo → blocked_on_agent → awaiting_human → done` 迁移；agent 不能置 done；驳回回到 `blocked_on_agent` 且 attempt + 1。
+- **不做什么**：不做自动验收、AI 反向派活、任务修改自动同步。
+- **依赖**：M3.1；M1 任务模型。
+- **交付物**：`shared/ai/snapshot.ts`、`server/services/ai/assignment.ts`、API、测试。
+- **风险与缓解**：快照含敏感信息；默认脱敏并在 Review Gate 做隐私检查。
 
-#### M2.2.1 tick 端点与鉴权（P0）
+#### M3.2.1 上下文快照与脱敏（P0）
 
-- 目标：`POST /api/internal/tick` 用 `CRON_SECRET` 鉴权，串联扩展、扫描、claim、投递与清理。
-- 验收：错误 / 缺失 secret 返回 401 且无副作用；正确 secret 返回各阶段计数；单次扫描条数可配置，默认 20。
-- 交付物：`server/api/internal/tick.post.ts`、env 校验、health 增加 `lastTickAt`、集成测试。
-- 依赖：M2.1.2。
+- 目标：按架构 §9.2 生成快照 JSON；附件正文排除；疑似密钥、token 字段写入前脱敏。
+- 验收：快照含标题 / 备注 / 步骤 / 验收标准；附件只保留引用；`sk-...`、`Bearer ...`、`password` 等样本被脱敏；快照不可被 agent 修改。
+- 交付物：`shared/ai/snapshot.ts`、脱敏规则、单测。
+- 依赖：M3.1.1 / M1.1.3。
 
-#### M2.2.2 claim、退避与卡死恢复（P0）
+#### M3.2.2 指派、重派与驳回 API（P0）
 
-- 目标：条件更新抢单；记录 attempts；失败退避；`sending` 超时回收；终态不可再 claim。
-- 验收：并发同一 fire 只有 1 个 claim 成功；超时回收后可重试；达到尝试上限转 `failed` 不再自动重试；`sent` / `acked` / `cancelled` 不可再抢。
-- 交付物：`server/services/reminders/claim.ts`、状态机单测。
-- 依赖：M2.2.1。
+- 目标：`POST /api/tasks/:id/assign`、`POST /api/tasks/:id/reassign`、`POST /api/tasks/:id/reject`；写入快照与 attempt。
+- 验收：指派后状态为 `blocked_on_agent`；重派生成新 attempt；驳回必须写原因并回到 `blocked_on_agent`；跨用户 404。
+- 交付物：`server/api/tasks/[id]/assign.post.ts` 等、`server/services/ai/assignment.ts`、测试。
+- 依赖：M3.2.1。
 
-#### M2.2.3 每日维护与清理（P0）
+#### M3.2.3 状态机与失败重试（P0）
 
-- 目标：把物化窗口向后延 30 天；清理 90 天前的终态 fire；超过宽限窗口的 pending 标 `skipped`。
-- 验收：维护后未来 fire 存在；清理只影响终态与超期 pending；宽限内 pending 不被误删；维护幂等且单次有时限。
-- 交付物：`server/services/reminders/maintenance.ts`、单测。
-- 依赖：M2.2.1。
+- 目标：集中校验状态迁移；agent 完成只能到 `awaiting_human`；记录 `attempt`、`last_error`、`next_retry_at`；超过上限转人工。
+- 验收：非法迁移 409；agent 直接完成被拒绝；失败按退避重试；达到上限进入 `awaiting_human` 并写原因。
+- 交付物：状态机服务、迁移守卫、单测。
+- 依赖：M3.2.2。
 
-#### M2.2.4 V2 / V10 验证（P0，退出门槛）
+### M3.3 AI 运行与成本
 
-- 目标：产出 72 小时连续运行与双实例并发 claim 的证据，关闭 G-M2-1。
-- 验收：双实例脚本断言同一批 fire 只投递一次；72 小时记录无漏发 / 重发，差值 ≤ 60 秒；失败项写清原因与影响。
-- 交付物：`scripts/reminder-soak.mjs`、双实例脚本、部署说明、验收证据。
-- 依赖：M2.2.2；需要 cron 环境与可长时间运行的主机。
+- **目标**：每次 agent 运行记录 model、tokens、cost；按 agent 月度汇总；预算超限拦截。
+- **优先级**：P0（G-M3-2 关闭后）。
+- **范围**：`ai_runs` 表；单价表；成本计算；月度汇总 API；预算拦截。
+- **验收标准**：
+  1. `ai_runs` 记录 model、tokens_in / out、cost_usd、status、attempt、起止时间；可按 attempt 查询。
+  2. 单价表可配置，cost 由 tokens 计算；月度汇总与明细一致（误差 ≤ 0.01 USD）。
+  3. 超预算拒绝新指派；进行中任务转 `awaiting_human` 并写原因；`null` / `0` 语义按 G-M3-2。
+- **不做什么**：不做多 provider 路由、自动降级模型、实时计费对账。
+- **依赖**：M3.1 / M3.2；G-M3-2。
+- **交付物**：entity / migration、`shared/ai/pricing.ts`、`server/services/ai/cost.ts`、API、测试。
+- **风险与缓解**：单价表过期导致成本失真；单价表带版本与生效日期，汇总可按版本复核。
 
-### M2.3 Web Push 与订阅健康
+#### M3.3.1 ai_runs 数据模型与写入接口（P0）
 
-- **目标**：Android 与桌面浏览器能订阅并接收 Web Push，点击回到任务；默认不暴露任务内容。
+- 目标：新增 `ai_runs` 表与写入 / 更新接口，记录运行状态与 token 用量。
+- 验收：迁移幂等；一次 attempt 只允许一条运行记录；失败保留 `last_error`；跨 agent 不可见。
+- 交付物：entity、migration、`server/services/ai/runs.ts`、API、测试。
+- 依赖：M3.1.1 / M3.2.2。
+
+#### M3.3.2 单价表与成本计算（P0）
+
+- 目标：内置版本化单价表，支持 `AI_PRICING_JSON` 覆盖；按 tokens 计算 USD 成本。
+- 验收：未知模型明确报错而不是按 0 计费；覆盖配置生效；同一 tokens 重复计算结果一致。
+- 交付物：`shared/ai/pricing.ts`、配置校验、单测。
+- 依赖：G-M3-2。
+
+#### M3.3.3 月度汇总与预算拦截（P0）
+
+- 目标：按 agent + 自然月汇总 tokens / cost；新指派与运行前检查预算。
+- 验收：汇总与明细一致；超预算拒绝新指派；进行中任务转 `awaiting_human`；`null` = 不限额、`0` = 禁止（以 G-M3-2 最终口径为准）。
+- 交付物：`server/services/ai/cost.ts`、`GET /api/agents/:id/usage`、测试。
+- 依赖：M3.3.1 / M3.3.2。
+
+### M3.4 产出物与人工验收
+
+- **目标**：agent 产出 URL / 文件 / 摘要 / diff，人类在 `awaiting_human` 队列查看并确认或驳回。
 - **优先级**：P0。
-- **范围**：VAPID 配置；订阅注册 / 更新 / 删除；Service Worker push / notificationclick；隐私 payload；tag 折叠；404 / 410 与失败计数清理。
+- **范围**：`task_artifacts` 表与访问控制；待验收队列；确认 / 驳回 UI。
 - **验收标准**：
-  1. 订阅后发送测试提醒能在浏览器显示，点击打开对应任务。
-  2. 锁屏默认只显示脱敏计数文案（如「1 条任务到期」），不出现任务标题；聚合计数口径见 G-M2-6。
-  3. 404 / 410 立即删除订阅；连续 5 次失败禁用；30 天未续订清理。
-  4. 多设备独立订阅，登出只删除当前设备；权限被拒绝时有引导。
-- **不做什么**：不承诺桌面浏览器退出 / 休眠时必达；不把 Declarative Web Push 作为主路径（M4）；不做原生推送。
-- **依赖**：M2.1 / M2.2；HTTPS 或 localhost（M0）。
-- **交付物**：`web-push` 依赖、订阅 API、Service Worker、订阅 composable、单测与 e2e。
-- **风险与缓解**：iOS 18.4 以下无 Web Push；入口按能力检测显示，外部通道兜底，iOS 真机验证留在 M4。
+  1. 四种 artifact kind 可写入并回读；文件访问需 owner 授权；URL 只存引用，不服务端抓取。
+  2. 待验收队列显示任务、agent、attempt、artifacts 与成本。
+  3. 确认后任务 `done` 并写 `completed_at`；驳回必须写原因并回到 `blocked_on_agent`。
+- **不做什么**：不做富文本 diff 渲染（首版文本 diff）；不做自动验收。
+- **依赖**：M3.2 / M3.3。
+- **交付物**：entity / migration、`server/services/ai/artifacts.ts`、`pages/ai/`、测试。
+- **风险与缓解**：artifact 成为越权入口；统一按任务 owner 校验，文件下载走鉴权路由。
 
-#### M2.3.1 VAPID 与订阅 API（P0）
+#### M3.4.1 task_artifacts 与访问控制（P0）
 
-- 目标：加载 VAPID 配置，新增 `push_subscriptions` 表与订阅注册 / 更新 / 删除 API。
-- 验收：缺少 VAPID 配置时接口显式 503 并提示；同一 `endpoint_hash` 幂等更新 `last_seen_at`；登出删除当前设备；跨用户不可见。
-- 交付物：`web-push` 依赖、entity / migration、`server/services/push/subscriptions.ts`、`server/api/push/subscriptions*`、composable。
-- 依赖：M2.1.1 / M0 环境配置。
+- 目标：新增 `task_artifacts` 表；agent 通过 `tasks_update` 附加 artifact；人类只读回读。
+- 验收：四种 kind 均有单测；跨用户不可读；文件下载必须经过鉴权；删除任务后 artifact 不可再访问。
+- 交付物：entity、migration、service、API、测试。
+- 依赖：M3.2.2。
 
-#### M2.3.2 Service Worker 推送与通知点击（P0）
+#### M3.4.2 待验收队列与确认 / 驳回 UI（P0）
 
-- 目标：`push` 事件展示通知；payload 默认脱敏；同任务 `tag` 折叠；点击打开任务并上报 ack。
-- 验收：锁屏默认无标题；点击定位到对应任务；同一任务多提醒折叠；无权限时有可读提示。
-- 交付物：Service Worker push handler、payload builder、深链、e2e。
-- 依赖：M2.3.1。
+- 目标：新增 `/ai/review` 页面，列出 `awaiting_human` 任务与 artifacts，支持确认与带原因驳回。
+- 验收：队列只显示有权限的任务；确认 / 驳回后状态正确；320 / 390 / 1440 无横向溢出；键盘可达；亮暗两套视觉基线。
+- 交付物：`pages/ai/review.vue`、组件、e2e、视觉基线。
+- 依赖：M3.4.1。
 
-#### M2.3.3 订阅健康（P0）
+### M3.5 MCP server 7 工具
 
-- 目标：按投递结果维护订阅：404 / 410 删除、失败计数与禁用、30 天未续订清理。
-- 验收：三类清理各有单测；单设备失败不影响其他设备；清理后不再尝试投递。
-- 交付物：发送结果处理、清理任务、测试。
-- 依赖：M2.3.1 / M2.2.3。
+- **目标**：独立包 `packages/mcp-server`，不直连数据库，只调 REST；stdio 与 HTTP 共用工具实现；7 工具、幂等、结论式返回、审计。
+- **优先级**：P0（G-M3-1 关闭后）。
+- **范围**：包骨架与构建；stdio 传输；HTTP `/mcp`；7 个工具；`client_request_id` 幂等；audit_log。
+- **验收标准**：
+  1. `packages/mcp-server` 可在 stdio 启动并完成 7 工具最小调用；HTTP `/mcp` 使用同一实现。
+  2. 写工具用 `client_request_id` 幂等；同一 key 重复调用不产生重复任务 / 运行。
+  3. 无 token 401；越权 scope 403；每次调用写 `audit_log`（参数摘要，不含正文）。
+- **不做什么**：不直连数据库；不新增第 8 个工具；不做 webhook 回调。
+- **依赖**：M3.1–M3.4；G-M3-1。
+- **交付物**：`packages/mcp-server/`、`pnpm-workspace.yaml`、CI 构建、`server/routes/mcp`、测试。
+- **风险与缓解**：SDK 2.x API 变化；先跑最小 server；工具实现漂移；单一工具注册表。
 
-### M2.4 多通道降级与回执
+#### M3.5.1 MCP 包骨架、stdio 传输与工具注册表（P0）
 
-- **目标**：主通道失败或未确认时，按配置升级到飞书 / Server 酱 / 邮件 / ntfy；只有用户确认才算已读。
+- 目标：建立 workspace 包与 tsdown 构建；stdio 启动；工具注册表只声明 7 个工具。
+- 验收：`pnpm --filter mcp-server build` 通过；stdio 可列出 7 工具；未知工具返回结构化错误；不引入数据库依赖。
+- 交付物：`packages/mcp-server/`、构建配置、workspace 与 CI 更新、冒烟测试。
+- 依赖：G-M3-1。
+
+#### M3.5.2 HTTP `/mcp` 传输与鉴权（P0）
+
+- 目标：在 Nitro 挂载 `/mcp`，复用工具注册表；Bearer 鉴权、按 agent 限流、HTTPS 约束。
+- 验收：无 token 401；越权 scope 403；stdio 与 HTTP 同一工具结果一致；限流 429。
+- 交付物：`server/routes/mcp/`、共用鉴权、e2e / 集成测试。
+- 依赖：M3.5.1 / M3.1.3。
+
+#### M3.5.3 7 个工具与幂等（P0）
+
+- 目标：实现 `tasks_list` / `tasks_create` / `tasks_update` / `tasks_complete` / `tasks_search` / `tasks_agenda` / `lists_overview`；写操作幂等。
+- 验收：7 工具各有契约测试；`tasks_update` 白名单字段；agent 完成只到 `awaiting_human`；`tasks_agenda` 返回结论式摘要；同一 `client_request_id` 只产生一个结果。
+- 交付物：`packages/mcp-server/src/tools/`、`mcp_requests` migration（如确认）、REST 调用层、测试。
+- 依赖：M3.5.2 / M3.4.1 / G-M3-4。
+
+#### M3.5.4 MCP 审计与错误映射（P0）
+
+- 目标：每次调用写 `audit_log`；统一错误码；不记录敏感正文。
+- 验收：成功 / 失败都留痕；参数只存摘要；错误不泄露内部堆栈；跨 agent 审计不可见。
+- 交付物：audit service、错误映射、测试。
+- 依赖：M3.5.3。
+
+### M3.6 验收、隐私与归档准备
+
+- **目标**：M3-A1–A6 逐项证据；成本与隐私审计；UI 视觉 / 可访问性基线；文档同步与归档准备。
 - **优先级**：P0。
-- **范围**：`notification_channels` 加密存储；push-all-in-one 适配；`escalate_after_seconds`；ack。
+- **范围**：端到端场景 E；成本 / 隐私检查；`pnpm check`；Review Gate；文档与归档。
 - **验收标准**：
-  1. 主通道失败后按 `channels` 顺序升级，`ack` 或任务完成会取消后续通道。
-  2. 频道配置以 AES-256-GCM 密文存储，数据库不出现明文密钥。
-  3. 通知点击或 App 内确认写入 `acked_at`，重复 ack 幂等。
-- **不做什么**：不把「推送到达」当「已读」；不用 Apprise；不做短信 / 电话。
-- **依赖**：M2.2 / M2.3；`ENCRYPTION_KEY`。
-- **交付物**：channels 服务与 API、push-all-in-one 适配、ack API、升级测试。
-- **风险与缓解**：第三方通道不稳定产生噪声；记录 `last_error`，4xx 不重试，失败在投递记录可见。
+  1. 场景 E 端到端：自然语言任务 → 指派 → MCP 写入 artifact → `awaiting_human` → 确认 `done`。
+  2. 隐私检查：快照与审计不含附件正文 / 密钥；提醒接收者为人类。
+  3. `pnpm check` 全绿；文档同步；Review Gate Pass。
+- **不做什么**：不在本阶段做真机推送与 E1 结论。
+- **依赖**：M3.1–M3.5。
+- **交付物**：`docs/audits/2026-12-*-m3-acceptance.md`、测试、文档、归档准备。
 
-#### M2.4.1 通道配置加密与 CRUD（P0）
+#### M3.6.1 M3 端到端验收与隐私 / 成本审计（P0）
 
-- 目标：新增 `notification_channels` 表；AES-256-GCM 加密存储；飞书 / Server 酱 / 邮件 / ntfy 四类配置。
-- 验收：缺 `ENCRYPTION_KEY` 拒绝保存；库中无明文；删除通道后不再投递；错误配置有明确提示。
-- 交付物：entity / migration、`server/services/channels/`、`server/api/notification-channels*`、加密工具与测试。
-- 依赖：M2.1.1 / M0 环境配置。
+- 目标：按 M3-A1–A6 逐项产出证据；检查快照、审计、提醒接收者与成本汇总。
+- 验收：A1–A6 每项有可复查证据；成本误差 ≤ 0.01 USD；隐私检查无 blocker。
+- 交付物：验收记录、e2e、单测补强。
+- 依赖：M3.1–M3.5。
 
-#### M2.4.2 push-all-in-one 投递适配（P0）
+#### M3.6.2 文档同步与归档准备（P0）
 
-- 目标：四个通道的发送适配与结果映射；每个通道独立 fire。
-- 验收：每通道至少一条 mock 单测；Webhook 4xx 不重试，邮件类可重试；结果写 `last_error` / `sent_at`。
-- 交付物：`push-all-in-one` 依赖、`server/services/push/channels.ts`、测试。
-- 依赖：M2.4.1 / M2.2.2。
-
-#### M2.4.3 升级与回执（P0）
-
-- 目标：按 `escalate_after_seconds` 升级；ack / 任务完成取消后续；重复 ack 幂等。
-- 验收：升级时序单测通过；ack 后后续 `cancelled`；任务完成后后续取消；重复 ack 只更新一次。
-- 交付物：`server/services/reminders/escalation.ts`、`server/api/reminders/fires/[id]/ack.post.ts`、测试。
-- 依赖：M2.4.2。
-
-### M2.5 提醒 UI 与测试入口
-
-- **目标**：用户能在任务详情配置提醒，在设置里测试并查看投递记录。
-- **优先级**：P0。
-- **范围**：详情提醒卡片（预设 / 自定义 / 通道顺序）；设置页通知区（开关、显示标题、测试提醒、投递记录）；投递记录列表。
-- **验收标准**：
-  1. 详情可新增 / 修改 / 删除三类提醒，保存后 tick 能查到对应 pending fire。
-  2. 设置页「发送测试提醒」对当前用户生效并写入一条投递记录。
-  3. 投递记录展示 state / attempts / last_error / 时间，可分页。
-  4. 320 / 390 / 1440 无横向溢出，键盘可达，亮暗主题正常。
-- **不做什么**：不做通知历史中心；不做任务级 per-channel 覆盖（M5 共享再评估）。
-- **依赖**：M2.1 / M2.3 / M2.4。
-- **交付物**：提醒组件、设置页区块、API、e2e 与视觉基线。
-- **风险与缓解**：移动端设置项过多；用折叠分组与默认值收敛，关键操作保持 44×44。
-
-#### M2.5.1 任务详情提醒卡片（P0）
-
-- 目标：任务详情新增提醒卡片，支持今天 / 明天 / 自定义预设与通道顺序。
-- 验收：三类提醒可保存；保存后 tick 查询到 pending fire；移动端主操作 ≥44×44；键盘可达。
-- 交付物：`components/task/ReminderCard.vue`、任务详情集成、e2e。
-- 依赖：M2.1.3 / M2.4.1。
-
-#### M2.5.2 设置页通知与投递记录（P0）
-
-- 目标：设置页通知区提供开关、显示标题、通道配置、发送测试提醒与最近投递记录。
-- 验收：测试提醒发送并落记录；记录字段完整；「通知显示任务标题」默认关闭；无通道时有引导。
-- 交付物：设置页通知区、`/api/reminders/test`、`/api/reminders/fires`、e2e。
-- 依赖：M2.3.1 / M2.4.1。
-
-### M2.6 Markdown 镜像与验收
-
-- **目标**：每日生成稳定的 `tasks.md`，完成 M2 验收、退出条件检查与文档同步。
-- **优先级**：P0。
-- **范围**：Markdown 导出；每日生成挂到 tick / 维护；M2-A1–A6 验收；10 条提醒规则抽查；移动模拟与 V2 / V10 证据；E1 退出条件检查。
-- **验收标准**：
-  1. 同日重复生成内容字节一致，任务 / 列表计数与数据库一致。
-  2. 特殊字符、换行、空列表不破坏 Markdown；写失败不覆盖上一份文件。
-  3. M2-A1–A6 逐项有证据，10 条提醒规则抽查表完整。
-  4. E1 与 Vikunja + CalDAV 的提醒可靠性、迁移成本、日常手感有结论。
-  5. `pnpm check` 全绿，验收文档与 roadmap / todo 状态同步。
-- **不做什么**：不生成 HTML / PDF 镜像；不做 git 自动提交或推送。
-- **依赖**：M2.1–M2.5；桌面 Chrome 移动模拟、cron 与 72 小时环境。
-- **交付物**：Markdown exporter、生成入口、`docs/audits/2026-12-*-m2-acceptance.md`、归档更新。
-- **风险与缓解**：模拟环境无法证明锁屏样式与到达率；M2-A1 / M2-A5 按「模拟通过 + 真机遗留」记录，不伪装为真机通过。
-
-#### M2.6.1 每日 Markdown 镜像（P0）
-
-- 目标：生成 `tasks.md`，稳定排序、原子写入、路径与开关可配置。
-- 验收：同日两次生成字节一致；计数一致；特殊字符安全；失败保留旧文件；每日只生成一次。
-- 交付物：`server/services/export/markdown.ts`、tick 调用、单测。
-- 依赖：M2.2.1。
-
-#### M2.6.2 M2 验收与文档同步（P0）
-
-- 目标：M2-A1–A6、10 条规则抽查、移动模拟与 V2 / V10 证据、E1 结论与归档。
-- 验收：验收表逐项结论；未通过项显式登记；`pnpm check` 全绿；roadmap / todo / 架构文档一致。
-- 交付物：验收记录、归档、文档更新、提交记录。
-- 依赖：M2.1–M2.6.1。
+- 目标：更新架构、ADR、README / Guide、路线图与归档索引；Review Gate 后按边界归档。
+- 验收：文档与实现一致；未闭环项有载体；归档提交 CI 通过。
+- 交付物：文档变更、归档文件、`todo-archive` 索引。
+- 依赖：M3.6.1。
 
 ## 5. 验收对照
 
-| 编号 | 判据 | 计划证据 |
+| 编号 | 判据 | 主要证据 |
 | --- | --- | --- |
-| M2-A1 | Android 锁屏准时收到通知；点击打开对应任务 | 桌面 Chrome 移动模拟端到端（G-M2-2）；锁屏与到达率列为真机遗留 |
-| M2-A2 | 服务重启后不重发已发送的提醒 | M2.2.2 状态机单测 + 重启演练 |
-| M2-A3 | 两个 worker 并发只产生一次投递 | M2.2.4 双实例脚本 + 数据库断言 |
-| M2-A4 | 主通道失败后按配置升级到第二通道 | M2.4.3 升级时序单测 + 投递记录 |
-| M2-A5 | 锁屏通知默认不含任务标题 | M2.3.2 payload 单测 + 移动模拟通知截图；真机锁屏截图遗留 |
-| M2-A6 | 404 / 410 与 30 天未续订订阅被清理 | M2.3.3 清理单测 + 投递日志 |
-
-需求覆盖：FR-REM-01 → M2.1.2 / M2.1.3；FR-REM-02 → M2.1.2；FR-REM-03 → M2.2.2；FR-REM-04 → M2.3.1 / M2.3.2；FR-REM-05 → M2.4.2 / M2.4.3；FR-REM-06 → M2.4.3；FR-REM-07 → M2.3.2；FR-REM-08 → M2.3.3；FR-REM-09 → M2.1.3；FR-REM-10 → M2.5.2。
+| M3-A1 | "帮我调研 X 并写一页摘要" → 任务落库 → agent 执行 → `awaiting_human` | 场景 E e2e + MCP 契约测试 |
+| M3-A2 | 人类确认前任务不会变成 `done`；驳回可重新执行 | 状态机单测 + 驳回 e2e |
+| M3-A3 | `ai_runs` 有 tokens / cost / model；月度汇总正确 | `ai_runs` 单测 + 汇总误差断言 |
+| M3-A4 | 同一 `client_request_id` 重复调用不产生重复任务 | MCP 幂等测试 |
+| M3-A5 | MCP HTTP 无 token 被拒绝；越权 scope 被拒绝 | HTTP 集成测试 |
+| M3-A6 | 提醒发给人类责任人（assignee 或列表 owner），而不是 agent | 接收者解析单测 + 投递记录 |
 
 ## 6. 执行顺序与收口条件
 
-建议顺序：M2.1 → M2.2 → M2.3 / M2.4（可并行）→ M2.5 → M2.6。M2.2.4 在 M2.2 收口后启动，G-M2-2 在 M2.3 / M2.5 完成后执行。
+建议顺序：M3.1 → M3.2 → M3.3 → M3.4 → M3.5 → M3.6。M3.5.1 可在 M3.1 后并行启动；M3.3.3 必须等 G-M3-2；M3.5.3 必须等 G-M3-4。
+
+需求覆盖：FR-AI-01 → M3.1；FR-AI-02 → M3.2.1 / M3.2.2；FR-AI-03 → M3.2.3；FR-AI-04 → M3.2.3 / M3.4.2；FR-AI-05 → M3.2.3；FR-AI-06 → M3.3；FR-AI-07 → M3.4.1；FR-AI-08 → M3.5；FR-AI-10 → M3.5.4。FR-AI-09 不在本阶段。
 
 收口条件：
 
 1. 17 个原子条目全部「已闭环」，或未闭环项有明确载体与阻塞原因。
-2. M2-A1–A6 逐项有结论；模拟可验证项通过，真机锁屏 / 到达率显式遗留；G-M2-1 / G-M2-2 关闭；G-M2-3 的 10 条抽查表完整。
-3. E1 退出条件检查有「继续 / 转向 Vikunja」结论。
-4. `pnpm check` 全绿；文档同步；M2 正文迁入 `todo-archive.md`。
+2. M3-A1–A6 逐项有结论；A1 / A4 / A5 必须有真实调用证据，不能用 mock 代替。
+3. 成本汇总、预算拦截与隐私检查有可复查证据；Review Gate Pass。
+4. `pnpm check` 全绿；文档同步；M3 正文迁入 `todo-archive.md`。
 
 ## 7. 相关文档
 
@@ -306,6 +277,8 @@
 - [待办归档](./todo-archive.md)
 - [Backlog](./backlog.md)
 - [规划规范](../standards/planning.md)
-- [M2 路线图](../design/04-roadmap.md#5-m2-提醒)
-- [提醒架构](../design/02-architecture.md#7-提醒引擎)
-- [提醒需求 FR-REM](../design/01-requirements.md#42-提醒与推送)
+- [M3 路线图](../design/04-roadmap.md#6-m3-ai--mcp)
+- [AI 与 MCP 架构](../design/02-architecture.md#9-ai-与-mcp)
+- [AI 需求 FR-AI](../design/01-requirements.md#44-ai-与-mcp)
+- [ADR-011 / ADR-012](../design/03-decisions.md)
+- [M2 归档](./archive/todo-archive-phases-m2.md)

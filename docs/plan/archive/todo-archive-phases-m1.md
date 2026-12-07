@@ -1,7 +1,7 @@
 # M1 核心 CRUD + 智能清单 + 搜索 + 同步 / 离线归档
 
 > 阶段：M1 │ 状态：已归档 │ 日期：2026-12-06
-> 验收：[M1 验收记录](../audits/2026-12-06-m1-acceptance.md)
+> 验收：[M1 验收记录](../../audits/2026-12-06-m1-acceptance.md)
 > 远端 CI：[Test #47642204026](https://github.com/CaoMeiYouRen/caomei-todo/actions/runs/47642204026) 成功；推送提交 `586dcaa`
 
 ## 范围与结果
@@ -18,7 +18,7 @@
 
 - 自动化：`pnpm check` 通过；e2e 42 passed / 11 skipped；视觉基线 2 passed；320–1440 溢出检查通过。
 - M1-A1～A4、A6、A7 通过；A5 / A9 部分；A8 Graph 阻塞。
-- 详见 [M1 验收记录](../audits/2026-12-06-m1-acceptance.md)。
+- 详见 [M1 验收记录](../../audits/2026-12-06-m1-acceptance.md)。
 
 ## 已知边界
 
