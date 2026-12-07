@@ -77,7 +77,7 @@ describe('AI 运行记录', () => {
 
     it('更新 tokens 与成功状态', async () => {
         const { taskId, agent } = await seedAssignedTask()
-        const run = await startRun(dataSource, agent, { taskId })
+        const run = await startRun(dataSource, agent, { taskId, model: 'gpt-5' })
 
         const updated = await updateRun(dataSource, agent, run.id, {
             tokensIn: 120,
@@ -88,7 +88,7 @@ describe('AI 运行记录', () => {
         expect(updated.tokensOut).toBe(80)
         expect(updated.status).toBe('succeeded')
         expect(updated.finishedAt).toBeTruthy()
-        expect(updated.costUsd).toBe(0)
+        expect(updated.costUsd).toBe(0.00095)
     })
 
     it('失败保留 last_error', async () => {

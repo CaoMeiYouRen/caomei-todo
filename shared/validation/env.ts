@@ -28,6 +28,7 @@ export const envSchema = z.object({
     ENCRYPTION_KEY: z.string().min(16, 'ENCRYPTION_KEY 至少需要 16 个字符').optional(),
     MCP_TOKEN_PEPPER: z.string().min(32, 'MCP_TOKEN_PEPPER 至少需要 32 个字符').optional(),
     MCP_HTTP_BASE: z.string().url().optional(),
+    AI_PRICING_JSON: z.string().trim().optional(),
     AGENT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     ARTIFACTS_DIR: z.string().trim().default('./data/artifacts'),
     MARKDOWN_MIRROR_PATH: z.string().trim().optional(),

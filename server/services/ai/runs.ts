@@ -1,9 +1,12 @@
 import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
+import { calculateCost, UnknownModelError } from '../../../shared/ai/pricing'
 import type { AiRunDto, AiRunStatus } from '../../../shared/types/ai'
 import type { StartRunInput, UpdateRunInput } from '../../../shared/validation/ai'
 import { uuidv7 } from '../../utils/id'
 import { requireActiveAssignment, type AgentIdentity } from './access'
+import { getBudgetDecision } from './cost'
+import { failAssignment } from './state'
 
 interface RunRow {
     id: string
@@ -77,6 +80,12 @@ export async function startRun(
         return mapRun(existing)
     }
 
+    const budget = await getBudgetDecision(dataSource, agent.ownerId, agent.id)
+    if (budget.message) {
+        await failAssignment(dataSource, agent, input.taskId, budget.message, { maxAttempts: 1 })
+        throw createError({ statusCode: 409, statusMessage: budget.message })
+    }
+
     const id = uuidv7()
     await dataSource.query(
         `INSERT INTO ai_runs (id, task_id, agent_id, attempt, status, model, tokens_in, tokens_out, cost_usd, started_at, finished_at, last_error)
@@ -103,6 +112,23 @@ export async function updateRun(
         throw createError({ statusCode: 409, statusMessage: '运行记录已结束' })
     }
 
+    const model = input.model !== undefined ? input.model : existing.model
+    const tokensIn = input.tokensIn ?? Number(existing.tokens_in)
+    const tokensOut = input.tokensOut ?? Number(existing.tokens_out)
+    let costUsd = Number(existing.cost_usd)
+    if (model) {
+        try {
+            costUsd = calculateCost(model, tokensIn, tokensOut)
+        } catch (error) {
+            if (error instanceof UnknownModelError) {
+                throw createError({ statusCode: 400, statusMessage: error.message })
+            }
+            throw error
+        }
+    } else if (tokensIn > 0 || tokensOut > 0) {
+        throw createError({ statusCode: 400, statusMessage: '缺少模型，无法计算成本' })
+    }
+
     const fields: string[] = []
     const values: unknown[] = []
     const assign = (column: string, value: unknown): void => {
@@ -121,6 +147,7 @@ export async function updateRun(
     if (input.lastError !== undefined) {
         assign('last_error', input.lastError)
     }
+    assign('cost_usd', costUsd)
     if (input.status !== undefined) {
         assign('status', input.status)
         assign('finished_at', nowIso())

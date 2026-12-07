@@ -57,6 +57,10 @@ export const agentAgendaQuerySchema = z.object({
     today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'today 需为 YYYY-MM-DD').optional(),
 })
 
+export const agentUsageQuerySchema = z.object({
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month 需为 YYYY-MM').optional(),
+})
+
 export const agentCreateTaskSchema = createTaskSchema.extend({
     clientRequestId: z.string().trim().min(1, '缺少 clientRequestId').max(200),
     listId: z.string().trim().min(1).optional(),

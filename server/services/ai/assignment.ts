@@ -9,6 +9,7 @@ import { getTask } from '../tasks'
 import { logChange } from '../sync/change-log'
 import type { AgentRow } from '../agents'
 import type { AssignmentStatus, TaskAssignment } from '../../database/entities/task-assignments'
+import { assertBudgetAvailable } from './cost'
 
 interface AssignmentRow {
     id: string
@@ -153,6 +154,7 @@ export async function assignTask(
         conflict('只有 todo 状态的任务可以指派')
     }
     await selectAgent(dataSource, ownerId, input.agentId)
+    await assertBudgetAvailable(dataSource, ownerId, input.agentId)
     const existing = await selectLatestAssignment(dataSource, taskId)
     if (existing) {
         conflict('任务已经指派过，请使用重新指派')
@@ -193,6 +195,7 @@ export async function reassignTask(
         conflict('只有 blocked_on_agent 或 awaiting_human 的任务可以重新指派')
     }
     await selectAgent(dataSource, ownerId, input.agentId)
+    await assertBudgetAvailable(dataSource, ownerId, input.agentId)
     const latest = await selectLatestAssignment(dataSource, taskId)
     if (!latest) {
         conflict('任务尚未指派')
