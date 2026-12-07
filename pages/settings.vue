@@ -72,6 +72,98 @@
             </div>
         </section>
 
+        <section class="settings-card" aria-label="导入 ICS">
+            <h2>导入 ICS</h2>
+            <p>
+                支持自家导出与常见 VTODO；VALARM 只提示不导入。先预览冲突，再选择目标列表与处理策略。
+            </p>
+            <CaomeiFileUpload
+                ref="icsUploadRef"
+                v-model="icsFiles"
+                accept="text/calendar,.ics"
+                :multiple="false"
+                :max-file-size="5 * 1024 * 1024"
+                mode="advanced"
+                choose-label="选择或拖入 ICS 文件"
+                @select="onIcsSelect"
+                @remove="onIcsRemove"
+                @clear="clearIcs"
+            />
+            <div v-if="icsPreview" class="settings-ics">
+                <p class="settings-ics__summary">
+                    共 {{ icsPreview.tasks.length }} 条：新增 {{ icsPreview.newCount }}，冲突 {{ icsPreview.conflicts }}。
+                </p>
+                <ul v-if="icsPreview.tasks.length" class="settings-ics__list">
+                    <li
+                        v-for="(item, itemIndex) in icsPreview.tasks.slice(0, 30)"
+                        :key="`${item.uid}-${itemIndex}`"
+                        class="settings-ics__item"
+                    >
+                        <span class="settings-ics__title">{{ item.title }}</span>
+                        <span class="settings-ics__meta">
+                            {{ item.status }}<template v-if="item.allDay"> · 全天</template>
+                            <template v-if="item.tagNames.length"> · {{ item.tagNames.join(' / ') }}</template>
+                            <template v-if="item.hasAlarm"> · 提醒未导入</template>
+                        </span>
+                        <span v-if="item.conflictTitle" class="settings-ics__conflict">
+                            冲突：{{ item.conflictTitle }}
+                        </span>
+                        <span v-if="item.duplicateInFile" class="settings-ics__conflict">
+                            文件内重复 UID，将跳过
+                        </span>
+                    </li>
+                </ul>
+                <p v-if="icsPreview.tasks.length > 30" class="settings-ics__meta">
+                    仅显示前 30 条。
+                </p>
+                <ul v-if="icsPreview.issues.length" class="settings-ics__issues">
+                    <li v-for="issue in icsPreview.issues.slice(0, 10)" :key="`${issue.line}-${issue.message}`">
+                        第 {{ issue.line }} 行：{{ issue.message }}
+                    </li>
+                </ul>
+                <label class="settings-field">
+                    <span>目标列表</span>
+                    <CaomeiSelect
+                        v-model="icsListId"
+                        :options="listOptions"
+                        aria-label="ICS 导入目标列表"
+                    />
+                </label>
+                <label class="settings-field">
+                    <span>UID 冲突</span>
+                    <CaomeiSelect
+                        v-model="icsStrategy"
+                        :options="icsStrategyOptions"
+                        aria-label="ICS 冲突处理策略"
+                    />
+                </label>
+                <div class="settings-actions">
+                    <CaomeiButton
+                        variant="primary"
+                        :loading="icsImporting"
+                        :disabled="!icsListId || !icsPreview.tasks.length"
+                        @click="importIcsFile"
+                    >
+                        开始导入 ICS
+                    </CaomeiButton>
+                </div>
+            </div>
+            <p
+                v-if="icsError"
+                class="settings-error"
+                role="alert"
+            >
+                {{ icsError }}
+            </p>
+            <p
+                v-if="icsResult"
+                class="settings-success"
+                role="status"
+            >
+                导入完成：新增 {{ icsResult.created }}，更新 {{ icsResult.updated }}，跳过 {{ icsResult.skipped }}，新建标签 {{ icsResult.tagsCreated }}。
+            </p>
+        </section>
+
         <section class="settings-card" aria-label="快捷键">
             <h2>快捷键</h2>
             <dl class="settings-meta">
@@ -132,6 +224,8 @@
 
 <script setup lang="ts">
 import type { ExportPackage } from '~~/shared/validation/export'
+import type { IcsImportPreview, IcsImportResult, IcsImportStrategy } from '~~/shared/types/ics-import'
+import { currentTimeZone } from '~~/shared/utils/dates'
 
 useHead({ title: '设置 · caomei-todo' })
 
@@ -161,6 +255,97 @@ const importing = ref(false)
 const importError = ref('')
 const importResult = ref<{ lists: number, tasks: number, tags: number } | null>(null)
 const requestFetch = useRequestFetch()
+
+const icsFiles = ref<File[]>([])
+const icsUploadRef = ref<{ clear: () => void } | null>(null)
+const icsText = ref('')
+const icsPreview = ref<IcsImportPreview | null>(null)
+const icsListId = ref('')
+const icsStrategy = ref<IcsImportStrategy>('update')
+const icsImporting = ref(false)
+const icsError = ref('')
+const icsResult = ref<IcsImportResult | null>(null)
+
+const listOptions = computed(() => lists.value.map((list) => ({ label: list.name, value: list.id })))
+const icsStrategyOptions = [
+    { label: '更新已有任务', value: 'update' },
+    { label: '跳过已有任务', value: 'skip' },
+    { label: '新建副本', value: 'create' },
+]
+
+watch(listOptions, (options) => {
+    if (!icsListId.value && options[0]) {
+        icsListId.value = options[0].value
+    }
+}, { immediate: true })
+
+async function onIcsSelect(payload: { files: File[] }): Promise<void> {
+    const file = payload.files[0]
+    if (!file) {
+        clearIcs()
+        return
+    }
+    icsError.value = ''
+    icsResult.value = null
+    icsPreview.value = null
+    try {
+        icsText.value = await file.text()
+        icsPreview.value = await requestFetch<IcsImportPreview>('/api/import/ics/preview', {
+            method: 'POST',
+            body: { text: icsText.value, tz: currentTimeZone() },
+            timeout: 60_000,
+        })
+        if (!icsListId.value && listOptions.value[0]) {
+            icsListId.value = listOptions.value[0].value
+        }
+    } catch (cause) {
+        icsText.value = ''
+        icsError.value = apiErrorMessage(cause)
+        icsUploadRef.value?.clear()
+    }
+}
+
+function onIcsRemove(payload: { files: File[] }): void {
+    if (!payload.files.length) {
+        clearIcs()
+    }
+}
+
+function clearIcs(): void {
+    icsFiles.value = []
+    icsText.value = ''
+    icsPreview.value = null
+    icsError.value = ''
+}
+
+async function importIcsFile(): Promise<void> {
+    if (!icsText.value || !icsListId.value || icsImporting.value) {
+        return
+    }
+    icsImporting.value = true
+    icsError.value = ''
+    icsResult.value = null
+    try {
+        icsResult.value = await requestFetch<IcsImportResult>('/api/import/ics', {
+            method: 'POST',
+            body: {
+                text: icsText.value,
+                tz: currentTimeZone(),
+                listId: icsListId.value,
+                strategy: icsStrategy.value,
+            },
+            timeout: 60_000,
+        })
+        icsPreview.value = null
+        icsText.value = ''
+        icsUploadRef.value?.clear()
+        await Promise.all([refreshLists(true), refreshCounts(), refreshTags(true)])
+    } catch (cause) {
+        icsError.value = apiErrorMessage(cause)
+    } finally {
+        icsImporting.value = false
+    }
+}
 
 async function onFileSelect(payload: { files: File[] }): Promise<void> {
     const file = payload.files[0]
@@ -316,6 +501,60 @@ async function importJson(): Promise<void> {
 
 .settings-success {
     color: var(--caomei-color-success) !important;
+}
+
+.settings-ics {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.settings-ics__summary,
+.settings-ics__meta {
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+}
+
+.settings-ics__list,
+.settings-ics__issues {
+    display: flex;
+    max-height: 280px;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+    list-style: none;
+}
+
+.settings-ics__item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--caomei-color-border);
+    font-size: 14px;
+}
+
+.settings-ics__item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.settings-ics__title {
+    overflow-wrap: anywhere;
+}
+
+.settings-ics__conflict {
+    color: var(--caomei-color-danger);
+    font-size: 12px;
+}
+
+.settings-ics__issues {
+    color: var(--caomei-color-danger);
+    font-size: 12px;
 }
 
 .settings-hint {

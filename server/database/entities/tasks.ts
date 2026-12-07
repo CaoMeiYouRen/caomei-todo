@@ -26,6 +26,7 @@ export interface Task {
     createdAt: string
     updatedAt: string
     completedAt: string | null
+    sourceUid: string | null
     deletedAt: string | null
 }
 
@@ -75,6 +76,7 @@ export const TaskSchema = new EntitySchema<Task>({
         createdAt: { type: 'text', name: 'created_at' },
         updatedAt: { type: 'text', name: 'updated_at' },
         completedAt: { type: 'text', name: 'completed_at', nullable: true },
+        sourceUid: { type: 'text', name: 'source_uid', nullable: true },
         deletedAt: { type: 'text', name: 'deleted_at', nullable: true },
     },
     indices: [

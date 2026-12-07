@@ -18,6 +18,7 @@ import { CreateReminderSchema1797200000000 } from './migrations/create-reminder-
 import { CreateReminderTestLog1797600000000 } from './migrations/create-reminder-test-log'
 import { RebuildNotificationChannels1797700000000 } from './migrations/rebuild-notification-channels'
 import { CreateSyncSchema1797100000000 } from './migrations/create-sync-schema'
+import { AddTaskSourceUid1798400000000 } from './migrations/add-task-source-uid'
 import { AddTaskStepDeletedAt1796800000000 } from './migrations/add-step-deleted-at'
 import { CreateTaskSchema1796700000000 } from './migrations/create-task-schema'
 import { DropLegacyAuth1796600000000 } from './migrations/drop-legacy-auth'
@@ -49,7 +50,7 @@ export function createDataSource(databaseUrl: string): DataSource {
         type: 'better-sqlite3',
         database,
         entities: [AgentSchema, TaskAssignmentSchema, AiRunSchema, TaskArtifactSchema, McpRequestSchema, AuditLogSchema, ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema, ReminderSchema, ReminderFireSchema, PushSubscriptionSchema, NotificationChannelSchema, ReminderTestLogSchema],
-        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000, RebuildNotificationChannels1797700000000, CreateAgentSchema1797800000000, CreateAssignmentSchema1797900000000, CreateAiRunSchema1798000000000, CreateArtifactSchema1798100000000, CreateMcpRequestSchema1798200000000, CreateAuditLogSchema1798300000000],
+        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000, RebuildNotificationChannels1797700000000, CreateAgentSchema1797800000000, CreateAssignmentSchema1797900000000, CreateAiRunSchema1798000000000, CreateArtifactSchema1798100000000, CreateMcpRequestSchema1798200000000, CreateAuditLogSchema1798300000000, AddTaskSourceUid1798400000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,
