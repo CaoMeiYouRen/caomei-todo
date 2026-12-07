@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v1.5 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.6 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -32,6 +32,7 @@
 | ADR-023 | Web Push 使用独立 `/push/` scope 的 Service Worker | 已采纳 |
 | ADR-024 | 提醒删除用 `enabled=0` 软停用，保留投递历史 | 已采纳 |
 | ADR-025 | 测试提醒使用独立 `reminder_test_logs` | 已采纳 |
+| ADR-026 | 任务指派记录独立成表，attempt 历史保留快照 | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -210,6 +211,13 @@
 - **后果**：多一张小表与一次 UNION 展示；不污染任务数据与 fire 唯一约束。
 - **复核点**：测试日志需要与任务投递共用筛选 / 统计时再合并模型。
 
+### ADR-026 任务指派记录独立成表
+
+- **背景**：重新指派需要生成新 attempt 并保留旧快照；若把快照与 attempt 直接放在 `tasks` 表，只能保留最新一次，驳回与失败历史不可追。
+- **决策**：新增 `task_assignments` 表，每次指派 / 重派写一条记录，保存 `attempt`、快照、状态、驳回原因与失败信息；`tasks.assignee_type / assignee_id` 只表示当前负责人，`UNIQUE(task_id, attempt)` 防止重复 attempt。
+- **后果**：多一张表与一次插入；换来完整指派历史，验收、成本与审计可按 attempt 对齐。快照只追加不更新，agent 无法回写。
+- **复核点**：需要跨任务合并执行历史或按 agent 批量查看时，再评估物化视图或汇总表。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -285,3 +293,4 @@
 | 2026-12-04 | v1.3 | caomei-ui 复核为 1.5.0；移动缺口表作废；新增 ADR-022 与 To Do 对标事实修正 |
 | 2026-12-06 | v1.4 | caomei-ui 复核为 1.6.0；修正 1.5.0 能力被提前计入；新增浏览器快捷键与控件边框两条事实修正；设计阶段 UI 审计 |
 | 2026-12-06 | v1.5 | 新增 ADR-023 独立推送 SW、ADR-024 提醒软停用、ADR-025 测试提醒日志 |
+| 2026-12-07 | v1.6 | 新增 ADR-026 任务指派记录独立成表 |

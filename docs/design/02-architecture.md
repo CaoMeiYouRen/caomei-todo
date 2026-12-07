@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.6 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.7 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -317,13 +317,32 @@ CREATE TABLE agents (
   id                 TEXT PRIMARY KEY,
   owner_id           TEXT NOT NULL REFERENCES "user"(id),
   name               TEXT NOT NULL,
-  token_hash         VARCHAR(128) NOT NULL UNIQUE,
+  token_hash         TEXT NOT NULL UNIQUE,   -- HMAC-SHA256(token, MCP_TOKEN_PEPPER)
   scopes             TEXT NOT NULL,       -- JSON: ["tasks:read","tasks:write"]
   monthly_budget_usd REAL,
   enabled            INTEGER NOT NULL DEFAULT 1,
+  last_used_at       TEXT,
   created_at         TEXT NOT NULL,
-  updated_at         TEXT NOT NULL
+  updated_at         TEXT NOT NULL,
+  deleted_at         TEXT
 );
+
+CREATE TABLE task_assignments (
+  id               TEXT PRIMARY KEY,
+  task_id          TEXT NOT NULL REFERENCES tasks(id),
+  agent_id         TEXT NOT NULL REFERENCES agents(id),
+  attempt          INTEGER NOT NULL,
+  snapshot         TEXT NOT NULL,          -- 上下文快照 JSON，只追加不更新
+  status           TEXT NOT NULL CHECK (status IN ('active','completed','rejected','failed','superseded')),
+  rejection_reason TEXT,
+  last_error       TEXT,
+  next_retry_at    TEXT,
+  assigned_at      TEXT NOT NULL,
+  finished_at      TEXT,
+  UNIQUE (task_id, attempt)
+);
+CREATE INDEX idx_task_assignments_task ON task_assignments (task_id, attempt);
+CREATE INDEX idx_task_assignments_agent ON task_assignments (agent_id, status);
 
 CREATE TABLE ai_runs (
   id          TEXT PRIMARY KEY,
@@ -625,6 +644,7 @@ todo ──指派──► blocked_on_agent ──agent 完成──► awaiting
 
 - 快照默认排除附件正文；疑似密钥、token 的字段在写入前脱敏。
 - 指派后任务变更不自动同步给 agent；需要更新时显式"重新指派"，生成新 attempt。
+- 每次指派写 `task_assignments`（含快照、attempt、状态），历史不可变；`tasks.assignee_type / assignee_id` 只保留当前负责人。
 
 ### 9.3 成本与预算
 
