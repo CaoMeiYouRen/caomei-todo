@@ -181,7 +181,12 @@
             >
                 {{ testMessage }}
             </p>
-            <ul v-if="deliveries.length" class="notify-delivery-list">
+            <ul
+                v-if="deliveries.length"
+                class="notify-delivery-list"
+                aria-label="投递记录"
+                tabindex="0"
+            >
                 <li
                     v-for="delivery in deliveries"
                     :key="delivery.id"
@@ -500,6 +505,19 @@ onMounted(() => {
     list-style: none;
 }
 
+.notify-delivery-list {
+    max-height: 360px;
+    padding-right: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.notify-delivery-list:focus-visible {
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: 2px;
+}
+
 .notify-channel {
     display: flex;
     align-items: center;
@@ -623,5 +641,11 @@ onMounted(() => {
 
 .notify-delivery__time {
     flex: 0 0 auto;
+}
+
+@media (width <= 767px) {
+    .notify-delivery-list {
+        max-height: 280px;
+    }
 }
 </style>
