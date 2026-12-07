@@ -38,3 +38,19 @@ export interface AiRunDto {
     finishedAt: string | null
     lastError: string | null
 }
+
+export type ArtifactKind = 'url' | 'file' | 'summary' | 'diff'
+
+/**
+ * 任务产出物；url 只存引用，file 只能引用 ARTIFACTS_DIR 内的相对路径。
+ */
+export interface TaskArtifactDto {
+    id: string
+    taskId: string
+    aiRunId: string | null
+    kind: ArtifactKind
+    label: string
+    location: string
+    metadata: Record<string, unknown> | null
+    createdAt: string
+}

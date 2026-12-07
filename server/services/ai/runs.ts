@@ -3,6 +3,7 @@ import type { DataSource } from 'typeorm'
 import type { AiRunDto, AiRunStatus } from '../../../shared/types/ai'
 import type { StartRunInput, UpdateRunInput } from '../../../shared/validation/ai'
 import { uuidv7 } from '../../utils/id'
+import { requireActiveAssignment, type AgentIdentity } from './access'
 
 interface RunRow {
     id: string
@@ -17,11 +18,6 @@ interface RunRow {
     started_at: string
     finished_at: string | null
     last_error: string | null
-}
-
-interface AssignmentTarget {
-    task_id: string
-    attempt: number
 }
 
 function nowIso(): string {
@@ -58,36 +54,6 @@ async function selectRun(dataSource: DataSource, id: string): Promise<RunRow> {
     return row
 }
 
-async function selectActiveAssignment(
-    dataSource: DataSource,
-    agent: { id: string, ownerId: string },
-    taskId: string,
-): Promise<AssignmentTarget> {
-    const rows: AssignmentTarget[] = await dataSource.query(
-        `SELECT ta.task_id, ta.attempt
-         FROM task_assignments ta
-         JOIN tasks t ON t.id = ta.task_id
-         JOIN lists l ON l.id = t.list_id
-         WHERE ta.task_id = ?
-           AND ta.agent_id = ?
-           AND ta.status = 'active'
-           AND t.status = 'blocked_on_agent'
-           AND t.assignee_type = 'agent'
-           AND t.assignee_id = ?
-           AND t.deleted_at IS NULL
-           AND l.owner_id = ?
-           AND l.deleted_at IS NULL
-         ORDER BY ta.attempt DESC
-         LIMIT 1`,
-        [taskId, agent.id, agent.id, agent.ownerId],
-    )
-    const row = rows[0]
-    if (!row) {
-        throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
-    }
-    return row
-}
-
 async function selectExistingRun(dataSource: DataSource, taskId: string, attempt: number): Promise<RunRow | null> {
     const rows: RunRow[] = await dataSource.query(
         `SELECT id, task_id, agent_id, attempt, status, model, tokens_in, tokens_out, cost_usd, started_at, finished_at, last_error
@@ -102,10 +68,10 @@ async function selectExistingRun(dataSource: DataSource, taskId: string, attempt
  */
 export async function startRun(
     dataSource: DataSource,
-    agent: { id: string, ownerId: string },
+    agent: AgentIdentity,
     input: StartRunInput,
 ): Promise<AiRunDto> {
-    const assignment = await selectActiveAssignment(dataSource, agent, input.taskId)
+    const assignment = await requireActiveAssignment(dataSource, agent, input.taskId)
     const existing = await selectExistingRun(dataSource, input.taskId, Number(assignment.attempt))
     if (existing) {
         return mapRun(existing)

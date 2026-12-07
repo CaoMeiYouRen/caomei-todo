@@ -27,7 +27,19 @@ export const updateRunSchema = z.object({
     lastError: z.string().trim().max(2000, '错误信息最多 2000 个字符').nullable().optional(),
 }).refine((value) => Object.values(value).some((item) => item !== undefined), '至少提供一个字段')
 
+const artifactLocationSchema = z.string()
+    .min(1, '产出物内容不能为空')
+    .max(100_000, '产出物内容最多 100000 个字符')
+
+export const createArtifactSchema = z.object({
+    kind: z.enum(['url', 'file', 'summary', 'diff']),
+    label: z.string().trim().min(1, '产出物名称不能为空').max(200, '产出物名称最多 200 个字符'),
+    location: artifactLocationSchema,
+    metadata: z.record(z.string(), z.unknown()).optional(),
+})
+
 export type AssignTaskInput = z.infer<typeof assignTaskSchema>
 export type RejectTaskInput = z.infer<typeof rejectTaskSchema>
 export type StartRunInput = z.infer<typeof startRunSchema>
 export type UpdateRunInput = z.infer<typeof updateRunSchema>
+export type CreateArtifactInput = z.infer<typeof createArtifactSchema>

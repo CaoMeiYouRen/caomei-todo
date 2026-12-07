@@ -1,5 +1,6 @@
 export { AgentSchema, type Agent, type AgentScope } from './agents'
 export { AiRunSchema, type AiRun, type AiRunStatus } from './ai-runs'
+export { TaskArtifactSchema, type TaskArtifact, type ArtifactKind } from './task-artifacts'
 export { TaskAssignmentSchema, type TaskAssignment, type AssignmentStatus } from './task-assignments'
 export { NotificationChannelSchema, type NotificationChannel, type NotificationChannelKind } from './channels'
 export { PushSubscriptionSchema, type PushSubscription } from './push'
