@@ -227,6 +227,7 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
 
 .task-item__drag {
     display: inline-flex;
+    touch-action: manipulation;
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
@@ -245,6 +246,7 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
 
 .task-item__check {
     display: inline-flex;
+    touch-action: manipulation;
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
@@ -280,6 +282,7 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
 
 .task-item__main {
     display: flex;
+    touch-action: manipulation;
     min-width: 0;
     flex: 1;
     flex-direction: column;
@@ -324,6 +327,7 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
 
 .task-item__select {
     display: inline-flex;
+    touch-action: manipulation;
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
@@ -384,6 +388,7 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
 
 .task-item__star {
     display: inline-flex;
+    touch-action: manipulation;
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
