@@ -31,6 +31,7 @@ export default defineConfig({
             SESSION_SECRET: 'visual-baseline-secret-0123456789abcdef',
             ENCRYPTION_KEY: 'e2e-encryption-key-0123456789',
             CRON_SECRET: 'e2e-cron-secret-0123456789',
+            MCP_TOKEN_PEPPER: 'e2e-token-pepper-0123456789abcdef',
             ALLOW_REGISTRATION: 'false',
             AUTH_RATE_LIMIT_MAX: '10000',
         },

@@ -179,6 +179,43 @@ export async function completeAssignment(
 }
 
 /**
+ * 人类确认验收：awaiting_human → done，并结束当前指派。
+ */
+export async function confirmAssignment(
+    dataSource: DataSource,
+    ownerId: string,
+    taskId: string,
+): Promise<{ assignment: TaskAssignmentDto, task: TaskDto }> {
+    const task = await selectTaskState(dataSource, ownerId, taskId)
+    assertTransition(task.status, 'done', 'human')
+
+    const assignment = await selectLatestActiveAssignment(dataSource, taskId)
+    if (!assignment) {
+        throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
+    }
+
+    const now = nowIso()
+    await dataSource.transaction(async (manager) => {
+        await manager.query(
+            `UPDATE task_assignments SET status = 'completed', finished_at = ?
+             WHERE id = ? AND status = 'active'`,
+            [now, assignment.id],
+        )
+        await manager.query(
+            `UPDATE tasks
+             SET status = 'done', completed_at = COALESCE(completed_at, ?), updated_at = ?, version = version + 1
+             WHERE id = ? AND deleted_at IS NULL`,
+            [now, now, taskId],
+        )
+    })
+    await logTaskUpdate(dataSource, ownerId, taskId)
+
+    const refreshedTask = await getTask(dataSource, ownerId, taskId)
+    const refreshedAssignment = await selectAssignmentById(dataSource, assignment.id)
+    return { assignment: mapAssignment(refreshedAssignment), task: refreshedTask }
+}
+
+/**
  * agent 报告失败：未达上限按退避生成新 attempt；达到上限转 awaiting_human。
  */
 export async function failAssignment(

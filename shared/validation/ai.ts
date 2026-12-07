@@ -38,6 +38,10 @@ export const createArtifactSchema = z.object({
     metadata: z.record(z.string(), z.unknown()).optional(),
 })
 
+export const failTaskSchema = z.object({
+    error: z.string().trim().min(1, '失败原因不能为空').max(2000, '失败原因最多 2000 个字符'),
+})
+
 export type AssignTaskInput = z.infer<typeof assignTaskSchema>
 export type RejectTaskInput = z.infer<typeof rejectTaskSchema>
 export type StartRunInput = z.infer<typeof startRunSchema>

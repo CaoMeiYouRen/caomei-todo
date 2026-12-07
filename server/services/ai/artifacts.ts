@@ -27,7 +27,7 @@ function notFound(message: string): never {
     throw createError({ statusCode: 404, statusMessage: message })
 }
 
-function mapArtifact(row: ArtifactRow): TaskArtifactDto {
+export function mapArtifact(row: ArtifactRow): TaskArtifactDto {
     let metadata: Record<string, unknown> | null = null
     if (row.metadata) {
         try {

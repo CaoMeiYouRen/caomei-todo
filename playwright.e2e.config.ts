@@ -53,6 +53,7 @@ export default defineConfig({
             SESSION_SECRET: 'visual-baseline-secret-0123456789abcdef',
             ENCRYPTION_KEY: 'e2e-encryption-key-0123456789',
             CRON_SECRET: 'e2e-cron-secret-0123456789',
+            MCP_TOKEN_PEPPER: 'e2e-token-pepper-0123456789abcdef',
             VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? '',
             VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? '',
             VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com',

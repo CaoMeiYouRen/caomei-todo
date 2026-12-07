@@ -46,6 +46,7 @@ const smartItems = computed(() => [
 ])
 
 const utilityItems = [
+    { to: '/ai/review', label: 'AI 验收', icon: '🤖', count: 0 },
     { to: '/lists', label: '列表管理', icon: '▤', count: 0 },
     { to: '/search', label: '搜索', icon: '⌕', count: 0 },
     { to: '/trash', label: '回收站', icon: '♻', count: 0 },
@@ -63,6 +64,9 @@ function isActive(path: string): boolean {
     }
     if (path === '/trash') {
         return route.path.startsWith('/trash')
+    }
+    if (path === '/ai/review') {
+        return route.path.startsWith('/ai/review')
     }
     return route.path === path
 }

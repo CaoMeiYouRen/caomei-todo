@@ -54,3 +54,20 @@ export interface TaskArtifactDto {
     metadata: Record<string, unknown> | null
     createdAt: string
 }
+
+/**
+ * 待验收队列条目；包含任务、agent、attempt、产出物与成本。
+ */
+export interface AiReviewItem {
+    taskId: string
+    title: string
+    notes: string | null
+    agentId: string
+    agentName: string
+    attempt: number
+    snapshot: TaskSnapshot
+    artifacts: TaskArtifactDto[]
+    costUsd: number
+    lastError: string | null
+    updatedAt: string
+}
