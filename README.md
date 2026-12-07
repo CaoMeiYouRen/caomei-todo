@@ -115,6 +115,29 @@ pnpm check          # 以上串联
 
 ## 🐳 部署
 
+每次发布同时推送到三个 registry，tag 为 `latest`、`YYYY-MM-DD` 与 `sha-<短提交>`：
+
+| Registry | 镜像 |
+| --- | --- |
+| Docker Hub | `caomeiyouren/caomei-todo` |
+| GitHub Container Registry | `ghcr.io/caomeiyouren/caomei-todo` |
+| 阿里云 ACR | `registry.cn-hangzhou.aliyuncs.com/caomeiyouren/caomei-todo` |
+
+```bash
+docker pull caomeiyouren/caomei-todo:latest
+docker run -d --name caomei-todo \
+  --restart always \
+  -p 3000:3000 \
+  -v "$PWD/data:/data" \
+  -e SESSION_SECRET="<至少 32 字符>" \
+  -e CRON_SECRET="<至少 16 字符>" \
+  caomeiyouren/caomei-todo:latest
+```
+
+生产环境建议钉具体 tag（`sha-<短提交>` 或日期）而不是 `latest`，便于回滚。
+
+也可以本地构建，Compose 会构建 `Dockerfile` 并挂载 `./data`：
+
 ```bash
 docker compose up -d --build
 ```
