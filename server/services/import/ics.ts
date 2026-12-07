@@ -226,7 +226,7 @@ export async function importIcs(
                         task.importance,
                         task.dueAt,
                         task.dueTz,
-                        task.rrule ? task.dueTz : null,
+                        task.rrule ? task.dueTz ?? input.timeZone : null,
                         task.rrule,
                         task.dtstart,
                         task.rrule ? task.dtstart ?? task.dueAt : null,

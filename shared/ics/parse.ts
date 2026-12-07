@@ -269,7 +269,7 @@ function toTask(properties: IcsProperty[], timeZone: string, issues: IcsParseIss
         allDay: dueValue?.allDay ?? false,
         rrule: first('RRULE')?.value.replace(/^RRULE:/i, '').trim() || null,
         dtstart: startValue?.iso ?? null,
-        status: mapStatus(first('STATUS')?.value),
+        status: completed && mapStatus(first('STATUS')?.value) === 'todo' ? 'done' : mapStatus(first('STATUS')?.value),
         completedAt: completed ? toIso(completed.value, completed.params, timeZone)?.iso ?? null : null,
         createdAt: created ? toIso(created.value, created.params, timeZone)?.iso ?? null : null,
         updatedAt: lastModified ? toIso(lastModified.value, lastModified.params, timeZone)?.iso ?? null : null,

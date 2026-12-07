@@ -24,8 +24,8 @@ afterEach(async () => {
     await dataSource.destroy()
 })
 
-async function countTasks(id = listId): Promise<number> {
-    return (await listTasks(dataSource, 'user-1', id)).length
+async function countTasks(id = listId, owner = 'user-1'): Promise<number> {
+    return (await listTasks(dataSource, owner, id)).length
 }
 
 describe('ICS 导入', () => {
@@ -145,6 +145,22 @@ describe('ICS 导入', () => {
         })
         expect(created).toMatchObject({ created: 1, updated: 0 })
         expect(await countTasks()).toBe(2)
+    })
+
+    it('同一外部 UID 可被不同账号各自导入', async () => {
+        await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-2'])
+        const otherList = await createList(dataSource, 'user-2', { name: '另一个账号' })
+        const external = 'BEGIN:VTODO\nUID:shared-uid@example.com\nSUMMARY:共享文件任务\nEND:VTODO'
+        await importIcs(dataSource, 'user-1', { text: external, timeZone: 'UTC', listId, strategy: 'update' })
+        const second = await importIcs(dataSource, 'user-2', {
+            text: external,
+            timeZone: 'UTC',
+            listId: otherList.id,
+            strategy: 'update',
+        })
+        expect(second).toMatchObject({ created: 1, updated: 0 })
+        expect(await countTasks()).toBe(1)
+        expect(await countTasks(otherList.id, 'user-2')).toBe(1)
     })
 
     it('目标列表不存在时整体拒绝且不写入', async () => {

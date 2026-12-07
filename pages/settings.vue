@@ -186,13 +186,16 @@
         <section class="settings-card" aria-label="任务输入">
             <h2>快速添加</h2>
             <p>开启后会高亮并识别标题里的日期、时间与重复；关闭后按原始标题保存。</p>
-            <label class="settings-switch">
+            <label v-if="quickAddState.ready" class="settings-switch">
                 <CaomeiSwitch
                     :model-value="quickAddEnabled"
                     @update:model-value="setQuickAddEnabled"
                 />
                 <span>智能识别日期与重复</span>
             </label>
+            <p v-else class="settings-hint">
+                正在读取本机设置…
+            </p>
         </section>
 
         <section class="settings-card" aria-label="外观">

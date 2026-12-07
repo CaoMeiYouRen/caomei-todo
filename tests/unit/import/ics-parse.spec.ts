@@ -41,6 +41,12 @@ describe('ICS 解析', () => {
         expect(task.createdAt).toBe('2026-12-01T00:00:00.000Z')
     })
 
+    it('有 COMPLETED 但无 STATUS 时视为完成', () => {
+        const result = parseIcs('BEGIN:VTODO\nUID:completed-1\nSUMMARY:完成项\nCOMPLETED:20261210T030000Z\nEND:VTODO')
+        expect(result.tasks[0]?.status).toBe('done')
+        expect(result.tasks[0]?.completedAt).toBe('2026-12-10T03:00:00.000Z')
+    })
+
     it('展开折行并解析 UTC 时间', () => {
         const text = [
             'BEGIN:VTODO',

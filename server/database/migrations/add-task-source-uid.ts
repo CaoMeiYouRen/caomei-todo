@@ -8,11 +8,11 @@ export class AddTaskSourceUid1798400000000 implements MigrationInterface {
 
     async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query('ALTER TABLE "tasks" ADD COLUMN "source_uid" text')
-        await queryRunner.query('CREATE UNIQUE INDEX IF NOT EXISTS "uq_tasks_source_uid" ON "tasks" ("source_uid") WHERE "source_uid" IS NOT NULL')
+        await queryRunner.query('CREATE INDEX IF NOT EXISTS "idx_tasks_source_uid" ON "tasks" ("source_uid") WHERE "source_uid" IS NOT NULL')
     }
 
     async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query('DROP INDEX IF EXISTS "uq_tasks_source_uid"')
+        await queryRunner.query('DROP INDEX IF EXISTS "idx_tasks_source_uid"')
         await queryRunner.query('ALTER TABLE "tasks" DROP COLUMN "source_uid"')
     }
 }
