@@ -41,10 +41,11 @@
                 @remove="onFileRemove"
                 @clear="clearSelectedFile"
             />
-            <label class="settings-check">
-                <input v-model="replaceExisting" type="checkbox">
-                <span>替换现有数据</span>
-            </label>
+            <CaomeiCheckbox
+                v-model="replaceExisting"
+                class="settings-check"
+                text="替换现有数据"
+            />
             <p
                 v-if="importError"
                 class="settings-error"
@@ -306,13 +307,7 @@ async function importJson(): Promise<void> {
     align-items: center;
     gap: 8px;
     color: var(--caomei-color-text-muted);
-    cursor: pointer;
     font-size: 14px;
-}
-
-.settings-check input {
-    width: 18px;
-    height: 18px;
 }
 
 .settings-error {

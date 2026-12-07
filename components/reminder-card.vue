@@ -403,7 +403,8 @@ watch(() => props.taskId, () => {
     font-size: 12px;
 }
 
-.reminder-channel {
+/* 提高特异性，避免与 caomei-ui 组件样式的加载顺序耦合 */
+.reminder-channels .reminder-channel {
     display: inline-flex;
     min-height: 36px;
     align-items: center;
