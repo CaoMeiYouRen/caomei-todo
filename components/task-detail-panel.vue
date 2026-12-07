@@ -84,8 +84,8 @@
 }
 
 .icon-button {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     border: 0;
     border-radius: var(--caomei-radius-md);
     background: transparent;
@@ -151,5 +151,12 @@
     flex-direction: column;
     gap: 8px;
     margin-top: auto;
+}
+
+@media (width <= 767px) {
+    .icon-button {
+        width: 44px;
+        height: 44px;
+    }
 }
 </style>

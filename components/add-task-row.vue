@@ -32,7 +32,6 @@
         <CaomeiButton
             v-if="title.trim()"
             type="submit"
-            size="sm"
             variant="primary"
             :loading="saving"
         >
@@ -203,8 +202,8 @@ defineExpose({ focus })
 
 .add-task-row__plus {
     display: inline-flex;
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     flex: 0 0 44px;
     align-items: center;
     justify-content: center;
@@ -226,7 +225,7 @@ defineExpose({ focus })
     padding: 0;
     color: transparent;
     font: inherit;
-    line-height: 44px;
+    line-height: 36px;
     white-space: pre;
     pointer-events: none;
 }
@@ -255,7 +254,7 @@ defineExpose({ focus })
 .add-task-row__input {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
+    min-height: 36px;
     flex: 1;
     padding: 0;
     border: 0;
@@ -283,5 +282,20 @@ defineExpose({ focus })
     padding-left: 48px;
     color: var(--caomei-color-danger);
     font-size: 13px;
+}
+
+@media (width <= 767px) {
+    .add-task-row__plus {
+        width: 44px;
+        height: 44px;
+    }
+
+    .add-task-row__highlight {
+        line-height: 44px;
+    }
+
+    .add-task-row__input {
+        min-height: 44px;
+    }
 }
 </style>

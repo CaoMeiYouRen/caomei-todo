@@ -81,6 +81,11 @@ export function usePushSubscription() {
             return
         }
         state.value.permission = Notification.permission
+        // 未授权时无需探测 Push 订阅，避免部分浏览器在无权限时阻塞 Service Worker 查询。
+        if (Notification.permission !== 'granted') {
+            state.value.subscribed = false
+            return
+        }
         try {
             const registration = await navigator.serviceWorker.getRegistration('/push/')
             state.value.subscribed = Boolean(registration && await registration.pushManager.getSubscription())

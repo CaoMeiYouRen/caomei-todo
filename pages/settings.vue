@@ -481,7 +481,6 @@ async function importJson(): Promise<void> {
 }
 
 .settings-actions :deep(.caomei-button) {
-    min-height: 44px;
     padding: 0 16px;
     font-size: 14px;
 }
@@ -497,7 +496,7 @@ async function importJson(): Promise<void> {
 
 .settings-link {
     display: inline-flex;
-    min-height: 44px;
+    min-height: 36px;
     align-items: center;
     padding: 0 16px;
     border: 1px solid var(--caomei-color-control-border);
@@ -514,7 +513,7 @@ async function importJson(): Promise<void> {
 
 .settings-switch {
     display: inline-flex;
-    min-height: 44px;
+    min-height: 36px;
     align-items: center;
     gap: 10px;
     color: var(--caomei-color-text);
@@ -523,7 +522,7 @@ async function importJson(): Promise<void> {
 
 .settings-check {
     display: inline-flex;
-    min-height: 44px;
+    min-height: 36px;
     align-items: center;
     gap: 8px;
     color: var(--caomei-color-text-muted);
@@ -631,6 +630,13 @@ async function importJson(): Promise<void> {
 
     .settings-page__header h1 {
         display: none;
+    }
+
+    .settings-actions :deep(.caomei-button),
+    .settings-link,
+    .settings-switch,
+    .settings-check {
+        min-height: 44px;
     }
 }
 </style>

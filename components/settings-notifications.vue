@@ -484,7 +484,6 @@ onMounted(() => {
 
 .notify-actions :deep(.caomei-button),
 .notify-inline :deep(.caomei-button) {
-    min-height: 44px;
     padding: 0 16px;
 }
 
@@ -641,11 +640,5 @@ onMounted(() => {
 
 .notify-delivery__time {
     flex: 0 0 auto;
-}
-
-@media (width <= 767px) {
-    .notify-delivery-list {
-        max-height: 280px;
-    }
 }
 </style>

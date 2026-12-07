@@ -87,8 +87,8 @@ withDefaults(defineProps<{
 }
 
 .header-action {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0 8px;
     border: 0;
     border-radius: var(--caomei-radius-md);
@@ -101,6 +101,13 @@ withDefaults(defineProps<{
 .header-action:hover {
     background: var(--caomei-color-bg-elevated);
     color: var(--caomei-color-text);
+}
+
+@media (width <= 767px) {
+    .header-action {
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 @media (width <= 1023px) {

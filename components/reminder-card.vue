@@ -319,8 +319,8 @@ watch(() => props.taskId, () => {
 }
 
 .reminder-action {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0 8px;
     border: 0;
     border-radius: var(--caomei-radius-sm);
@@ -424,7 +424,17 @@ watch(() => props.taskId, () => {
 }
 
 .reminder-form__actions :deep(.caomei-button) {
-    min-height: 44px;
     padding: 0 16px;
+}
+
+@media (width <= 767px) {
+    .reminder-action {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .reminder-form__actions :deep(.caomei-button) {
+        min-height: 44px;
+    }
 }
 </style>

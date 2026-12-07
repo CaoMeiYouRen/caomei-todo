@@ -622,12 +622,11 @@ async function onDetailDeleted(): Promise<void> {
 }
 
 .suggestion__actions :deep(.caomei-button) {
-    min-height: 44px;
     padding: 0 14px;
 }
 
 .suggestion__ignore {
-    min-height: 44px;
+    min-height: 36px;
     padding: 0 8px;
     border: 0;
     background: transparent;
@@ -732,6 +731,11 @@ async function onDetailDeleted(): Promise<void> {
 
     .task-fab {
         display: inline-flex;
+    }
+
+    .suggestion__actions :deep(.caomei-button),
+    .suggestion__ignore {
+        min-height: 44px;
     }
 }
 </style>

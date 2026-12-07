@@ -13,14 +13,12 @@
             </div>
             <div class="calendar-toolbar__actions">
                 <CaomeiButton
-                    size="sm"
                     variant="secondary"
                     @click="goToday"
                 >
                     今天
                 </CaomeiButton>
                 <CaomeiButton
-                    size="sm"
                     variant="secondary"
                     aria-label="上一段时间"
                     @click="shift(-1)"
@@ -28,7 +26,6 @@
                     ‹
                 </CaomeiButton>
                 <CaomeiButton
-                    size="sm"
                     variant="secondary"
                     aria-label="下一段时间"
                     @click="shift(1)"
@@ -301,7 +298,6 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
 }
 
 .calendar-toolbar__actions :deep(.caomei-button) {
-    min-height: 44px;
     padding: 0 14px;
 }
 
@@ -313,8 +309,8 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
 }
 
 .calendar-switch__button {
-    min-width: 44px;
-    min-height: 40px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0 12px;
     border: 0;
     border-radius: var(--caomei-radius-sm);
@@ -456,6 +452,15 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
 
     .calendar-toolbar__heading h1 {
         font-size: 20px;
+    }
+
+    .calendar-toolbar__actions :deep(.caomei-button) {
+        min-height: 44px;
+    }
+
+    .calendar-switch__button {
+        min-width: 44px;
+        min-height: 44px;
     }
 
     .week-grid {

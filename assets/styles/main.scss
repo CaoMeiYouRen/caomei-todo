@@ -37,6 +37,13 @@ a {
     outline-offset: 2px;
 }
 
+@media (width <= 767px) {
+    .caomei-button--sm,
+    .caomei-button--md {
+        min-height: 44px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

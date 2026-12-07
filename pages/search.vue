@@ -266,7 +266,7 @@ async function onDetailDeleted(): Promise<void> {
 
 .search-form__input {
     min-width: 0;
-    min-height: 44px;
+    min-height: 36px;
     flex: 1;
     padding: 8px 12px;
     border: 1px solid var(--caomei-color-control-border);
@@ -284,7 +284,7 @@ async function onDetailDeleted(): Promise<void> {
 
 .search-filter {
     display: inline-flex;
-    min-height: 44px;
+    min-height: 36px;
     align-items: center;
     gap: 8px;
     color: var(--caomei-color-text-muted);
@@ -413,6 +413,17 @@ async function onDetailDeleted(): Promise<void> {
 
     .search-form {
         flex-wrap: wrap;
+    }
+}
+
+@media (width <= 767px) {
+    .search-form__input,
+    .search-filter {
+        min-height: 44px;
+    }
+
+    .search-form :deep(.caomei-button) {
+        min-height: 44px;
     }
 }
 </style>

@@ -25,6 +25,7 @@
 - 组件库只用 `caomei-ui`；不引入 PrimeVue / Vant / Element Plus。
 - 覆盖组件样式只用公开 token 与 `:deep()`，不直接改库内部类名布局。
 - 移动端触摸密集区用 `data-density="touch"`；安全区只由最底部固定件承担。
+- 按钮默认 `size="md"`（桌面 36px、移动断点 44px）；不要用 `min-height: 44px` 把桌面按钮放大成 Large，触摸目标只在移动断点提升。
 - 输入框 / 复选框 / 开关边界用 `--caomei-color-control-border`，装饰分隔线才用 `--caomei-color-border`。
 
 ## 4. 数据与校验
