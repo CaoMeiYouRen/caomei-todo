@@ -6,7 +6,7 @@ import { assignTask } from '../../../server/services/ai/assignment'
 import { createArtifact } from '../../../server/services/ai/artifacts'
 import { listReviewQueue } from '../../../server/services/ai/review'
 import { startRun } from '../../../server/services/ai/runs'
-import { completeAssignment, confirmAssignment } from '../../../server/services/ai/state'
+import { completeAssignment, confirmAssignment, failAssignment } from '../../../server/services/ai/state'
 import { createList } from '../../../server/services/lists'
 import { createTask, deleteTask } from '../../../server/services/tasks'
 import { resetEnvCache } from '../../../shared/validation/env'
@@ -112,5 +112,20 @@ describe('待验收队列', () => {
 
         await expect(confirmAssignment(dataSource, 'user-1', task.id))
             .rejects.toMatchObject({ statusCode: 409 })
+    })
+
+    it('失败达到上限后仍可验收与确认', async () => {
+        const { taskId, agent } = await seedAwaitingTask()
+        await dataSource.query('UPDATE tasks SET status = ? WHERE id = ?', ['blocked_on_agent', taskId])
+
+        await failAssignment(dataSource, agent, taskId, '最后一次失败', { maxAttempts: 1 })
+
+        const queue = await listReviewQueue(dataSource, 'user-1')
+        const item = queue.find((entry) => entry.taskId === taskId)
+        expect(item?.lastError).toBe('最后一次失败')
+
+        const confirmed = await confirmAssignment(dataSource, 'user-1', taskId)
+        expect(confirmed.task.status).toBe('done')
+        expect(confirmed.assignment.status).toBe('completed')
     })
 })

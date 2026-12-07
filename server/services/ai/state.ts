@@ -124,6 +124,18 @@ async function selectLatestActiveAssignment(dataSource: DataSource, taskId: stri
     return rows[0] ?? null
 }
 
+async function selectLatestAssignment(dataSource: DataSource, taskId: string): Promise<RetryRow | null> {
+    const rows: RetryRow[] = await dataSource.query(
+        `SELECT id, task_id, agent_id, attempt, snapshot, status, rejection_reason, last_error, next_retry_at, assigned_at, finished_at
+         FROM task_assignments
+         WHERE task_id = ?
+         ORDER BY attempt DESC
+         LIMIT 1`,
+        [taskId],
+    )
+    return rows[0] ?? null
+}
+
 async function selectAssignmentById(dataSource: DataSource, id: string): Promise<RetryRow> {
     const rows: RetryRow[] = await dataSource.query(
         `SELECT id, task_id, agent_id, attempt, snapshot, status, rejection_reason, last_error, next_retry_at, assigned_at, finished_at
@@ -189,7 +201,7 @@ export async function confirmAssignment(
     const task = await selectTaskState(dataSource, ownerId, taskId)
     assertTransition(task.status, 'done', 'human')
 
-    const assignment = await selectLatestActiveAssignment(dataSource, taskId)
+    const assignment = await selectLatestAssignment(dataSource, taskId)
     if (!assignment) {
         throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
     }
@@ -198,7 +210,7 @@ export async function confirmAssignment(
     await dataSource.transaction(async (manager) => {
         await manager.query(
             `UPDATE task_assignments SET status = 'completed', finished_at = ?
-             WHERE id = ? AND status = 'active'`,
+             WHERE id = ?`,
             [now, assignment.id],
         )
         await manager.query(

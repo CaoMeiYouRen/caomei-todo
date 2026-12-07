@@ -41,7 +41,12 @@ export async function listReviewQueue(dataSource: DataSource, ownerId: string): 
                 ), 0) AS cost_usd
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         JOIN task_assignments ta ON ta.task_id = t.id AND ta.status = 'active'
+         JOIN task_assignments ta ON ta.id = (
+             SELECT latest.id FROM task_assignments latest
+             WHERE latest.task_id = t.id
+             ORDER BY latest.attempt DESC
+             LIMIT 1
+         )
          JOIN agents a ON a.id = ta.agent_id
          WHERE l.owner_id = ?
            AND t.status = 'awaiting_human'
