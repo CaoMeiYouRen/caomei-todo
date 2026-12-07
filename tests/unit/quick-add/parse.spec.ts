@@ -88,6 +88,12 @@ describe('快速添加 token 区间', () => {
         expect(parsed.tokens.map((token) => token.type)).toContain('repeat')
     })
 
+    it('不误拆包含「每周」的普通标题', () => {
+        const parsed = parseQuickAdd('每周复盘', { now })
+        expect(parsed.title).toBe('每周复盘')
+        expect(parsed.rrule).toBeNull()
+    })
+
     it('普通标题不产生 token', () => {
         expect(parseQuickAdd('整理资料', { now }).tokens).toEqual([])
     })

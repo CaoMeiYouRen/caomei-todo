@@ -206,7 +206,10 @@ function openTask(taskId: string): void {
     void navigateTo(`/tasks/${taskId}`)
 }
 
+let loadSeq = 0
+
 async function load(): Promise<void> {
+    const seq = ++loadSeq
     loading.value = true
     error.value = ''
     try {
@@ -217,12 +220,20 @@ async function load(): Promise<void> {
                 tz: currentTimeZone(),
             },
         })
+        if (seq !== loadSeq) {
+            return
+        }
         events.value = response.events
     } catch (cause) {
+        if (seq !== loadSeq) {
+            return
+        }
         events.value = []
         error.value = apiErrorMessage(cause)
     } finally {
-        loading.value = false
+        if (seq === loadSeq) {
+            loading.value = false
+        }
     }
 }
 

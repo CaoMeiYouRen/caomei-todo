@@ -143,7 +143,20 @@ function splitCategories(value: string): string[] {
         .filter(Boolean)
 }
 
-function toIso(value: string, params: Record<string, string>, timeZone: string): { iso: string, allDay: boolean } | null {
+function resolveZone(params: Record<string, string>, fallback: string): string {
+    const candidate = params.TZID
+    if (!candidate) {
+        return fallback
+    }
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: candidate })
+        return candidate
+    } catch {
+        return fallback
+    }
+}
+
+function toIso(value: string, params: Record<string, string>, timeZone: string): { iso: string, allDay: boolean, timeZone: string } | null {
     const trimmed = value.trim()
     if (!trimmed) {
         return null
@@ -156,16 +169,18 @@ function toIso(value: string, params: Record<string, string>, timeZone: string):
         return {
             iso: dayjs.tz(`${date} 00:00:00`, timeZone).toISOString(),
             allDay: true,
+            timeZone,
         }
     }
     if (/^\d{8}T\d{6}Z$/i.test(trimmed)) {
         const date = `${trimmed.slice(0, 4)}-${trimmed.slice(4, 6)}-${trimmed.slice(6, 8)}T${trimmed.slice(9, 11)}:${trimmed.slice(11, 13)}:${trimmed.slice(13, 15)}Z`
         const parsed = new Date(date)
-        return Number.isNaN(parsed.valueOf()) ? null : { iso: parsed.toISOString(), allDay: false }
+        return Number.isNaN(parsed.valueOf()) ? null : { iso: parsed.toISOString(), allDay: false, timeZone: 'UTC' }
     }
     if (/^\d{8}T\d{6}$/i.test(trimmed)) {
         const date = `${trimmed.slice(0, 4)}-${trimmed.slice(4, 6)}-${trimmed.slice(6, 8)}T${trimmed.slice(9, 11)}:${trimmed.slice(11, 13)}:${trimmed.slice(13, 15)}`
-        return { iso: dayjs.tz(date, timeZone).toISOString(), allDay: false }
+        const zone = resolveZone(params, timeZone)
+        return { iso: dayjs.tz(date, zone).toISOString(), allDay: false, timeZone: zone }
     }
     return null
 }
@@ -265,7 +280,7 @@ function toTask(properties: IcsProperty[], timeZone: string, issues: IcsParseIss
         summary: unescapeText(summary.value),
         description: first('DESCRIPTION') ? unescapeText(first('DESCRIPTION')!.value) : null,
         dueAt: dueValue?.iso ?? null,
-        dueTz: dueValue ? timeZone : null,
+        dueTz: dueValue ? dueValue.timeZone : null,
         allDay: dueValue?.allDay ?? false,
         rrule: first('RRULE')?.value.replace(/^RRULE:/i, '').trim() || null,
         dtstart: startValue?.iso ?? null,

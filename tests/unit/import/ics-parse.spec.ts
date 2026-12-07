@@ -47,6 +47,12 @@ describe('ICS 解析', () => {
         expect(result.tasks[0]?.completedAt).toBe('2026-12-10T03:00:00.000Z')
     })
 
+    it('支持 DUE 的 TZID 参数', () => {
+        const result = parseIcs('BEGIN:VTODO\nUID:tzid-1\nSUMMARY:纽约时间\nDUE;TZID=America/New_York:20261211T090000\nEND:VTODO')
+        expect(result.tasks[0]?.dueTz).toBe('America/New_York')
+        expect(result.tasks[0]?.dueAt).toBe('2026-12-11T14:00:00.000Z')
+    })
+
     it('展开折行并解析 UTC 时间', () => {
         const text = [
             'BEGIN:VTODO',

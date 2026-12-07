@@ -108,14 +108,16 @@ interface RepeatMatch {
 
 function matchRepeat(text: string): RepeatMatch | null {
     const patterns: Array<[RegExp, string]> = [
-        [/每天|每日/, 'FREQ=DAILY'],
-        [/每周|每星期/, 'FREQ=WEEKLY'],
-        [/每月/, 'FREQ=MONTHLY'],
+        [/(^|\s)(每天|每日)(?=\s|$)/, 'FREQ=DAILY'],
+        [/(^|\s)(每周|每星期)(?=\s|$)/, 'FREQ=WEEKLY'],
+        [/(^|\s)(每月)(?=\s|$)/, 'FREQ=MONTHLY'],
     ]
     for (const [pattern, rrule] of patterns) {
         const match = pattern.exec(text)
-        if (match) {
-            return { key: match[0], index: match.index, length: match[0].length, rrule }
+        const key = match?.[2]
+        if (match && key) {
+            const index = match.index + (match[1]?.length ?? 0)
+            return { key, index, length: key.length, rrule }
         }
     }
     return null
