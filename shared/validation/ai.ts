@@ -14,5 +14,20 @@ export const rejectTaskSchema = z.object({
     reason: z.string().trim().min(1, '驳回原因不能为空').max(2000, '驳回原因最多 2000 个字符'),
 })
 
+export const startRunSchema = z.object({
+    taskId: z.string().trim().min(1, '缺少任务 ID'),
+    model: z.string().trim().max(100, '模型名最多 100 个字符').optional(),
+})
+
+export const updateRunSchema = z.object({
+    model: z.string().trim().max(100, '模型名最多 100 个字符').optional(),
+    tokensIn: z.number().int('输入 tokens 必须为整数').min(0).optional(),
+    tokensOut: z.number().int('输出 tokens 必须为整数').min(0).optional(),
+    status: z.enum(['succeeded', 'failed', 'cancelled']).optional(),
+    lastError: z.string().trim().max(2000, '错误信息最多 2000 个字符').nullable().optional(),
+}).refine((value) => Object.values(value).some((item) => item !== undefined), '至少提供一个字段')
+
 export type AssignTaskInput = z.infer<typeof assignTaskSchema>
 export type RejectTaskInput = z.infer<typeof rejectTaskSchema>
+export type StartRunInput = z.infer<typeof startRunSchema>
+export type UpdateRunInput = z.infer<typeof updateRunSchema>
