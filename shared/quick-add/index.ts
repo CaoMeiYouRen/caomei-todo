@@ -1,9 +1,19 @@
+export type QuickAddTokenType = 'date' | 'time' | 'repeat' | 'tag' | 'important'
+
+export interface QuickAddToken {
+    type: QuickAddTokenType
+    start: number
+    end: number
+}
+
 export interface ParsedQuickAdd {
     title: string
     dueAt: string | null
     dueTz: string | null
+    rrule: string | null
     importance: number | null
     tagNames: string[]
+    tokens: QuickAddToken[]
 }
 
 interface ParseOptions {
@@ -89,6 +99,28 @@ function matchDate(text: string, now: Date): DateMatch | null {
     return null
 }
 
+interface RepeatMatch {
+    key: string
+    index: number
+    length: number
+    rrule: string
+}
+
+function matchRepeat(text: string): RepeatMatch | null {
+    const patterns: Array<[RegExp, string]> = [
+        [/每天|每日/, 'FREQ=DAILY'],
+        [/每周|每星期/, 'FREQ=WEEKLY'],
+        [/每月/, 'FREQ=MONTHLY'],
+    ]
+    for (const [pattern, rrule] of patterns) {
+        const match = pattern.exec(text)
+        if (match) {
+            return { key: match[0], index: match.index, length: match[0].length, rrule }
+        }
+    }
+    return null
+}
+
 interface TimeMatch {
     key: string
     index: number
@@ -98,7 +130,7 @@ interface TimeMatch {
 }
 
 function matchTime(text: string): TimeMatch | null {
-    const pattern = /(上午|早上|中午|下午|晚上)?\s*(\d{1,2})\s*(?:点|:|：)\s*(\d{1,2})?\s*分?/
+    const pattern = /(上午|早上|中午|下午|晚上)?\s*(\d{1,2})\s*(?:点|:|：)(?:\s*(\d{1,2})\s*分?)?/
     const match = pattern.exec(text)
     if (!match) {
         return null
@@ -143,15 +175,26 @@ export function parseQuickAdd(input: string, options: ParseOptions = {}): Parsed
     const original = input.trim()
     const now = options.now ?? new Date()
     const timeZone = options.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+    const tokens: QuickAddToken[] = []
 
     let working = original
     let importance: number | null = null
-    if (/!重要|!高优先级|!important/i.test(working)) {
+    const importantMatch = /!重要|!高优先级|!important/i.exec(original)
+    if (importantMatch) {
         importance = 1
+        tokens.push({ type: 'important', start: importantMatch.index, end: importantMatch.index + importantMatch[0].length })
         working = working.replace(/!重要|!高优先级|!important/gi, ' ')
     }
 
     const tagNames: string[] = []
+    for (const match of original.matchAll(/(?:^|\s)#([^\s#!，。；、]+)/g)) {
+        const name = match[1] ?? ''
+        if (!tagNames.some((item) => item.toLowerCase() === name.toLowerCase())) {
+            tagNames.push(name)
+        }
+        const offset = match[0].startsWith(' ') ? 1 : 0
+        tokens.push({ type: 'tag', start: match.index + offset, end: match.index + match[0].length })
+    }
     working = working.replace(/(?:^|\s)#([^\s#!，。；、]+)/g, (full, name: string) => {
         if (!tagNames.some((item) => item.toLowerCase() === name.toLowerCase())) {
             tagNames.push(name)
@@ -159,8 +202,19 @@ export function parseQuickAdd(input: string, options: ParseOptions = {}): Parsed
         return ' '
     })
 
-    const dateMatch = matchDate(working, now)
-    const timeMatch = matchTime(working)
+    const dateMatch = matchDate(original, now)
+    const timeMatch = matchTime(original)
+    const repeatMatch = matchRepeat(original)
+
+    if (dateMatch) {
+        tokens.push({ type: 'date', start: dateMatch.index, end: dateMatch.index + dateMatch.length })
+    }
+    if (timeMatch) {
+        tokens.push({ type: 'time', start: timeMatch.index, end: timeMatch.index + timeMatch.length })
+    }
+    if (repeatMatch) {
+        tokens.push({ type: 'repeat', start: repeatMatch.index, end: repeatMatch.index + repeatMatch.length })
+    }
 
     let dueAt: string | null = null
     if (dateMatch || timeMatch) {
@@ -176,6 +230,9 @@ export function parseQuickAdd(input: string, options: ParseOptions = {}): Parsed
             working = removeToken(working, timeMatch.key)
         }
     }
+    if (repeatMatch) {
+        working = removeToken(working, repeatMatch.key)
+    }
 
     const title = working
         .replace(/\s+/g, ' ')
@@ -185,8 +242,10 @@ export function parseQuickAdd(input: string, options: ParseOptions = {}): Parsed
         title: title || original,
         dueAt,
         dueTz: dueAt ? timeZone : null,
+        rrule: repeatMatch?.rrule ?? null,
         importance,
         tagNames,
+        tokens: tokens.toSorted((left, right) => left.start - right.start),
     }
 }
 

@@ -1,16 +1,34 @@
 <template>
     <form class="add-task-row" @submit.prevent="submit">
         <span class="add-task-row__plus" aria-hidden="true">＋</span>
-        <input
-            ref="inputRef"
-            v-model="title"
-            class="add-task-row__input"
-            type="text"
-            :placeholder="placeholder"
-            :disabled="saving"
-            maxlength="500"
-            aria-label="新任务标题"
-        >
+        <div class="add-task-row__field">
+            <div
+                v-if="tokens.length"
+                class="add-task-row__highlight"
+                aria-hidden="true"
+                :style="{transform: `translateX(-${highlightOffset}px)`}"
+            >
+                <span
+                    v-for="token in tokens"
+                    :key="`${token.type}-${token.start}`"
+                    :style="{left: `${token.start}ch`}"
+                    class="add-task-row__token"
+                    :class="`add-task-row__token--${token.type}`"
+                >{{ title.slice(token.start, token.end) }}</span>
+            </div>
+            <input
+                ref="inputRef"
+                v-model="title"
+                class="add-task-row__input"
+                type="text"
+                :placeholder="placeholder"
+                :disabled="saving"
+                maxlength="500"
+                aria-label="新任务标题"
+                @keydown="onKeydown"
+                @scroll="onScroll"
+            >
+        </div>
         <CaomeiButton
             v-if="title.trim()"
             type="submit"
@@ -47,15 +65,41 @@ const emit = defineEmits<{
     created: [task: TaskDto]
 }>()
 
+import { currentTimeZone } from '~~/shared/utils/dates'
+
 const { create } = useTasks(() => props.listId)
 const { refresh: refreshTags, create: createTag, findByName, assignToTask } = useTags()
+const { state: quickAddState, refresh: refreshQuickAddSettings } = useQuickAddSettings()
 
 const title = ref('')
+const smartParse = computed(() => quickAddState.value.enabled)
+const parsed = computed(() => smartParse.value ? parseQuickAdd(title.value) : null)
+const tokens = computed(() => parsed.value?.tokens ?? [])
+const highlightOffset = ref(0)
+
+function onScroll(event: Event): void {
+    highlightOffset.value = (event.currentTarget as HTMLInputElement).scrollLeft
+}
+const highlightSegments = computed(() => {
+    const segments: Array<{ start: number, text: string, type?: string }> = []
+    let cursor = 0
+    for (const token of tokens.value) {
+        if (token.start > cursor) {
+            segments.push({ start: cursor, text: title.value.slice(cursor, token.start) })
+        }
+        segments.push({ start: token.start, text: title.value.slice(token.start, token.end), type: token.type })
+        cursor = token.end
+    }
+    if (cursor < title.value.length) {
+        segments.push({ start: cursor, text: title.value.slice(cursor) })
+    }
+    return segments
+})
 const preview = computed(() => {
-    if (!title.value.trim()) {
+    if (!title.value.trim() || !parsed.value) {
         return []
     }
-    return describeQuickAdd(parseQuickAdd(title.value))
+    return describeQuickAdd(parsed.value)
 })
 const saving = ref(false)
 const error = ref('')
@@ -69,18 +113,20 @@ async function submit(): Promise<void> {
     saving.value = true
     error.value = ''
     try {
-        const parsed = parseQuickAdd(value)
+        const result = smartParse.value ? parseQuickAdd(value) : null
         let created = await create({
             ...props.defaults,
-            title: parsed.title,
-            importance: parsed.importance ?? props.defaults?.importance,
-            dueAt: parsed.dueAt ?? props.defaults?.dueAt,
-            dueTz: parsed.dueAt ? parsed.dueTz : props.defaults?.dueTz,
+            title: result?.title ?? value,
+            importance: result?.importance ?? props.defaults?.importance,
+            dueAt: result?.dueAt ?? props.defaults?.dueAt,
+            dueTz: result?.dueAt ? result.dueTz : props.defaults?.dueTz,
+            rrule: result?.rrule ?? props.defaults?.rrule,
+            tz: result?.rrule ? currentTimeZone() : props.defaults?.tz,
         })
-        if (parsed.tagNames.length) {
+        if (result?.tagNames.length) {
             await refreshTags(true)
             const tagIds: string[] = []
-            for (const name of parsed.tagNames) {
+            for (const name of result.tagNames) {
                 let tag = findByName(name)
                 tag ??= await createTag({ name })
                 tagIds.push(tag.id)
@@ -99,6 +145,26 @@ async function submit(): Promise<void> {
     }
 }
 
+function onKeydown(event: KeyboardEvent): void {
+    if (!smartParse.value || event.key !== 'Backspace' || event.isComposing) {
+        return
+    }
+    const input = inputRef.value
+    const caret = input?.selectionStart
+    if (!input || caret === null || caret !== input.selectionEnd) {
+        return
+    }
+    const token = tokens.value.find((item) => item.end === caret)
+    if (!token) {
+        return
+    }
+    event.preventDefault()
+    title.value = title.value.slice(0, token.start) + title.value.slice(token.end)
+    void nextTick(() => {
+        input.setSelectionRange(token.start, token.start)
+    })
+}
+
 function focus(): void {
     inputRef.value?.focus()
 }
@@ -108,6 +174,7 @@ function onFocusRequest(): void {
 }
 
 onMounted(() => {
+    refreshQuickAddSettings()
     window.addEventListener('caomei:focus-add', onFocusRequest)
 })
 
@@ -146,7 +213,47 @@ defineExpose({ focus })
     line-height: 1;
 }
 
+.add-task-row__field {
+    position: relative;
+    min-width: 0;
+    flex: 1;
+}
+
+.add-task-row__highlight {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    padding: 0;
+    color: transparent;
+    font: inherit;
+    line-height: 44px;
+    white-space: pre;
+    pointer-events: none;
+}
+
+.add-task-row__token {
+    border-radius: 4px;
+}
+
+.add-task-row__token--date,
+.add-task-row__token--repeat {
+    background: color-mix(in srgb, var(--caomei-color-primary) 22%, transparent);
+}
+
+.add-task-row__token--time {
+    background: color-mix(in srgb, var(--caomei-color-info, #2563eb) 20%, transparent);
+}
+
+.add-task-row__token--tag {
+    background: color-mix(in srgb, var(--caomei-color-success, #16a34a) 20%, transparent);
+}
+
+.add-task-row__token--important {
+    background: color-mix(in srgb, var(--caomei-color-warning, #d97706) 24%, transparent);
+}
+
 .add-task-row__input {
+    width: 100%;
     min-width: 0;
     min-height: 44px;
     flex: 1;

@@ -183,6 +183,18 @@
             <SettingsNotifications />
         </section>
 
+        <section class="settings-card" aria-label="任务输入">
+            <h2>快速添加</h2>
+            <p>开启后会高亮并识别标题里的日期、时间与重复；关闭后按原始标题保存。</p>
+            <label class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="quickAddEnabled"
+                    @update:model-value="setQuickAddEnabled"
+                />
+                <span>智能识别日期与重复</span>
+            </label>
+        </section>
+
         <section class="settings-card" aria-label="外观">
             <h2>外观</h2>
             <p>主题会立即生效，并保存在当前浏览器。</p>
@@ -234,6 +246,17 @@ const { mode, labels, setMode } = useAppTheme()
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { refresh: refreshTags } = useTags()
+const { state: quickAddState, refresh: refreshQuickAddSettings, setEnabled: setQuickAddEnabledRaw } = useQuickAddSettings()
+
+const quickAddEnabled = computed(() => quickAddState.value.enabled)
+
+function setQuickAddEnabled(value: boolean): void {
+    setQuickAddEnabledRaw(value)
+}
+
+onMounted(() => {
+    refreshQuickAddSettings()
+})
 
 const themeOptions = [
     { label: labels.light, value: 'light' },
@@ -484,6 +507,15 @@ async function importJson(): Promise<void> {
 
 .settings-link:hover {
     background: var(--caomei-color-bg-elevated);
+}
+
+.settings-switch {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 10px;
+    color: var(--caomei-color-text);
+    font-size: 14px;
 }
 
 .settings-check {

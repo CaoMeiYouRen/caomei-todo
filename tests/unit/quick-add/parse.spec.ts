@@ -67,3 +67,28 @@ describe('快速添加解析', () => {
         expect(parsed.title).toBe('明天')
     })
 })
+
+describe('快速添加 token 区间', () => {
+    it('日期、时间、标签与重要各自返回原始区间', () => {
+        const input = '明天下午 3 点 交周报 #工作 !重要'
+        const parsed = parseQuickAdd(input, { now, timeZone: 'Asia/Shanghai' })
+        const slices = parsed.tokens.map((token) => [token.type, input.slice(token.start, token.end)])
+        expect(slices).toEqual([
+            ['date', '明天'],
+            ['time', '下午 3 点'],
+            ['tag', '#工作'],
+            ['important', '!重要'],
+        ])
+    })
+
+    it('识别重复规则并移除 token', () => {
+        const parsed = parseQuickAdd('每周 复盘', { now })
+        expect(parsed.title).toBe('复盘')
+        expect(parsed.rrule).toBe('FREQ=WEEKLY')
+        expect(parsed.tokens.map((token) => token.type)).toContain('repeat')
+    })
+
+    it('普通标题不产生 token', () => {
+        expect(parseQuickAdd('整理资料', { now }).tokens).toEqual([])
+    })
+})

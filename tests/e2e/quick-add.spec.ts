@@ -58,3 +58,44 @@ test('快速添加解析日期、标签与重要', async ({ page }) => {
         }
     }
 })
+
+test('快速添加高亮、退格取消与关闭识别', async ({ page }) => {
+    const suffix = Date.now().toString(36)
+    let listId = ''
+    try {
+        const list = await (await page.request.post('/api/lists', {
+            data: { name: `E2E 高亮 ${suffix}` },
+        })).json() as { id: string }
+        listId = list.id
+
+        await page.goto(`/lists/${listId}`)
+        const input = page.getByLabel('新任务标题')
+
+        await input.fill('交周报 明天')
+        await expect(page.locator('.add-task-row__token--date')).toHaveText('明天')
+        await input.focus()
+        await input.press('Backspace')
+        await expect(input).toHaveValue('交周报 ')
+        await expect(page.locator('.add-task-row__token')).toHaveCount(0)
+
+        await page.evaluate(() => localStorage.setItem('caomei-todo-quick-add', '0'))
+        await page.reload()
+        await input.fill('交周报 明天')
+        await expect(page.locator('.add-task-row__token')).toHaveCount(0)
+        await input.press('Enter')
+        await expect(page.locator('.task-item').filter({ hasText: '交周报 明天' })).toBeVisible()
+
+        const tasks = await (await page.request.get(`/api/lists/${listId}/tasks`)).json() as TaskResponse[]
+        expect(tasks[0]?.title).toBe('交周报 明天')
+        expect(tasks[0]?.dueAt).toBeNull()
+    } finally {
+        await page.evaluate(() => localStorage.removeItem('caomei-todo-quick-add')).catch(() => undefined)
+        if (listId) {
+            const tasks = await (await page.request.get(`/api/lists/${listId}/tasks`)).json() as TaskResponse[]
+            for (const task of tasks) {
+                await page.request.delete(`/api/tasks/${task.id}`)
+            }
+            await page.request.delete(`/api/lists/${listId}`)
+        }
+    }
+})
