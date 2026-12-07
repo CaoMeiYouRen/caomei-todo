@@ -172,10 +172,10 @@ docker compose up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**M0 收口**；剩余真机 / 远端 CI 验收见[当前阶段待办](docs/plan/todo.md)。
-- 中期：M1 核心 CRUD + 离线 + 迁移；M2 提醒；M3 AI + MCP；M4 互操作与打磨；M5 共享与打磨。
-- 未授权候选：见[Backlog](docs/plan/backlog.md)。
-- 已收口阶段：见[待办归档](docs/plan/todo-archive.md)。
+- 当前阶段：**M3 AI + MCP（规划已登记，未开工）**，见[当前阶段待办](docs/plan/todo.md)。
+- 后续：M4 互操作与打磨；M5 共享与打磨。
+- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒（有边界），见[待办归档](docs/plan/todo-archive.md)。
+- 未授权候选与 M2 遗留验证：见[Backlog](docs/plan/backlog.md)。
 
 ## 🤝 贡献
 
