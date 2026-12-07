@@ -2,9 +2,10 @@ import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DataSource } from 'typeorm'
 import { getEnv } from '../../shared/validation/env'
-import { AgentSchema, ListGroupSchema, NotificationChannelSchema, PushSubscriptionSchema, ReminderFireSchema, ReminderSchema, ReminderTestLogSchema, TagSchema, TaskOccurrenceSchema, TaskSchema, TaskStepSchema, TaskTagSchema, TodoListSchema } from './entities'
+import { AgentSchema, ListGroupSchema, NotificationChannelSchema, PushSubscriptionSchema, ReminderFireSchema, ReminderSchema, ReminderTestLogSchema, TagSchema, TaskAssignmentSchema, TaskOccurrenceSchema, TaskSchema, TaskStepSchema, TaskTagSchema, TodoListSchema } from './entities'
 import { AddListSortMode1796900000000 } from './migrations/add-list-sort-mode'
 import { CreateAgentSchema1797800000000 } from './migrations/create-agent-schema'
+import { CreateAssignmentSchema1797900000000 } from './migrations/create-assignment-schema'
 import { AddReminderRetry1797300000000 } from './migrations/add-reminder-retry'
 import { AddTagDeletedAt1797000000000 } from './migrations/add-tag-deleted-at'
 import { CreateChannelSchema1797500000000 } from './migrations/create-channel-schema'
@@ -43,8 +44,8 @@ export function createDataSource(databaseUrl: string): DataSource {
     return new DataSource({
         type: 'better-sqlite3',
         database,
-        entities: [AgentSchema, ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema, ReminderSchema, ReminderFireSchema, PushSubscriptionSchema, NotificationChannelSchema, ReminderTestLogSchema],
-        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000, RebuildNotificationChannels1797700000000, CreateAgentSchema1797800000000],
+        entities: [AgentSchema, TaskAssignmentSchema, ListGroupSchema, TodoListSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema, ReminderSchema, ReminderFireSchema, PushSubscriptionSchema, NotificationChannelSchema, ReminderTestLogSchema],
+        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000, RebuildNotificationChannels1797700000000, CreateAgentSchema1797800000000, CreateAssignmentSchema1797900000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,

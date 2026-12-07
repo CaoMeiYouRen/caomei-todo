@@ -1,4 +1,5 @@
 export { AgentSchema, type Agent, type AgentScope } from './agents'
+export { TaskAssignmentSchema, type TaskAssignment, type AssignmentStatus } from './task-assignments'
 export { NotificationChannelSchema, type NotificationChannel, type NotificationChannelKind } from './channels'
 export { PushSubscriptionSchema, type PushSubscription } from './push'
 export { ListGroupSchema, TodoListSchema, type ListGroup, type TodoList } from './lists'
