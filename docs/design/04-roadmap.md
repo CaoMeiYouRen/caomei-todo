@@ -186,7 +186,9 @@ M5 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 7. M4 互操作与打磨
 
-**目标**：数据能出去，第三方客户端能读；移动与 iOS 体验收口。
+**目标**：数据能出去，第三方客户端能读；日历、体验与移动 Web 收口；性能与视觉基线可复查。
+
+> 2026-12-07 用户裁定：本轮**不做 CalDAV**（留 Backlog B16），**不做 iOS 专项**（M4-A3 留 Backlog B25）；M4-A2 / A3 顺延。其余范围按本表执行。
 
 **范围**
 
@@ -204,7 +206,7 @@ M5 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 **前置门槛**
 
 - **G-M4-1**：Thunderbird 与 Apple 提醒至少一个读通 ICS。
-- **G-M4-2**：iOS 真机主屏可用（V4）。
+- **G-M4-2**：iOS 真机主屏可用（V4）。本轮不做 iOS 专项，顺延 Backlog B25。
 
 **验收**
 
