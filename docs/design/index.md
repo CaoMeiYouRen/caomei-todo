@@ -17,6 +17,8 @@
 | [caomei-ui 评估](./06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
 | [To Do 对标](./07-microsoft-todo-parity.md) | 核心功能盘点、最小替代集 P0、视觉基线 |
 | [UI 设计审计](./08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
+| [壳层评估](./09-shell-evaluation.md) | Tauri / Capacitor 的能力、成本、风险与触发条件 |
+| [性能基线](./10-performance-baseline.md) | 1000 条任务基准、VirtualList 结论与复测方式 |
 
 ## 使用规则
 
