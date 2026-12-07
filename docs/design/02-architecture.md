@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.7 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.8 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -379,6 +379,20 @@ CREATE TABLE audit_log (
   entity_id  TEXT,
   at         TEXT NOT NULL,
   meta       TEXT
+);
+
+CREATE TABLE mcp_requests (
+  id                TEXT PRIMARY KEY,
+  agent_id          TEXT NOT NULL REFERENCES agents(id),
+  tool              TEXT NOT NULL,
+  client_request_id TEXT NOT NULL,
+  request_hash      TEXT NOT NULL,
+  status            TEXT NOT NULL CHECK (status IN ('pending','succeeded','failed')),
+  response          TEXT,
+  last_error        TEXT,
+  created_at        TEXT NOT NULL,
+  finished_at       TEXT,
+  UNIQUE (agent_id, tool, client_request_id)
 );
 ```
 
