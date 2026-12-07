@@ -2,39 +2,72 @@
     <div class="notify-settings">
         <section class="notify-block" aria-label="浏览器推送">
             <h3>浏览器推送</h3>
-            <p>浏览器推送需要 HTTPS；锁屏默认只显示脱敏计数，不显示任务标题。</p>
-            <p v-if="!pushState.supported" class="notify-hint">
-                当前浏览器不支持 Web Push。
+            <p>
+                桌面推送不承诺必达：浏览器退出、系统休眠或离线时会延迟，恢复后补发。
+                重要提醒请配置外部通道作为兜底。浏览器推送需要 HTTPS，锁屏默认只显示脱敏计数，不显示任务标题。
             </p>
-            <template v-else>
-                <p class="notify-hint">
-                    权限：{{ pushState.permission === 'granted' ? '已授权' : pushState.permission === 'denied' ? '已拒绝' : '未授权' }}
-                </p>
-                <div class="notify-actions">
-                    <CaomeiButton
-                        variant="primary"
-                        :loading="pushState.busy"
-                        @click="subscribePush"
-                    >
-                        {{ pushState.subscribed ? '重新订阅' : '启用通知' }}
-                    </CaomeiButton>
-                    <CaomeiButton
-                        v-if="pushState.subscribed"
-                        variant="secondary"
-                        :disabled="pushState.busy"
-                        @click="unsubscribePush"
-                    >
-                        关闭通知
-                    </CaomeiButton>
+            <dl class="notify-status">
+                <div>
+                    <dt>能力</dt>
+                    <dd>{{ detected ? (capability.pushSupported ? '支持 Web Push' : '不支持 Web Push') : '检测中…' }}</dd>
                 </div>
-                <p
-                    v-if="pushState.error"
-                    class="notify-error"
-                    role="alert"
+                <div>
+                    <dt>权限</dt>
+                    <dd>{{ detected ? statusLabel : '检测中…' }}</dd>
+                </div>
+                <div>
+                    <dt>安装</dt>
+                    <dd>{{ detected ? (standalone ? '已安装到桌面' : '浏览器标签页') : '检测中…' }}</dd>
+                </div>
+            </dl>
+            <p v-if="detected && capability.mode === 'unsupported'" class="notify-hint">
+                当前浏览器不支持 Web Push，可改用外部通道接收提醒。
+            </p>
+            <p v-else-if="detected && capability.needsBrowserSettings" class="notify-hint">
+                请在浏览器站点设置中恢复通知权限，然后刷新本页。
+            </p>
+            <p v-else-if="detected && capability.suggestInstall" class="notify-hint">
+                安装到桌面后，后台与锁屏提醒更稳定；未安装时仍可正常使用。
+            </p>
+            <div class="notify-actions">
+                <CaomeiButton
+                    v-if="detected && capability.canSubscribe"
+                    variant="primary"
+                    :loading="pushState.busy"
+                    @click="onSubscribe"
                 >
-                    {{ pushState.error }}
-                </p>
-            </template>
+                    {{ pushState.subscribed ? '重新订阅' : '启用通知' }}
+                </CaomeiButton>
+                <CaomeiButton
+                    v-if="pushState.subscribed"
+                    variant="secondary"
+                    :disabled="pushState.busy"
+                    @click="unsubscribePush"
+                >
+                    关闭通知
+                </CaomeiButton>
+                <CaomeiButton
+                    v-if="detected && capability.suggestInstall && installPrompt"
+                    variant="secondary"
+                    @click="installApp"
+                >
+                    安装到桌面
+                </CaomeiButton>
+            </div>
+            <p
+                v-if="installMessage"
+                class="notify-hint"
+                role="status"
+            >
+                {{ installMessage }}
+            </p>
+            <p
+                v-if="pushState.error"
+                class="notify-error"
+                role="alert"
+            >
+                {{ pushState.error }}
+            </p>
         </section>
 
         <section class="notify-block" aria-label="外部通道">
@@ -189,6 +222,17 @@ const {
     subscribe: subscribePush,
     unsubscribe: unsubscribePush,
 } = usePushSubscription()
+const {
+    capability,
+    statusLabel,
+    detected,
+    standalone,
+    installPrompt,
+    promptInstall,
+    refresh: refreshCapability,
+} = usePushCapability()
+
+const installMessage = ref('')
 
 const channels = ref<NotificationChannelDto[]>([])
 const channelKind = ref<NotificationChannelKind>('feishu')
@@ -322,6 +366,19 @@ async function removeChannel(id: string): Promise<void> {
     }
 }
 
+async function onSubscribe(): Promise<void> {
+    await subscribePush()
+    refreshCapability()
+}
+
+async function installApp(): Promise<void> {
+    installMessage.value = ''
+    const accepted = await promptInstall()
+    standalone.value = accepted || standalone.value
+    installMessage.value = accepted ? '已发起安装，请按浏览器提示完成。' : '已取消安装。'
+    refreshCapability()
+}
+
 async function sendTest(): Promise<void> {
     if (testing.value) {
         return
@@ -379,6 +436,30 @@ onMounted(() => {
 .notify-hint {
     color: var(--caomei-color-text-muted);
     font-size: 13px;
+}
+
+.notify-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+    font-size: 13px;
+}
+
+.notify-status div {
+    display: flex;
+    gap: 6px;
+}
+
+.notify-status dt {
+    color: var(--caomei-color-text-muted);
+}
+
+.notify-status dd {
+    margin: 0;
 }
 
 .notify-success {
