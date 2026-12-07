@@ -4,17 +4,35 @@ import { createDataSource } from '../../../server/database'
 import { createChannel } from '../../../server/services/channels'
 import { createReminder } from '../../../server/services/reminders'
 import type { ReminderFireRow } from '../../../server/services/reminders/types'
-import { createExternalDispatcher } from '../../../server/services/push/external'
+import { createExternalDispatcher, sendTestExternal } from '../../../server/services/push/external'
+import type { NotificationChannelKind } from '../../../shared/types/channels'
 import { resetEnvCache } from '../../../shared/validation/env'
 
 const { sendMock } = vi.hoisted(() => ({ sendMock: vi.fn() }))
 
-vi.mock('push-all-in-one', () => ({
-    Feishu: class { send = sendMock },
-    ServerChanV3: class { send = sendMock },
-    CustomEmail: class { send = sendMock },
-    Ntfy: class { send = sendMock },
-}))
+vi.mock('push-all-in-one', () => {
+    const Channel = class { send = sendMock }
+    return {
+        CustomEmail: Channel,
+        Dingtalk: Channel,
+        Discord: Channel,
+        Feishu: Channel,
+        IGot: Channel,
+        Ntfy: Channel,
+        OneBot: Channel,
+        PushDeer: Channel,
+        PushPlus: Channel,
+        Qmsg: Channel,
+        ServerChanTurbo: Channel,
+        ServerChanV3: Channel,
+        Telegram: Channel,
+        WPush: Channel,
+        WechatApp: Channel,
+        WechatRobot: Channel,
+        WxPusher: Channel,
+        XiZhi: Channel,
+    }
+})
 
 let dataSource: DataSource
 
@@ -107,5 +125,36 @@ describe('外部通道投递', () => {
         const result = await createExternalDispatcher(dataSource)(fire)
         expect(result).toMatchObject({ ok: false, retryable: false })
         expect(sendMock).not.toHaveBeenCalled()
+    })
+
+    it('18 类通道均可通过注册表映射到 push-all-in-one', async () => {
+        const samples: Array<{ kind: NotificationChannelKind, config: Record<string, string | number | boolean> }> = [
+            { kind: 'feishu', config: { FEISHU_APP_ID: 'id', FEISHU_APP_SECRET: 'secret', receive_id_type: 'open_id', receive_id: 'ou' } },
+            { kind: 'dingtalk', config: { DINGTALK_ACCESS_TOKEN: 'token' } },
+            { kind: 'wechat-app', config: { WECHAT_APP_CORPID: 'corp', WECHAT_APP_SECRET: 'secret', WECHAT_APP_AGENTID: 1, touser: '@all' } },
+            { kind: 'wechat-robot', config: { WECHAT_ROBOT_KEY: 'key' } },
+            { kind: 'telegram', config: { TELEGRAM_BOT_TOKEN: 'token', TELEGRAM_CHAT_ID: 1 } },
+            { kind: 'discord', config: { DISCORD_WEBHOOK: 'https://discord.example/webhook' } },
+            { kind: 'serverchan', config: { SERVER_CHAN_V3_SENDKEY: 'sctp1tkey' } },
+            { kind: 'serverchan-turbo', config: { SERVER_CHAN_TURBO_SENDKEY: 'SCTkey' } },
+            { kind: 'ntfy', config: { NTFY_URL: 'https://ntfy.sh', NTFY_TOPIC: 'topic' } },
+            { kind: 'email', config: { EMAIL_TO_ADDRESS: 'a@example.com', EMAIL_AUTH_USER: 'a@example.com', EMAIL_AUTH_PASS: 'pass', EMAIL_HOST: 'smtp.example.com', EMAIL_PORT: 465, EMAIL_SECURE: true } },
+            { kind: 'qmsg', config: { QMSG_KEY: 'key', type: 'send', qq: '123' } },
+            { kind: 'pushplus', config: { PUSH_PLUS_TOKEN: 'token' } },
+            { kind: 'pushdeer', config: { PUSH_DEER_PUSH_KEY: 'key' } },
+            { kind: 'xizhi', config: { XI_ZHI_KEY: 'key' } },
+            { kind: 'igot', config: { I_GOT_KEY: 'key' } },
+            { kind: 'wxpusher', config: { WX_PUSHER_APP_TOKEN: 'token', WX_PUSHER_UID: 'uid' } },
+            { kind: 'onebot', config: { ONE_BOT_BASE_URL: 'https://onebot.example', message_type: 'private', user_id: 123 } },
+            { kind: 'wpush', config: { WPUSH_APIKEY: 'key' } },
+        ]
+        sendMock.mockResolvedValue({ status: 200, statusText: 'OK', data: {} })
+        for (const sample of samples) {
+            await createChannel(dataSource, 'user-1', { kind: sample.kind, enabled: true, config: sample.config })
+            sendMock.mockClear()
+            const result = await sendTestExternal(dataSource, 'user-1', sample.kind)
+            expect(result.ok, sample.kind).toBe(true)
+            expect(sendMock, sample.kind).toHaveBeenCalledTimes(1)
+        }
     })
 })
