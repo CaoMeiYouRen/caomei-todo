@@ -9,7 +9,7 @@
 
 - **G-M2-1**：V10 双实例已有自动化证据；V2 连续 72 小时记录尚未运行。
 - **G-M2-2**：桌面 Chrome 手机端模拟的端到端提醒尚未执行。
-- **G-M2-3**：10 条提醒规则抽查候选已给出，尚未经用户确认。
+- ~~**G-M2-3**：10 条提醒规则抽查候选已给出，尚未经用户确认。~~ 已于 2026-12-07 经用户确认，样本锁定为 S01–S10。
 - **G-M2-5**：外部通道凭据可提供，尚未做真实通道发送。
 - **E1**：与 Vikunja + CalDAV 的退出条件对照尚未执行。
 
@@ -21,7 +21,7 @@
 | --- | --- |
 | `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、156 个单测、构建 |
 | `pnpm test` | 25 个测试文件、156 个用例通过 |
-| `tests/unit/reminders/sample-rules.spec.ts` | 10 条抽查候选全部通过（S01–S10），待用户确认样本集 |
+| `tests/unit/reminders/sample-rules.spec.ts` | 10 条抽查样本全部通过（S01–S10），2026-12-07 经用户确认锁定 |
 | `pnpm test:e2e` | 55 passed / 18 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页覆盖 Chromium / Firefox / mobile-chromium，WebKit 设置页用例跳过 |
 | `pnpm test:visual` | 3 passed；提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗 10 张，设置页 390 / 1440 亮暗 4 张 |
 | `pnpm reminder:soak` 短时烟测 | 通过：preview 实例 + `SOAK_HOURS=0.0002` 得到 1 次 200 与 JSONL 记录；72 小时记录未运行 |
@@ -46,9 +46,9 @@
 | G-M2-1 / V10 | 通过 | 双实例测试：同一 fire 仅一次投递 |
 | G-M2-1 / V2 | 部分 | 短时烟测通过；72 小时记录需要持续运行的实例与 `CRON_SECRET`；`docker-compose.yml` 已含每分钟 cron 容器 |
 | G-M2-2 | 未通过（环境限制） | 已在 Google Chrome 158 + Xvfb 手机视口尝试：通知权限为「已授权」，但 `pushManager.subscribe` 返回 `Registration failed - permission denied`；容器无系统通知服务。保留 opt-in 脚本 `playwright.push.config.ts` 与 `tests/e2e/push-emulation.spec.ts`，需在真实桌面 Chrome 运行 |
-| G-M2-3 | 待确认 | 候选见 [todo §2.1](../plan/todo.md#21-提醒规则抽查候选)；S01–S10 已由 `sample-rules.spec.ts` 自动化，待用户确认样本集 |
+| G-M2-3 | 通过（用户确认） | S01–S10 已由 `sample-rules.spec.ts` 自动化；用户于 2026-12-07 确认全部保留，见 [todo §2.1](../plan/todo.md#21-提醒规则抽查候选) |
 | G-M2-5 | 待执行 | 飞书 / Server 酱 / 邮件 / ntfy 任一真实通道发送 |
-| E1 | 草案 | 对比维度与证据见 [E1 草案](./2026-12-07-m2-exit-review.md)；最终结论需用户真实使用后给出 |
+| E1 | 暂缓 | 用户于 2026-12-07 选择先用 1–2 周再决定；对比维度见 [E1 草案](./2026-12-07-m2-exit-review.md)，复评前不作通过依据 |
 
 ## 5. 已验证能力
 
@@ -71,7 +71,7 @@
 
 ## 7. 下一步
 
-1. 用户确认 10 条提醒规则样本。
+1. ~~用户确认 10 条提醒规则样本。~~ 已完成（2026-12-07）。
 2. 生成 VAPID 与 `ENCRYPTION_KEY`，写入环境变量；在**有系统通知服务的桌面 Chrome**运行 `playwright.push.config.ts`，完成订阅与测试提醒。
 3. 启动部署实例，执行 `pnpm reminder:soak` 并保留 72 小时日志。
 4. 用真实外部通道发送一条测试提醒。
