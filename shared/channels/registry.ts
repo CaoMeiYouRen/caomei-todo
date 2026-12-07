@@ -267,11 +267,27 @@ export function validateChannelConfig(kind: NotificationChannelKind, config: Rec
         if (empty) {
             continue
         }
-        if (field.type === 'number' && typeof value !== 'number' && Number.isNaN(Number(value))) {
+        if (field.type === 'number' && (typeof value === 'boolean' || (typeof value !== 'number' && Number.isNaN(Number(value))))) {
             errors.push(`${field.label} 需要是数字`)
         }
         if (field.type === 'switch' && typeof value !== 'boolean') {
             errors.push(`${field.label} 需要是布尔值`)
+        }
+        if (field.type === 'url' && typeof value === 'string') {
+            try {
+                const url = new URL(value)
+                if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+                    errors.push(`${field.label} 需要是 http(s) 地址`)
+                }
+            } catch {
+                errors.push(`${field.label} 需要是有效地址`)
+            }
+        }
+        if (field.type === 'email' && typeof value === 'string' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+            errors.push(`${field.label} 需要是有效邮箱`)
+        }
+        if (field.type === 'select' && field.options && !field.options.some((option) => String(option.value) === String(value))) {
+            errors.push(`${field.label} 取值无效`)
         }
     }
     if (kind === 'onebot') {
