@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.8 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.9 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -663,8 +663,10 @@ todo ──指派──► blocked_on_agent ──agent 完成──► awaiting
 ### 9.3 成本与预算
 
 - 每次运行写 `ai_runs`；`cost_usd` 由模型单价与 tokens 计算，单价表进配置。
-- agent 月度预算超限：拒绝新指派，已有任务转 `awaiting_human` 并提示。
-- 预算按 agent + 自然月统计；提供月度汇总接口。
+- 内置参考单价表（USD / 1M tokens），`AI_PRICING_JSON` 按模型名覆盖；未知模型明确报错，不按 0 计费。
+- `monthly_budget_usd`：`null` = 不限额，`0` = 禁止，正数 = 每月 USD 上限；预算按 agent + UTC 自然月统计。
+- agent 月度预算超限：拒绝新指派；运行开始前被拦截时，已有任务转 `awaiting_human` 并提示。
+- 提供月度汇总接口。
 
 ### 9.4 MCP server
 
