@@ -1,6 +1,6 @@
 # M2 提醒验收记录
 
-> 版本：v0.9 │ 日期：2026-12-06 │ 阶段：M2 提醒
+> 版本：v0.10 │ 日期：2026-12-07 │ 阶段：M2 提醒
 > 关联：[里程碑 M2](../design/04-roadmap.md#5-m2-提醒) · [当前阶段待办](../plan/todo.md) · [提醒架构](../design/02-architecture.md#7-提醒引擎)
 
 ## 1. 结论
@@ -19,8 +19,8 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、155 个单测、构建 |
-| `pnpm test` | 25 个测试文件、155 个用例通过 |
+| `pnpm check` | 通过：AI 资产、ESLint、Stylelint、Markdown、typecheck、156 个单测、构建 |
+| `pnpm test` | 25 个测试文件、156 个用例通过 |
 | `tests/unit/reminders/sample-rules.spec.ts` | 10 条抽查候选全部通过（S01–S10），待用户确认样本集 |
 | `pnpm test:e2e` | 55 passed / 18 skipped；提醒 CRUD 覆盖 4 个浏览器项目，设置页覆盖 Chromium / Firefox / mobile-chromium，WebKit 设置页用例跳过 |
 | `pnpm test:visual` | 3 passed；提醒卡片 320 / 390 / 768 / 1024 / 1440 亮暗 10 张，设置页 390 / 1440 亮暗 4 张 |
@@ -35,7 +35,7 @@
 | M2-A1 | 未验证 | 待 Chrome 手机端模拟：订阅 → 测试提醒 → 点击打开任务 → ack；真机锁屏与到达率列为 M4 遗留 |
 | M2-A2 | 通过（单元） | `tests/unit/reminders/tick.spec.ts`：已发送 fire 不再扫描；终态不可再 claim |
 | M2-A3 | 通过 | `tests/unit/reminders/dual-instance.spec.ts`：两个独立连接并发，只投递一次；`tick.spec.ts` 并发用例同样通过 |
-| M2-A4 | 通过（单元） | `tests/unit/reminders/reminders-service.spec.ts`：第二通道晚 `escalate_after_seconds`，ack 后取消；`tests/unit/push/external.spec.ts`：4xx 不重试、5xx 可重试 |
+| M2-A4 | 通过（单元） | `tests/unit/reminders/reminders-service.spec.ts`：第二通道晚 `escalate_after_seconds`，ack 后取消；`tests/unit/push/external.spec.ts`：4xx 不重试、5xx 可重试，18 类通道均可分发 |
 | M2-A5 | 部分 | `tests/unit/push/webpush.spec.ts`：payload 不含任务标题；提醒卡片 10 张亮暗视觉基线；尚无锁屏截图 |
 | M2-A6 | 通过（单元） | `tests/unit/push/webpush.spec.ts`：404 删除；连续 5 次失败禁用；`tests/unit/push/subscriptions.spec.ts`：30 天未续订清理 |
 
@@ -55,7 +55,8 @@
 - `reminders` / `reminder_fires` 模型、30 天物化、三类锚点、全天当地 09:00、DST 用例。
 - 内部 tick、`CRON_SECRET`、条件 claim、失败退避、sending 超时回收、90 天清理、30 天订阅清理。
 - Web Push 订阅、独立 `/push/` scope 的 Service Worker、点击打开任务并 ack、404 / 410 清理。
-- 外部通道 AES-256-GCM 密文存储、push-all-in-one 18 类通道（飞书 / 钉钉 / 企业微信 / Telegram / Discord / Server 酱 / 邮件 / ntfy / Qmsg / PushPlus / PushDeer / 息知 / iGot / WxPusher / OneBot / WPush 等）、按通道顺序升级。
+- 外部通道 AES-256-GCM 密文存储、push-all-in-one 18 类通道（飞书 / 钉钉 / 企业微信 / Telegram / Discord / Server 酱 / 邮件 / ntfy / Qmsg / PushPlus / PushDeer / 息知 / iGot / WxPusher / OneBot / WPush 等）、按通道顺序升级；配置校验覆盖必填、数字（拒绝布尔）、URL、邮箱与下拉取值。
+- 重建 `notification_channels` 表时先删除旧索引再重建，迁移测试断言 `idx_channels_user` 仍存在。
 - 任务详情提醒卡片、设置页通道配置、测试提醒与投递记录、每日 `tasks.md` 镜像。
 
 ## 6. 未覆盖边界与残余风险
@@ -75,3 +76,19 @@
 3. 启动部署实例，执行 `pnpm reminder:soak` 并保留 72 小时日志。
 4. 用真实外部通道发送一条测试提醒。
 5. 完成 UI 视觉审计与 E1 对照后，再更新 M2-A1 / M2-A5 与 M2 归档。
+
+## 8. Review Gate
+
+> audit-depth：`standard`（待提交批次全量 + 高风险区域定点核查）
+
+**结论：待提交批次 Pass；M2 阶段整体仍不通过（受 §4 门禁约束）。**
+
+- 范围：`server/database/migrations/rebuild-notification-channels.ts`、`shared/channels/registry.ts`、`tests/unit/database/migrations.spec.ts`、`tests/unit/push/external.spec.ts`、`pages/settings.vue`、`components/reminder-card.vue`。
+- 已核查：18 类通道映射逐项对照 `push-all-in-one@4.7.3` 类型定义；测试发送接口要求登录并按用户查询通道；Zod 限定配置值为 string / number / boolean；迁移重建后 `idx_channels_user` 索引保持，表结构与原表一致。
+- 发现与处理：
+  - blocker：无。
+  - warning：迁移重建表前未删除同名索引，SQLite 会因索引名冲突失败 → 已补 `DROP INDEX IF EXISTS` 并加断言。
+  - warning：提醒卡片样式与 caomei-ui 同特异性、依赖加载顺序 → 已提高选择器特异性，见 UI-M2-9。
+  - warning：`down()` 为空操作，回滚不会恢复旧 CHECK；已在代码注释说明，回滚前应使用备份。
+  - suggest：18 类通道单测为 mock 级分发冒烟，未逐类断言构造参数；后续可补。
+- 复查基线：上述 6 个文件 + `pnpm check` + `pnpm test:visual` + `pnpm test:e2e` 全绿。
