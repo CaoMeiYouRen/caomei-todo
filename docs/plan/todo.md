@@ -146,7 +146,7 @@
 #### M3.3.3 月度汇总与预算拦截（P0）
 
 - 目标：按 agent + 自然月汇总 tokens / cost；新指派与运行前检查预算。
-- 验收：汇总与明细一致；超预算拒绝新指派；进行中任务转 `awaiting_human`；`null` = 不限额、`0` = 禁止（以 G-M3-2 最终口径为准）。
+- 验收：汇总与明细一致；超预算拒绝新指派；进行中任务转 `awaiting_human`；预算语义按 G-M3-2 最终口径（当前候选：`null` = 不限额、`0` = 禁止）。
 - 交付物：`server/services/ai/cost.ts`、`GET /api/agents/:id/usage`、测试。
 - 依赖：M3.3.1 / M3.3.2。
 
