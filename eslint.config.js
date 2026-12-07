@@ -3,7 +3,7 @@ import cmyrConfig from 'eslint-config-cmyr/nuxt'
 import withNuxt from './.nuxt/eslint.config.mjs'
 
 export default withNuxt(
-    { ignores: ['artifacts/**', 'test-results/**', 'playwright-report/**'] },
+    { ignores: ['artifacts/**', 'test-results/**', 'playwright-report/**', '.tmp/**', 'packages/*/dist/**'] },
     cmyrConfig,
     {
         rules: {
