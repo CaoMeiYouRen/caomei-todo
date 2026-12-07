@@ -27,7 +27,7 @@ describe('createDataSource 迁移', () => {
 
         const tables = (await first.query('SELECT name FROM sqlite_master WHERE type = \'table\''))
             .map((row: { name: string }) => row.name)
-        for (const table of ['list_groups', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires', 'push_subscriptions', 'notification_channels', 'reminder_test_logs']) {
+        for (const table of ['list_groups', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires', 'push_subscriptions', 'notification_channels', 'reminder_test_logs', 'agents']) {
             expect(tables).toContain(table)
         }
         const firstRuns = await first.query('SELECT name FROM migrations ORDER BY id')
@@ -43,6 +43,35 @@ describe('createDataSource 迁移', () => {
         await second.destroy()
 
         expect(secondRuns).toEqual(firstRuns)
+    })
+
+    it('agents 表 token_hash 唯一并提供 owner 索引', async () => {
+        const database = await createTempDatabase()
+        const dataSource = createDataSource(`sqlite://${database}`)
+        await dataSource.initialize()
+        await dataSource.query('CREATE TABLE "user" ("id" text PRIMARY KEY NOT NULL)')
+        await dataSource.runMigrations()
+
+        const now = new Date().toISOString()
+        await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-1'])
+        await dataSource.query(
+            `INSERT INTO agents (id, owner_id, name, token_hash, scopes, monthly_budget_usd, enabled, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, NULL, 1, ?, ?)`,
+            ['agent-1', 'user-1', '调研助手', 'hash-1', '["tasks:read"]', now, now],
+        )
+
+        await expect(dataSource.query(
+            `INSERT INTO agents (id, owner_id, name, token_hash, scopes, enabled, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+            ['agent-2', 'user-1', '重复 token', 'hash-1', '[]', now, now],
+        )).rejects.toThrow()
+
+        const indexes = (await dataSource.query('PRAGMA index_list(\'agents\')'))
+            .map((row: { name: string }) => row.name)
+        expect(indexes).toContain('uq_agents_token_hash')
+        expect(indexes).toContain('idx_agents_owner')
+
+        await dataSource.destroy()
     })
 
     it('foreign_keys 生效，非法 list 引用被拒绝', async () => {
