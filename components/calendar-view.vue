@@ -90,10 +90,12 @@
                     <li
                         v-for="event in eventsByDay.get(day) ?? []"
                         :key="event.id"
-                        class="week-event"
+                        class="week-day__item"
                     >
-                        <span class="week-event__time">{{ eventTime(event) }}</span>
-                        <span class="week-event__title">{{ event.title }}</span>
+                        <CalendarEvent
+                            :event="event"
+                            @open="openTask"
+                        />
                     </li>
                     <li
                         v-if="!(eventsByDay.get(day) ?? []).length"
@@ -124,9 +126,13 @@
                     <li
                         v-for="event in (eventsByDay.get(day) ?? []).slice(0, 3)"
                         :key="event.id"
-                        class="month-event"
+                        class="month-day__item"
                     >
-                        {{ event.title }}
+                        <CalendarEvent
+                            :event="event"
+                            compact
+                            @open="openTask"
+                        />
                     </li>
                     <li
                         v-if="(eventsByDay.get(day) ?? []).length > 3"
@@ -193,15 +199,8 @@ const eventsByDay = computed(() => {
     return grouped
 })
 
-function eventTime(event: CalendarEventDto): string {
-    if (event.allDay) {
-        return '全天'
-    }
-    if (event.kind === 'marker') {
-        return 'AI'
-    }
-    const date = new Date(event.start)
-    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+function openTask(taskId: string): void {
+    void navigateTo(`/tasks/${taskId}`)
 }
 
 async function load(): Promise<void> {
@@ -379,7 +378,8 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
 }
 
 .week-day__events,
-.month-day__events {
+.month-day__events,
+.month-day__item {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -388,25 +388,9 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
     list-style: none;
 }
 
-.week-event {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 1px;
-    padding: 4px 6px;
-    border-radius: var(--caomei-radius-sm);
-    background: var(--caomei-color-bg-elevated);
-    font-size: 12px;
-}
-
-.week-event__time {
+.month-day__more {
     color: var(--caomei-color-text-muted);
     font-size: 11px;
-}
-
-.week-event__title {
-    overflow-wrap: anywhere;
-    line-height: 1.35;
 }
 
 .week-day__empty {
@@ -451,19 +435,6 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
     text-align: center;
 }
 
-.month-event {
-    overflow: hidden;
-    font-size: 11px;
-    line-height: 1.4;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.month-day__more {
-    color: var(--caomei-color-text-muted);
-    font-size: 11px;
-}
-
 @media (width <= 767px) {
     .calendar-page {
         padding: 12px 8px calc(88px + var(--caomei-safe-area-bottom));
@@ -499,17 +470,7 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
         flex: 1;
     }
 
-    .week-event {
-        flex-direction: row;
-        align-items: baseline;
-        gap: 8px;
-    }
-
-    .week-event__time {
-        flex: 0 0 auto;
-    }
-
-    .month-grid {
+            .month-grid {
         grid-template-columns: repeat(7, minmax(0, 1fr));
     }
 
@@ -521,16 +482,6 @@ useHead(() => ({ title: `日历 · caomei-todo` }))
     .month-day__events {
         flex-flow: row wrap;
         gap: 3px;
-    }
-
-    .month-event {
-        width: 6px;
-        height: 6px;
-        overflow: hidden;
-        border-radius: 50%;
-        background: var(--caomei-color-primary);
-        color: transparent;
-        font-size: 0;
     }
 }
 </style>
