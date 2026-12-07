@@ -31,6 +31,9 @@ describe('createDataSource 迁移', () => {
             expect(tables).toContain(table)
         }
         const firstRuns = await first.query('SELECT name FROM migrations ORDER BY id')
+        const channelIndexes = (await first.query('PRAGMA index_list(\'notification_channels\')'))
+            .map((row: { name: string }) => row.name)
+        expect(channelIndexes).toContain('idx_channels_user')
         await first.destroy()
 
         const second = createDataSource(`sqlite://${database}`)

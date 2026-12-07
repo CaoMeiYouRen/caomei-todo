@@ -10,6 +10,7 @@ export class RebuildNotificationChannels1797700000000 implements MigrationInterf
 
     async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query('ALTER TABLE "notification_channels" RENAME TO "notification_channels_old"')
+        await queryRunner.query('DROP INDEX IF EXISTS "idx_channels_user"')
         await queryRunner.query(`
             CREATE TABLE "notification_channels" (
                 "id" text PRIMARY KEY NOT NULL,
