@@ -202,6 +202,19 @@ describe('列表邀请码', () => {
         expect(invites[0]?.usedAt).not.toBeNull()
     })
 
+    it('同一用户并发兑换两个不同邀请码不会返回 500', async () => {
+        const list = await createList(dataSource, 'user-1', { name: '并发不同码' })
+        const first = await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        const second = await createListInvite(dataSource, 'user-1', list.id, { role: 'editor' })
+
+        const results = await Promise.allSettled([
+            redeemListInvite(dataSource, 'user-2', first.code),
+            redeemListInvite(dataSource, 'user-2', second.code),
+        ])
+        expect(results.filter((result) => result.status === 'rejected')).toHaveLength(0)
+        await expect(resolveListRole(dataSource, 'user-2', list.id)).resolves.toMatch(/viewer|editor/)
+    })
+
     it('未使用邀请码达到上限后拒绝创建，错误带稳定 code', async () => {
         const list = await createList(dataSource, 'user-1', { name: '上限' })
         for (let index = 0; index < 10; index += 1) {
