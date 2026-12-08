@@ -6,6 +6,7 @@ import type { AssignmentStatus } from '../../database/entities/task-assignments'
 import { uuidv7 } from '../../utils/id'
 import { getTask } from '../tasks'
 import { logChange } from '../sync/change-log'
+import { recordShareTaskEvent } from '../share-notifications'
 
 export type TransitionActor = 'human' | 'agent' | 'system'
 
@@ -25,6 +26,7 @@ const HUMAN_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
 
 interface TaskStateRow {
     id: string
+    list_id: string
     status: TaskStatus
     assignee_type: string | null
     assignee_id: string | null
@@ -99,7 +101,7 @@ function mapAssignment(row: RetryRow): TaskAssignmentDto {
 
 async function selectTaskState(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskStateRow> {
     const rows: TaskStateRow[] = await dataSource.query(
-        `SELECT t.id, t.status, t.assignee_type, t.assignee_id
+        `SELECT t.id, t.list_id, t.status, t.assignee_type, t.assignee_id
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
          WHERE t.id = ? AND l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
@@ -221,6 +223,12 @@ export async function confirmAssignment(
         )
     })
     await logTaskUpdate(dataSource, ownerId, taskId)
+    await recordShareTaskEvent(dataSource, {
+        listId: task.list_id,
+        taskId,
+        actorId: ownerId,
+        action: 'complete',
+    })
 
     const refreshedTask = await getTask(dataSource, ownerId, taskId)
     const refreshedAssignment = await selectAssignmentById(dataSource, assignment.id)

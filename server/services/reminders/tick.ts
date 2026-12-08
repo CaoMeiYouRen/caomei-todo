@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm'
 import { writeDailyMirror } from '../export/markdown'
 import { purgeListInvites } from '../lists/invites'
+import { runShareNotificationTick } from '../share-notifications'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
@@ -24,6 +25,7 @@ export interface ReminderTickResult {
     cleaned: number
     recovered: number
     invitesPurged: number
+    shareNotified: number
 }
 
 let lastTickAt: string | null = null
@@ -218,6 +220,12 @@ export async function runReminderTick(
         console.warn('[invite-purge] 清理失败', error instanceof Error ? error.message : error)
         invitesPurged = 0
     }
+    let shareNotified = 0
+    try {
+        shareNotified = (await runShareNotificationTick(dataSource, now)).sent
+    } catch (error) {
+        console.warn('[share-notification] 聚合失败', error instanceof Error ? error.message : error)
+    }
     return {
         materialized,
         scanned: due.length,
@@ -227,5 +235,6 @@ export async function runReminderTick(
         cleaned: cleanup.deleted + cleanup.skipped + staleSubscriptions,
         recovered,
         invitesPurged,
+        shareNotified,
     }
 }

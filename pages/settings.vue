@@ -209,6 +209,17 @@
         <section class="settings-card" aria-label="通知">
             <h2>通知</h2>
             <SettingsNotifications />
+            <label class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="shareNotifyEnabled"
+                    :disabled="shareNotifySaving"
+                    @update:model-value="setShareNotifyEnabled"
+                />
+                <span>共享列表变更通知（5 分钟聚合，不含任务正文）</span>
+            </label>
+            <p class="settings-hint">
+                他人创建、完成或删除共享任务时，经现有推送通道提醒相关成员；可随时关闭。
+            </p>
         </section>
 
         <section class="settings-card" aria-label="任务输入">
@@ -287,6 +298,7 @@ function setQuickAddEnabled(value: boolean): void {
 
 onMounted(() => {
     refreshQuickAddSettings()
+    void loadShareNotifyPreference()
 })
 
 const themeOptions = [
@@ -298,6 +310,34 @@ const themeOptions = [
 function changeTheme(value: string | number | null | undefined): void {
     if (value === 'light' || value === 'dark' || value === 'auto') {
         setMode(value)
+    }
+}
+
+const shareNotifyEnabled = ref(true)
+const shareNotifySaving = ref(false)
+
+async function loadShareNotifyPreference(): Promise<void> {
+    try {
+        const result = await requestFetch<{ enabled: boolean }>('/api/settings/share-notifications')
+        shareNotifyEnabled.value = result.enabled
+    } catch {
+        shareNotifyEnabled.value = true
+    }
+}
+
+async function setShareNotifyEnabled(value: boolean | number): Promise<void> {
+    const enabled = Boolean(value)
+    shareNotifySaving.value = true
+    shareNotifyEnabled.value = enabled
+    try {
+        await requestFetch('/api/settings/share-notifications', {
+            method: 'PUT',
+            body: { enabled },
+        })
+    } catch {
+        shareNotifyEnabled.value = !enabled
+    } finally {
+        shareNotifySaving.value = false
     }
 }
 

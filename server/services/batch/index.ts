@@ -4,6 +4,7 @@ import type { BatchTasksInput } from '../../../shared/validation/batch'
 import { logChange } from '../sync/change-log'
 import { materializeRemindersForTasks } from '../reminders/materialize'
 import { editorListParams, editorListSql } from '../lists/access'
+import { recordShareTaskEvent } from '../share-notifications'
 
 function badRequest(message: string): never {
     throw createError({ statusCode: 400, statusMessage: message })
@@ -120,6 +121,20 @@ export async function batchTasks(
             op: input.action === 'delete' ? 'delete' : 'update',
             actorId: ownerId,
         })
+    }
+    if (input.action === 'complete' || input.action === 'delete') {
+        const listRows: Array<{ id: string, list_id: string }> = await dataSource.query(
+            `SELECT id, list_id FROM tasks WHERE id IN (${placeholders})`,
+            input.taskIds,
+        )
+        for (const row of listRows) {
+            await recordShareTaskEvent(dataSource, {
+                listId: row.list_id,
+                taskId: row.id,
+                actorId: ownerId,
+                action: input.action,
+            })
+        }
     }
     await materializeRemindersForTasks(dataSource, input.taskIds)
 

@@ -6,6 +6,7 @@ import type { TagDto } from '../../../shared/types/tags'
 import { uuidv7 } from '../../utils/id'
 import { listTagsForTasks } from '../tags'
 import { logChange } from '../sync/change-log'
+import { recordShareTaskEvent } from '../share-notifications'
 import { assertListAccess, getStepAccess, getTaskAccess } from '../lists/access'
 import { resolveListRole } from '../lists/permissions'
 import { materializeRemindersForTask } from '../reminders/materialize'
@@ -297,6 +298,12 @@ export async function createTask(
         payload: created,
     })
     await materializeRemindersForTask(dataSource, id)
+    await recordShareTaskEvent(dataSource, {
+        listId,
+        taskId: id,
+        actorId: userId,
+        action: 'create',
+    })
     return created
 }
 
@@ -525,11 +532,19 @@ export async function updateTask(
         payload: updated,
     })
     await materializeRemindersForTask(dataSource, taskId)
+    if (input.status === 'done' && existing.status !== 'done') {
+        await recordShareTaskEvent(dataSource, {
+            listId: existing.list_id,
+            taskId,
+            actorId: userId,
+            action: 'complete',
+        })
+    }
     return updated
 }
 
 export async function deleteTask(dataSource: DataSource, userId: string, taskId: string): Promise<void> {
-    await getTaskAccess(dataSource, userId, taskId, 'editor')
+    const { listId } = await getTaskAccess(dataSource, userId, taskId, 'editor')
     const now = nowIso()
     await dataSource.query(
         `UPDATE tasks SET deleted_at = ?, updated_at = ?, version = version + 1
@@ -538,6 +553,12 @@ export async function deleteTask(dataSource: DataSource, userId: string, taskId:
     )
     await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'delete', actorId: userId })
     await materializeRemindersForTask(dataSource, taskId)
+    await recordShareTaskEvent(dataSource, {
+        listId,
+        taskId,
+        actorId: userId,
+        action: 'delete',
+    })
 }
 
 export async function restoreTask(dataSource: DataSource, userId: string, taskId: string): Promise<TaskDto> {

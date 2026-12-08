@@ -138,7 +138,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await ownerPage.setViewportSize({ width: 1440, height: 900 })
     await ownerPage.goto(`/lists/${list.id}`)
     await ownerPage.getByRole('button', { name: '共享', exact: true }).first().click()
-    await expect(ownerPage.getByRole('dialog').getByText('成员')).toBeVisible()
+    await expect(ownerPage.getByRole('dialog').getByRole('heading', { name: '成员' })).toBeVisible()
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-1440-light.png` })
     await ownerPage.emulateMedia({ colorScheme: 'dark' })
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-1440-dark.png` })
@@ -146,6 +146,34 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await ownerPage.setViewportSize({ width: 390, height: 844 })
     await ownerPage.emulateMedia({ colorScheme: 'light' })
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-390-light.png` })
+
+    await ownerPage.goto('/settings')
+    const notifyLabel = ownerPage.getByText('共享列表变更通知（5 分钟聚合，不含任务正文）')
+    const notifyControl = ownerPage.locator('label.settings-switch')
+        .filter({ hasText: '共享列表变更通知' })
+        .locator('button, input')
+        .first()
+    const preferenceBefore = await (await owner.request.get('/api/settings/share-notifications')).json() as { enabled: boolean }
+    await notifyLabel.scrollIntoViewIfNeeded()
+    await notifyControl.click()
+    await expect.poll(async () => {
+        const current = await (await owner.request.get('/api/settings/share-notifications')).json() as { enabled: boolean }
+        return current.enabled
+    }).toBe(!preferenceBefore.enabled)
+    await notifyControl.click()
+    await expect.poll(async () => {
+        const current = await (await owner.request.get('/api/settings/share-notifications')).json() as { enabled: boolean }
+        return current.enabled
+    }).toBe(preferenceBefore.enabled)
+
+    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const) {
+        await ownerPage.setViewportSize({ width, height })
+        for (const scheme of ['light', 'dark'] as const) {
+            await ownerPage.emulateMedia({ colorScheme: scheme })
+            await notifyLabel.scrollIntoViewIfNeeded()
+            await ownerPage.screenshot({ path: `${screenshotDir}/settings-share-notify-${width}-${scheme}.png` })
+        }
+    }
 
     await Promise.all([owner.close(), member.close(), outsider.close()])
 })

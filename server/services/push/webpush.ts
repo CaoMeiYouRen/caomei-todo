@@ -92,6 +92,23 @@ export function createWebPushDispatcher(dataSource: DataSource): FireDispatcher 
     }
 }
 
+/**
+ * 共享变更通知：只含列表名与条数，不含任务正文。
+ */
+export async function sendSharePushToUser(
+    dataSource: DataSource,
+    userId: string,
+    input: { listId: string, listName: string, count: number },
+): Promise<DispatchResult> {
+    const payload = JSON.stringify({
+        title: '共享列表有更新',
+        body: `${input.listName} 有 ${input.count} 条更新`,
+        tag: `share-${input.listId}`,
+        data: { url: `/lists/${input.listId}` },
+    })
+    return sendPayloadToSubscriptions(dataSource, userId, payload)
+}
+
 export async function sendTestWebPush(dataSource: DataSource, userId: string): Promise<DispatchResult> {
     const payload = JSON.stringify({
         title: '测试提醒',

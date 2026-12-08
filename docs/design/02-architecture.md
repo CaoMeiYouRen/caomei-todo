@@ -329,6 +329,34 @@ CREATE TABLE reminder_test_logs (
 );
 ```
 
+### 5.3.1 共享变更通知
+
+```sql
+CREATE TABLE user_preferences (
+  user_id    TEXT NOT NULL REFERENCES "user"(id),
+  key        TEXT NOT NULL,
+  value      TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, key)
+);
+
+CREATE TABLE share_notification_events (
+  id           TEXT PRIMARY KEY,
+  recipient_id TEXT NOT NULL REFERENCES "user"(id),
+  list_id      TEXT NOT NULL REFERENCES lists(id),
+  task_id      TEXT NOT NULL,
+  actor_id     TEXT NOT NULL,
+  action       TEXT NOT NULL CHECK (action IN ('create','complete','delete')),
+  created_at   TEXT NOT NULL,
+  sent_at      TEXT,
+  attempts     INTEGER NOT NULL DEFAULT 0
+);
+```
+
+- 他人对共享任务的 create / complete / delete 为每位已开启通知的成员写事件；自己操作不通知，未开启通知的成员不落事件。
+- tick 每 5 分钟聚合一次：同一成员同一列表合并为一条“列表有 N 条更新”，正文不含任务标题；发送失败累计 attempts，3 次后放弃并留告警。
+- 默认开启；偏好存 `user_preferences.share_notifications`，设置页可关闭。通道复用 Web Push；外部通道留后续条目。发送前按事件 ID 条件更新 `sent_at` 抢占，终态事件保留 30 天后清理；聚合索引 `(sent_at, created_at)`。
+
 ### 5.4 AI 与审计
 
 ```sql
