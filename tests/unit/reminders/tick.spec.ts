@@ -48,6 +48,30 @@ afterEach(async () => {
 })
 
 describe('提醒 tick', () => {
+    it('顺带物理清理保留期外的回收站数据', async () => {
+        await dataSource.query(
+            `INSERT INTO tasks (id, list_id, title, created_at, updated_at, deleted_at)
+             VALUES ('task-old', 'list-1', '旧任务', ?, ?, ?)`,
+            ['2000-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z', '2000-01-02T00:00:00.000Z'],
+        )
+        const result = await runReminderTick(dataSource, { dispatcher: async () => ({ ok: true }) })
+        expect(result.trashPurged).toBe(1)
+        const rows: Array<{ id: string }> = await dataSource.query('SELECT id FROM tasks')
+        expect(rows.map((row) => row.id)).toEqual(['task-1'])
+        const audits: Array<{ actor_type: string, action: string }> = await dataSource.query(
+            'SELECT actor_type, action FROM audit_log WHERE action = \'trash_purge\'',
+        )
+        expect(audits).toHaveLength(1)
+        expect(audits[0]?.actor_type).toBe('system')
+
+        await runReminderTick(dataSource, { dispatcher: async () => ({ ok: true }) })
+        const after: Array<{ action: string }> = await dataSource.query(
+            'SELECT action FROM audit_log WHERE action = ?',
+            ['trash_purge'],
+        )
+        expect(after).toHaveLength(1)
+    })
+
     it('顺带清理保留期外的软删除附件索引', async () => {
         await dataSource.query(
             `INSERT INTO attachments (id, task_id, filename, mime, size, storage_key, created_at, deleted_at)

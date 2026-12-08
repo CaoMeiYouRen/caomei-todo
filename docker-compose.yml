@@ -22,6 +22,8 @@ services:
       # 固定绝对路径，避免 .env 中本地开发相对路径在容器内解析到 /app/data
       ATTACHMENTS_DIR: /data/attachments
       ARTIFACTS_DIR: /data/artifacts
+      ATTACHMENT_RETENTION_DAYS: ${ATTACHMENT_RETENTION_DAYS:-30}
+      TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-30}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:

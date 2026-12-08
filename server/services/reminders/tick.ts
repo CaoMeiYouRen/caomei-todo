@@ -3,6 +3,8 @@ import { writeDailyMirror } from '../export/markdown'
 import { purgeListInvites } from '../lists/invites'
 import { runShareNotificationTick } from '../share-notifications'
 import { cleanupExpiredAttachments } from '../attachments/cleanup'
+import { purgeExpiredTrash } from '../trash/cleanup'
+import { safeRecord } from '../ai/audit'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
@@ -28,6 +30,7 @@ export interface ReminderTickResult {
     invitesPurged: number
     shareNotified: number
     attachmentsPurged: number
+    trashPurged: number
 }
 
 let lastTickAt: string | null = null
@@ -235,6 +238,33 @@ export async function runReminderTick(
     } catch (error) {
         console.warn('[attachment-cleanup] 清理失败', error instanceof Error ? error.message : error)
     }
+    let trashPurged = 0
+    try {
+        const purged = await purgeExpiredTrash(dataSource, now)
+        trashPurged = purged.tasks + purged.lists + purged.groups + purged.tags + purged.steps
+        const total = purged.tasks + purged.lists + purged.groups + purged.tags + purged.steps
+        if (total > 0) {
+            await safeRecord(dataSource, {
+                actorType: 'system',
+                actorId: null,
+                action: 'trash_purge',
+                entity: 'maintenance',
+                entityId: null,
+                meta: {
+                    cutoff: purged.cutoff,
+                    retentionDays: purged.retentionDays,
+                    tasks: purged.tasks,
+                    cascadedTasks: purged.cascadedTasks,
+                    lists: purged.lists,
+                    groups: purged.groups,
+                    tags: purged.tags,
+                    steps: purged.steps,
+                },
+            })
+        }
+    } catch (error) {
+        console.warn('[trash-cleanup] 清理失败', error instanceof Error ? error.message : error)
+    }
     return {
         materialized,
         scanned: due.length,
@@ -246,5 +276,6 @@ export async function runReminderTick(
         invitesPurged,
         shareNotified,
         attachmentsPurged,
+        trashPurged,
     }
 }
