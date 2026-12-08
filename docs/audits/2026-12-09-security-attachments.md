@@ -1,11 +1,11 @@
 # 任务附件安全专项审计（存储与 API）
 
-> 日期：2026-12-09 │ 范围：`attachments` 表、`ATTACHMENTS_DIR` 本地存储、上传 / 下载 / 删除 API、任务级鉴权
+> 日期：2026-12-09 │ 范围：`attachments` 表、`ATTACHMENTS_DIR` 本地存储、上传 / 下载 / 删除 API、任务级鉴权、30 天清理与备份
 > 项目等级：`normal` / `externalExposure=public`；本记录为文件写入与下载路径的专项审计。
 
 ## 1. 结论
 
-- 结论：**Pass**（服务层；无 blocker；备份与物理清理留 M5.3.3）。
+- 结论：**Pass**（服务层；无 blocker；备份与清理已验证，跨机器恢复未演练）。
 
 ## 2. audit-depth 与覆盖矩阵
 
@@ -29,8 +29,9 @@
 | F1 | `readAttachment` | 下载路径不能越出附件目录 | 初版未做 resolve 校验 | 穿越单测 | resolve + 前缀校验 | fixed（verified） |
 | F2 | 上传校验 | 大小与 MIME 白名单生效 | 已校验 | 超限 / HTML 单测 | — | fixed（verified） |
 | F3 | 文件与索引一致性 | 索引失败不遗留裸文件；日志失败不阻断响应 | 索引失败 unlink；日志失败仅告警 | 代码路径 | — | fixed |
-| F4 | 磁盘占用 | 软删除文件按保留期清理 | 当前只软删除，清理在 M5.3.3 / M5.5.1 | 代码 | 维护任务清理 | deferred（复查条件：M5.3.3） |
+| F4 | 磁盘占用 | 软删除文件按保留期清理，孤儿文件可回收 | tick 每轮最多 200 条；非 ENOENT 失败保留索引；孤儿文件按 storage_key 形态与 mtime 清理 | 单测「非 ENOENT 删除失败时保留索引；孤儿文件超过保留期才清理」、tick 用例 | — | fixed（verified） |
 | F5 | 下载字节 | 大文件内存读取可接受 | 20MB 上限下整块读入 | 代码 | 后续可改流式 | deferred（复查条件：上限调整时） |
+| F6 | 备份完整性 | 备份可恢复且计数一致 | `VACUUM INTO` + 附件目录 + manifest（dbRows / 文件数 / integrity_check）；重复目标与源=目标被拒绝 | 单测「备份包含数据库、附件文件与清单，重复目标与源相同被拒绝，恢复计数一致」与失败注入用例 | — | fixed（verified） |
 
 ## 4. 关键实测值
 
@@ -39,14 +40,14 @@
 
 ## 5. 未覆盖边界与残余风险
 
-- 真实 HTTP multipart 上传 / 下载 / 删除已由 e2e 覆盖（owner、viewer 403、非成员 404、响应头、软删除后 404）；浏览器 UI 上传留 M5.3.2。
+- 真实 HTTP multipart 上传 / 下载 / 删除已由 e2e 覆盖（owner、viewer 403、非成员 404、响应头、软删除后 404）；浏览器 UI 上传已由 M5.3.2 e2e 覆盖。
 - 未在真实 Docker 容器内重启验证卷持久化；部署路径已用 `docker compose --env-file .env.example config` 实测为 `/data/...`，并由 `pnpm deploy:check` 拦截相对路径与插值。
 - 未做配额 / 上传限流与磁盘写满演练；MIME 白名单只校验客户端声明，未做内容嗅探。
-- `clearTrash` 硬删任务会级联删除索引、留下孤儿文件，由 M5.3.3 清理任务处理。
-- 未验证备份 / 恢复（M5.3.3）。
+- 备份 / 恢复到全新目录已在单测验证（数据库行数、文件数、manifest 一致）；未做真实跨机器 / 跨版本演练。
+- `clearTrash` 硬删任务会级联删除索引；孤儿文件按 `storage_key` 形态与 mtime 由清理任务回收（已实现）。
 - 未做病毒扫描；依赖 MIME 白名单与下载强制 attachment。
 
 ## 6. 证据路径
 
-- 单测：`tests/unit/attachments/attachments.spec.ts`。
+- 单测：`tests/unit/attachments/attachments.spec.ts`、`tests/unit/attachments/cleanup-backup.spec.ts`、`tests/unit/reminders/tick.spec.ts`。
 - 实现：`server/services/attachments/index.ts`、`server/api/tasks/[id]/attachments/*`。

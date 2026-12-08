@@ -255,6 +255,7 @@ CREATE TABLE attachments (
 - `context_snapshot` 与 `acceptance` 是 JSON 文本，由应用层 Zod 校验。
 - `list_members.principal_id` 是多态引用（user / agent），不建外键，由应用层保证一致性。
 - 列表成员软删除：`deleted_at` 保留退出记录，重新加入复用原行；owner 以 `lists.owner_id` 为权威，成员行里的 owner 记录用于展示与回填（见 ADR-029）。
+- 附件软删除按 `ATTACHMENT_RETENTION_DAYS`（默认 30 天）由 tick 清理并回收孤儿文件；备份脚本原子打包数据库、附件文件与 manifest（行数 / 文件数 / integrity_check）。
 - 邀请码只授予 editor / viewer，一次性、可撤销、可过期；库内只存 `code_hash`，明文仅在创建响应中返回一次。已用 / 已撤销 / 已过期邀请保留 30 天后由 tick 清理，每列表未使用邀请上限 10，兑换按用户 + IP 限流。
 - 写权限：viewer 只读；editor 可写任务 / 步骤 / 提醒；owner 独占列表元数据、删除与成员管理（见 ADR-030）。共享列表对其他成员按未分组展示，避免泄露 owner 分组。
 - SQLite 没有原生布尔类型，DDL 中的 `INTEGER` 布尔字段由 TypeORM 统一映射。

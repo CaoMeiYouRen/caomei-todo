@@ -1,12 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Database from 'better-sqlite3'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-function loadDotEnv() {
-    const envPath = resolve(projectRoot, '.env')
+function loadDotEnv(root) {
+    const envPath = resolve(root, '.env')
     if (!existsSync(envPath)) {
         return
     }
@@ -25,33 +25,161 @@ function loadDotEnv() {
     }
 }
 
-function resolveSqlitePath(databaseUrl) {
+function resolveSqlitePath(databaseUrl, root) {
     const raw = databaseUrl.slice('sqlite://'.length)
     if (raw === ':memory:') {
         throw new Error('内存数据库无法备份')
     }
-    return raw.startsWith('/') ? raw : resolve(projectRoot, raw)
+    return raw.startsWith('/') ? raw : resolve(root, raw)
 }
 
-loadDotEnv()
-const databaseUrl = process.env.DATABASE_URL ?? 'sqlite://./data/caomei-todo.sqlite'
-const source = resolveSqlitePath(databaseUrl)
-if (!existsSync(source)) {
-    throw new Error(`数据库不存在：${source}`)
+function countFiles(directory) {
+    if (!existsSync(directory)) {
+        return 0
+    }
+    let count = 0
+    try {
+        for (const entry of readdirSync(directory, { recursive: true })) {
+            const path = resolve(directory, String(entry))
+            try {
+                if (statSync(path).isFile()) {
+                    count += 1
+                }
+            } catch {
+                // 忽略瞬时删除的文件。
+            }
+        }
+    } catch {
+        return 0
+    }
+    return count
 }
 
-const targetArg = process.argv[2] ?? `backups/caomei-todo-${new Date().toISOString().replaceAll(':', '-')}.sqlite`
-const target = resolve(projectRoot, targetArg)
-mkdirSync(dirname(target), { recursive: true })
-if (existsSync(target)) {
-    rmSync(target)
+function assertSafeTargets(source, target) {
+    if (resolve(source) === resolve(target)) {
+        throw new Error('备份目标不能等于源数据库')
+    }
+    if (target.endsWith('-wal') || target.endsWith('-shm')) {
+        throw new Error('备份目标不能是 SQLite WAL / SHM 文件')
+    }
 }
 
-const db = new Database(source)
-try {
-    db.exec(`VACUUM INTO '${target.replaceAll('\'', '\'\'')}'`)
-} finally {
-    db.close()
+/**
+ * 原子备份 SQLite 与附件目录；失败时保留旧备份，不产出半成品。
+ */
+export function backupDatabase({
+    root = projectRoot,
+    source,
+    target,
+    attachmentsDir,
+    now = new Date(),
+    faults = {},
+} = {}) {
+    if (!source || !target) {
+        throw new Error('备份需要 source 与 target')
+    }
+    assertSafeTargets(source, target)
+    const targetAttachments = `${target}.attachments`
+    const targetManifest = `${target}.manifest.json`
+    if (existsSync(target) || existsSync(targetManifest) || existsSync(targetAttachments)) {
+        throw new Error(`备份集已存在：${target}`)
+    }
+
+    mkdirSync(dirname(target), { recursive: true })
+    const suffix = `${process.pid}-${now.getTime()}`
+    const tempTarget = `${target}.tmp-${suffix}`
+    const tempAttachments = `${targetAttachments}.tmp-${suffix}`
+    const tempManifest = `${targetManifest}.tmp-${suffix}`
+    try {
+        const db = new Database(source, { readonly: true })
+        let integrity = 'unknown'
+        try {
+            db.exec(`VACUUM INTO '${tempTarget.replaceAll('\'', '\'\'')}'`)
+        } finally {
+            db.close()
+        }
+        let dbRows = 0
+        const verification = new Database(tempTarget, { readonly: true })
+        try {
+            const check = verification.pragma('integrity_check', { simple: true })
+            integrity = String(check)
+            const rows = verification.prepare('SELECT COUNT(*) AS count FROM attachments').get()
+            dbRows = Number(rows?.count ?? 0)
+        } finally {
+            verification.close()
+        }
+
+        const sourceAttachments = resolve(root, attachmentsDir ?? ((process.env.ATTACHMENTS_DIR ?? '').trim() || './data/attachments'))
+        const attachmentsDirExists = existsSync(sourceAttachments)
+        let attachments = 0
+        if (attachmentsDirExists) {
+            cpSync(sourceAttachments, tempAttachments, { recursive: true })
+            attachments = countFiles(tempAttachments)
+        }
+
+        const manifest = {
+            database: target,
+            source,
+            attachmentsDir: attachmentsDirExists ? targetAttachments : null,
+            attachments,
+            attachmentsDirExists,
+            dbRows: { attachments: dbRows },
+            integrity,
+            createdAt: now.toISOString(),
+        }
+        writeFileSync(tempManifest, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+
+        const committed = []
+        try {
+            renameSync(tempTarget, target)
+            committed.push(target)
+            if (faults.failRename === 'attachments') {
+                throw new Error('测试注入：附件 rename 失败')
+            }
+            if (attachmentsDirExists) {
+                renameSync(tempAttachments, targetAttachments)
+                committed.push(targetAttachments)
+            }
+            if (faults.failRename === 'manifest') {
+                throw new Error('测试注入：manifest rename 失败')
+            }
+            renameSync(tempManifest, targetManifest)
+            committed.push(targetManifest)
+        } catch (error) {
+            for (const path of committed) {
+                if (path === targetAttachments) {
+                    rmSync(path, { recursive: true, force: true })
+                } else {
+                    rmSync(path, { force: true })
+                }
+            }
+            throw error
+        }
+        return { target, attachmentsDir: attachmentsDirExists ? targetAttachments : null, attachments, dbRows, manifest }
+    } catch (error) {
+        rmSync(tempTarget, { force: true })
+        rmSync(tempManifest, { force: true })
+        if (existsSync(tempAttachments)) {
+            rmSync(tempAttachments, { recursive: true, force: true })
+        }
+        throw error
+    }
 }
 
-console.info(`备份完成：${target}`)
+function main() {
+    loadDotEnv(projectRoot)
+    const databaseUrl = process.env.DATABASE_URL ?? 'sqlite://./data/caomei-todo.sqlite'
+    const source = resolveSqlitePath(databaseUrl, projectRoot)
+    if (!existsSync(source)) {
+        throw new Error(`数据库不存在：${source}`)
+    }
+    const targetArg = process.argv[2] ?? `backups/caomei-todo-${new Date().toISOString().replaceAll(':', '-')}.sqlite`
+    const target = resolve(projectRoot, targetArg)
+    const result = backupDatabase({ root: projectRoot, source, target })
+    console.info(`备份完成：${result.target}`)
+    console.info(`数据库附件索引：${result.dbRows} 条；附件：${result.attachments} 个文件`)
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main()
+}

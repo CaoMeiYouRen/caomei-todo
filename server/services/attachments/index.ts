@@ -3,7 +3,6 @@ import { basename, extname, join, resolve, sep } from 'node:path'
 import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
 import type { AttachmentDto } from '../../../shared/types/attachments'
-import { getEnv } from '../../../shared/validation/env'
 import { uuidv7 } from '../../utils/id'
 import { getTaskAccess } from '../lists/access'
 import { logChange } from '../sync/change-log'
@@ -42,8 +41,16 @@ export interface AttachmentFile {
     buffer: Buffer
 }
 
-function attachmentDir(custom?: string): string {
-    return resolve(custom ?? getEnv().ATTACHMENTS_DIR)
+export function attachmentDir(custom?: string): string {
+    return resolve(custom ?? ((process.env.ATTACHMENTS_DIR ?? '').trim() || './data/attachments'))
+}
+
+/**
+ * 附件 storage_key 只能解析到附件目录内；越界返回 null。
+ */
+export function resolveAttachmentPath(directory: string, storageKey: string): string | null {
+    const path = resolve(directory, storageKey)
+    return path.startsWith(`${directory}${sep}`) ? path : null
 }
 
 function notFound(message: string): never {
@@ -178,8 +185,8 @@ export async function readAttachment(
         notFound('附件不存在')
     }
     const directory = attachmentDir(options.storageDir)
-    const path = resolve(directory, row.storage_key)
-    if (!path.startsWith(`${directory}${sep}`)) {
+    const path = resolveAttachmentPath(directory, row.storage_key)
+    if (!path) {
         notFound('附件不存在')
     }
     try {

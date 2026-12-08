@@ -270,7 +270,7 @@
 ### ADR-033 附件本地存储与软删除
 
 - **背景**：M5.3 需要任务附件；一期不接对象存储，必须保证自托管重启与备份不丢文件，同时避免未授权下载与路径穿越。
-- **决策**：文件存 `ATTACHMENTS_DIR`（Docker 固定 `/data/attachments`），数据库只存服务端生成的 `storage_key`；单文件 20MB、MIME 白名单、下载强制 attachment + nosniff；删除为软删除，文件由维护任务按保留期清理；任务物理清理会级联删除索引，孤儿文件由 M5.3.3 清理任务处理。
+- **决策**：文件存 `ATTACHMENTS_DIR`（Docker 固定 `/data/attachments`），数据库只存服务端生成的 `storage_key`；单文件 20MB、MIME 白名单、下载强制 attachment + nosniff；删除为软删除，保留期由 `ATTACHMENT_RETENTION_DAYS` 配置（默认 30 天），提醒 tick 每轮最多清理 200 条并回收孤儿文件；文件删除失败（非 ENOENT）保留索引下轮重试。备份原子写入 `VACUUM INTO` 快照、附件目录与 manifest（行数 / 文件数 / integrity_check），重复目标与源=目标直接拒绝。
 - **后果**：一期单实例本地磁盘；配额与上传限流尚未实现，需在部署文档与后续维护任务中约束。MIME 白名单只校验客户端声明值，不替代内容嗅探。
 - **复核点**：接入对象存储、需要在线预览或配额告警时重新评估。
 

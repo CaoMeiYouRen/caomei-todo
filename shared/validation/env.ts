@@ -32,6 +32,7 @@ export const envSchema = z.object({
     AGENT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     ARTIFACTS_DIR: z.string().trim().default('./data/artifacts'),
     ATTACHMENTS_DIR: z.string().trim().default('./data/attachments'),
+    ATTACHMENT_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
     MARKDOWN_MIRROR_PATH: z.string().trim().optional(),
 })
 
