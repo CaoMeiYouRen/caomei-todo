@@ -1,4 +1,7 @@
-<h1 align="center">🍓 caomei-todo</h1>
+<h1 align="center">
+  <img src="public/brand/mark-192.png" width="44" height="44" alt="">
+  caomei-todo
+</h1>
 <p align="center">
   <strong>自己拥有的个人任务管理器 · Microsoft To Do 的精神续作 · AI 原生</strong>
 </p>
