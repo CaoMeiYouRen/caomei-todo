@@ -13,7 +13,10 @@ export default defineNuxtConfig({
         darkMode: 'class',
         injectStyles: true,
         theme: {
-            primary: '#2563eb',
+            primary: '#c1121f',
+            'primary-foreground': '#fff',
+            'primary-solid': '#c8102e',
+            '--caomei-color-primary-text': '#c1121f',
         },
     },
     pwa: {
@@ -27,13 +30,13 @@ export default defineNuxtConfig({
             start_url: '/',
             scope: '/',
             display: 'standalone',
-            background_color: '#ffffff',
-            theme_color: '#e63946',
+            background_color: '#f7efe3',
+            theme_color: '#c1121f',
             categories: ['productivity'],
             icons: [
                 { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
                 { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-                { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+                { src: '/maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
                 { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
             ],
             shortcuts: [
@@ -67,10 +70,16 @@ export default defineNuxtConfig({
         head: {
             htmlAttrs: { lang: 'zh-CN' },
             viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+            meta: [
+                { name: 'theme-color', content: '#c1121f', media: '(prefers-color-scheme: light)' },
+                { name: 'theme-color', content: '#0e1013', media: '(prefers-color-scheme: dark)' },
+            ],
             link: [
                 { rel: 'manifest', href: '/manifest.webmanifest' },
                 { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
                 { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+                { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+                { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
             ],
             script: [
                 {

@@ -131,7 +131,7 @@ export default defineNuxtConfig({
         prefix: 'Caomei',
         darkMode: 'class',
         injectStyles: true,
-        theme: { primary: '#2563eb' },
+        theme: { primary: '#c1121f' },
     },
 })
 ```

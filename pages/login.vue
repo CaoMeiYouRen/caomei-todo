@@ -2,6 +2,14 @@
     <div class="login-page">
         <form class="login-card" @submit.prevent="submit">
             <div class="login-heading">
+                <img
+                    src="/brand/mark-128.png"
+                    srcset="/brand/mark-128.png 2x, /brand/mark-192.png 3x"
+                    alt=""
+                    class="login-logo"
+                    width="64"
+                    height="64"
+                >
                 <h1>caomei-todo</h1>
                 <p>登录后继续管理你的任务。</p>
             </div>

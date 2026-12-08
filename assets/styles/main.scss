@@ -2,7 +2,18 @@
     color-scheme: light;
 }
 
+.caomei-field,
+.caomei-select {
+    --caomei-field-focus-border-color: var(--caomei-color-text);
+    --caomei-field-focus-shadow: 0 0 0 2px color-mix(in srgb, var(--caomei-color-text) 18%, transparent);
+}
+
 :root.dark {
+    --caomei-color-primary: #ef7a7a;
+    --caomei-color-primary-foreground: #18181b;
+    --caomei-color-primary-solid: #ef7a7a;
+    --caomei-color-primary-text: #ef7a7a;
+
     color-scheme: dark;
 }
 
@@ -94,9 +105,19 @@ a {
 }
 
 .app-brand {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
     color: var(--caomei-color-text);
     font-weight: 600;
     text-decoration: none;
+}
+
+.app-brand__mark {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
 }
 
 .app-actions {
@@ -141,6 +162,18 @@ a {
     border: 1px solid var(--caomei-color-control-border);
     border-radius: var(--caomei-radius-lg);
     background: var(--caomei-color-bg);
+}
+
+.login-heading {
+    text-align: center;
+}
+
+.login-logo {
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 12px;
+    object-fit: contain;
 }
 
 .login-heading h1 {

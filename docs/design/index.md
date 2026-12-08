@@ -19,6 +19,7 @@
 | [UI 设计审计](./08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
 | [壳层评估](./09-shell-evaluation.md) | Tauri / Capacitor 的能力、成本、风险与触发条件 |
 | [性能基线](./10-performance-baseline.md) | 1000 条任务基准、VirtualList 结论与复测方式 |
+| [品牌资产](./11-brand-assets.md) | 图标源文件、颜色 token、生成命令与平台约束 |
 
 ## 使用规则
 

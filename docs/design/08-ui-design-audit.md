@@ -70,14 +70,17 @@
 
 ## 4. 关键证据
 
-### 4.1 对比度（caomei-ui `minimal` 预设）
+### 4.1 对比度（当前主题 token）
 
 | 组合 | 对比度 | 判定 |
 | --- | --- | --- |
 | `--caomei-color-text` `#1a1a1a` / `#fff` | 17.40:1 | 通过 |
 | `--caomei-color-text-muted` `#686f78` / `#fff` | 5.08:1 | 通过 |
 | `--caomei-color-text-muted` / `--caomei-color-bg-elevated` `#f7f7f8` | 4.75:1 | 通过 |
-| `--caomei-color-primary` `#2563eb` / `#fff` | 5.17:1 | 通过 |
+| `--caomei-color-primary` `#c1121f` / `#fff` | 6.22:1 | 通过（链接 / 文字 / 描边 / 主按钮） |
+| `--caomei-color-primary-solid` `#c8102e` + 白字 | 5.88:1 | 通过（组件实底 / tone-primary） |
+| 暗色 `--caomei-color-primary` `#ef7a7a` / `#0b0b0d` | 7.24:1 | 通过（暗色链接 / 选中） |
+| 暗色 `--caomei-color-primary-foreground` `#18181b` / `#ef7a7a` | 6.53:1 | 通过（暗色主按钮文字） |
 | `--caomei-color-warning` `#b45309` / `#fff` | 5.02:1 | 通过（星标可作图形语义） |
 | `--caomei-color-danger` `#dc2626` / `#fff` | 4.83:1 | 通过 |
 | `--caomei-color-control-border` `#8a8b8d` / `#fff` | 3.41:1 | 通过（控件边界） |
@@ -86,6 +89,8 @@
 | 暗色 `--caomei-color-border` `#2a2a2e` / `#0b0b0d` | **1.38:1** | 不可用于控件边界 |
 | 白字 / `--caomei-color-success-solid` `#15803d` | 5.02:1 | 通过（完成填充） |
 | 白字 / `--caomei-color-danger-solid` `#dc2626` | 4.83:1 | 通过（危险实底） |
+
+> 品牌红 `#e63946` 只用于图标与大尺寸图形，不用于正文；正文链接使用 `#c1121f`。暗色主色 `#ef7a7a` 比 `#ff6b6b` 更柔和，降低长时间使用的视觉疲劳。
 
 ### 4.2 布局推算
 

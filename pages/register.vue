@@ -6,6 +6,14 @@
             @submit.prevent="submit"
         >
             <div class="login-heading">
+                <img
+                    src="/brand/mark-128.png"
+                    srcset="/brand/mark-128.png 2x, /brand/mark-192.png 3x"
+                    alt=""
+                    class="login-logo"
+                    width="64"
+                    height="64"
+                >
                 <h1>创建账号</h1>
                 <p>注册后即可开始使用 caomei-todo。</p>
             </div>

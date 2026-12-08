@@ -2,7 +2,20 @@
     <div class="app-shell">
         <a class="skip-link" href="#main-content">跳到主内容</a>
         <aside class="app-sidebar" aria-label="侧边栏">
-            <NuxtLink to="/" class="app-brand">🍓 caomei-todo</NuxtLink>
+            <NuxtLink
+                to="/"
+                class="app-brand"
+                aria-label="caomei-todo 首页"
+            >
+                <img
+                    src="/brand/mark-96.png"
+                    alt=""
+                    class="app-brand__mark"
+                    width="28"
+                    height="28"
+                >
+                <span>caomei-todo</span>
+            </NuxtLink>
 
             <SidebarMainNav />
 
@@ -299,11 +312,21 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
 }
 
 .app-brand {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
     padding: 0 8px;
     color: var(--caomei-color-text);
     font-size: 16px;
     font-weight: 600;
     text-decoration: none;
+}
+
+.app-brand__mark {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
 }
 
 .sidebar-footer,
