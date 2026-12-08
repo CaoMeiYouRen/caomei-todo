@@ -238,6 +238,8 @@ export function useOfflineSync() {
             createdAt: now,
             updatedAt: now,
             completedAt: null,
+            assigneeType: null,
+            assigneeId: null,
             steps: [],
             tags: [],
         }

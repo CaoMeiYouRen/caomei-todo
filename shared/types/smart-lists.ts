@@ -1,11 +1,12 @@
 import type { TaskDto } from './tasks'
 
-export type SmartListKey = 'my-day' | 'important' | 'planned' | 'all' | 'completed'
+export type SmartListKey = 'my-day' | 'important' | 'planned' | 'assigned' | 'all' | 'completed'
 
 export interface SmartListCounts {
     myDay: number
     important: number
     planned: number
+    assigned: number
     all: number
     completed: number
 }

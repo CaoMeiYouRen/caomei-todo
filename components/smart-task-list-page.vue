@@ -247,6 +247,12 @@ const metaMap: Record<SmartListKey, { title: string, emoji: string, empty: strin
         empty: '还没有设置到期的任务。在任务详情里选择今天或明天到期。',
         placeholder: '添加今天到期的任务',
     },
+    assigned: {
+        title: '分配给我',
+        emoji: '👤',
+        empty: '还没有分配给你的任务。共享列表的拥有者或可编辑成员可以把任务指派给你。',
+        placeholder: '添加任务',
+    },
     all: {
         title: '全部任务',
         emoji: '≡',
@@ -375,7 +381,7 @@ const completedTasks = computed(() => tasks.value
     .filter((task) => task.status === 'done' || task.status === 'cancelled')
     .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
 const defaultListId = computed(() => lists.value[0]?.id ?? '')
-const showComposer = computed(() => props.view !== 'completed' && Boolean(defaultListId.value))
+const showComposer = computed(() => props.view !== 'completed' && props.view !== 'assigned' && Boolean(defaultListId.value))
 const isEmpty = computed(() => tasks.value.length === 0)
 
 const composerDefaults = computed<Partial<CreateTaskInput>>(() => {

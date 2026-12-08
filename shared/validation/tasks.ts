@@ -83,6 +83,10 @@ export const reorderTasksSchema = z.object({
 })
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>
+export const setTaskAssigneeSchema = z.object({
+    userId: z.string().trim().min(1, '成员 ID 不能为空').nullable(),
+})
+
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>
 export type CreateStepInput = z.infer<typeof createStepSchema>
 export type UpdateStepInput = z.infer<typeof updateStepSchema>

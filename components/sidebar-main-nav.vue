@@ -43,6 +43,7 @@ const smartItems = computed(() => [
     { to: '/', label: '我的一天', icon: '☀', count: counts.value.myDay },
     { to: '/smart/important', label: '重要', icon: '★', count: counts.value.important },
     { to: '/smart/planned', label: '已计划', icon: '◷', count: counts.value.planned },
+    { to: '/smart/assigned', label: '分配给我', icon: '👤', count: counts.value.assigned },
     { to: '/smart/all', label: '全部任务', icon: '≡', count: counts.value.all },
     { to: '/smart/completed', label: '已完成', icon: '✓', count: counts.value.completed },
 ])

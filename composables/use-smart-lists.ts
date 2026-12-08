@@ -1,12 +1,15 @@
+import { useAuth } from './use-auth'
 import type { SmartListCounts, SmartListKey, SmartTaskDto } from '~~/shared/types/smart-lists'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { UpdateTaskInput } from '~~/shared/validation/tasks'
 import { localDateKey } from '~~/shared/utils/dates'
 
+
 const emptyCounts: SmartListCounts = {
     myDay: 0,
     important: 0,
     planned: 0,
+    assigned: 0,
     all: 0,
     completed: 0,
 }
@@ -18,6 +21,7 @@ export function useSmartListCounts() {
     const counts = useState<SmartListCounts>('smart-list-counts', () => ({ ...emptyCounts }))
     const loading = useState<boolean>('smart-list-counts-loading', () => false)
     const requestFetch = useRequestFetch()
+    const { user } = useAuth()
 
     async function refresh(): Promise<void> {
         if (loading.value) {
@@ -31,7 +35,7 @@ export function useSmartListCounts() {
         } catch {
             if (import.meta.client) {
                 const { readLocalSmartCounts } = await import('~/lib/offline-read')
-                counts.value = await readLocalSmartCounts(localDateKey())
+                counts.value = await readLocalSmartCounts(localDateKey(), user.value?.id)
             }
         } finally {
             loading.value = false
@@ -49,6 +53,7 @@ export function useSmartTasks(view: MaybeRefOrGetter<SmartListKey>) {
     const loading = ref(false)
     const error = ref('')
     const requestFetch = useRequestFetch()
+    const { user } = useAuth()
     const { refresh: refreshCounts } = useSmartListCounts()
     const { refresh: refreshLists } = useLists()
 
@@ -64,7 +69,7 @@ export function useSmartTasks(view: MaybeRefOrGetter<SmartListKey>) {
         } catch (cause) {
             if (import.meta.client) {
                 const { readLocalSmartTasks } = await import('~/lib/offline-read')
-                tasks.value = await readLocalSmartTasks(viewValue.value, localDateKey())
+                tasks.value = await readLocalSmartTasks(viewValue.value, localDateKey(), user.value?.id)
                 error.value = navigator.onLine ? apiErrorMessage(cause) : ''
             } else {
                 error.value = apiErrorMessage(cause)

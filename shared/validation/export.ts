@@ -56,6 +56,8 @@ export const exportTaskSchema = z.object({
     createdAt: z.string(),
     updatedAt: z.string(),
     completedAt: nullableString,
+    assigneeType: z.enum(['user', 'agent']).nullable().optional(),
+    assigneeId: nullableString.optional(),
     steps: z.array(exportStepSchema),
     tags: z.array(exportTagSchema),
 })

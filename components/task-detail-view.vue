@@ -307,6 +307,23 @@
             </section>
 
             <label class="task-detail__field">
+                <span>指派给</span>
+                <CaomeiSelect
+                    :model-value="task.assigneeType === 'user' ? (task.assigneeId ?? '') : ''"
+                    :options="assigneeOptions"
+                    :disabled="assigneeSaving"
+                    @update:model-value="changeAssignee"
+                />
+            </label>
+            <p
+                v-if="assigneeError"
+                class="task-detail__action-error"
+                role="alert"
+            >
+                {{ assigneeError }}
+            </p>
+
+            <label class="task-detail__field">
                 <span>备注</span>
                 <textarea
                     ref="notesRef"
@@ -430,6 +447,7 @@
 
 <script setup lang="ts">
 import type { TaskDto } from '~~/shared/types/tasks'
+import type { ListMemberDto } from '~~/shared/types/lists'
 import {
     addDaysKey,
     currentTimeZone,
@@ -468,6 +486,52 @@ const customRule = ref('')
 const repeatError = ref('')
 const repeatSaving = ref(false)
 const notesRef = ref<HTMLTextAreaElement | null>(null)
+const members = ref<ListMemberDto[]>([])
+const assigneeSaving = ref(false)
+const assigneeError = ref('')
+
+const assigneeOptions = computed(() => [
+    { label: '未指派', value: '' },
+    ...members.value.map((member) => ({
+        label: member.name || member.email || member.userId,
+        value: member.userId,
+    })),
+])
+
+watch(() => task.value?.listId, async (listId) => {
+    if (!listId) {
+        members.value = []
+        return
+    }
+    try {
+        members.value = await $fetch<ListMemberDto[]>(`/api/lists/${listId}/members`)
+    } catch {
+        members.value = []
+    }
+}, { immediate: true })
+
+async function changeAssignee(value: string | number | null | undefined): Promise<void> {
+    if (!task.value || assigneeSaving.value) {
+        return
+    }
+    const assigneeId = typeof value === 'string' && value ? value : null
+    assigneeSaving.value = true
+    assigneeError.value = ''
+    try {
+        const updated = await $fetch<TaskDto>(`/api/tasks/${task.value.id}/assignee`, {
+            method: 'PUT',
+            body: { userId: assigneeId },
+        })
+        reportTask(updated)
+        await load()
+    } catch (reason) {
+        assigneeError.value = !import.meta.client || navigator.onLine
+            ? (reason as { statusMessage?: string }).statusMessage ?? '指派失败'
+            : '离线时暂不支持指派，请联网后重试'
+    } finally {
+        assigneeSaving.value = false
+    }
+}
 
 const repeatOptions = [
     { label: '不重复', value: 'none' },

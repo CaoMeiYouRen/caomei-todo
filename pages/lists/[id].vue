@@ -240,6 +240,9 @@
                 <span>目标列表</span>
                 <CaomeiSelect v-model="moveTargetId" :options="moveOptions" />
             </label>
+            <p class="batch-dialog__empty">
+                移动后会清除这些任务的人类指派；AI 指派保留。
+            </p>
             <template #footer>
                 <div class="batch-dialog__actions">
                     <CaomeiButton variant="ghost" @click="moveOpen = false">
@@ -329,6 +332,7 @@ const route = useRoute()
 const router = useRouter()
 const { lists, refreshing, refresh, updateList } = useLists()
 const { tags: allTags, refresh: refreshTags } = useTags()
+const { refresh: refreshSmartCounts } = useSmartListCounts()
 
 await Promise.all([refresh(), refreshTags()])
 
@@ -538,6 +542,7 @@ function onTaskCreated(task: TaskDto): void {
 
 function onTaskUpdated(task: TaskDto): void {
     replace(task)
+    void refreshSmartCounts()
 }
 
 function onTaskDeleted(): void {

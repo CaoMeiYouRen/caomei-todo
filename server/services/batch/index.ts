@@ -78,7 +78,10 @@ export async function batchTasks(
                 break
             case 'move':
                 await manager.query(
-                    `UPDATE tasks SET list_id = ?, updated_at = ?, version = version + 1
+                    `UPDATE tasks SET list_id = ?,
+                        assignee_type = CASE WHEN assignee_type = 'user' THEN NULL ELSE assignee_type END,
+                        assignee_id = CASE WHEN assignee_type = 'user' THEN NULL ELSE assignee_id END,
+                        updated_at = ?, version = version + 1
                      WHERE id IN (${placeholders})`,
                     [input.listId, now, ...input.taskIds],
                 )

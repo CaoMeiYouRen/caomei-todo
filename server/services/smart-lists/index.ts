@@ -15,11 +15,12 @@ interface CountRow {
     my_day: number
     important: number
     planned: number
+    assigned: number
     all_tasks: number
     completed: number
 }
 
-const SMART_KEYS: SmartListKey[] = ['my-day', 'important', 'planned', 'all', 'completed']
+const SMART_KEYS: SmartListKey[] = ['my-day', 'important', 'planned', 'assigned', 'all', 'completed']
 
 export function isSmartListKey(value: string): value is SmartListKey {
     return SMART_KEYS.includes(value as SmartListKey)
@@ -42,18 +43,20 @@ export async function getSmartListCounts(
             COALESCE(SUM(CASE WHEN t.my_day_on = ? AND t.status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS my_day,
             COALESCE(SUM(CASE WHEN t.importance > 0 AND t.status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS important,
             COALESCE(SUM(CASE WHEN t.due_at IS NOT NULL AND t.status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS planned,
+            COALESCE(SUM(CASE WHEN t.assignee_type = 'user' AND t.assignee_id = ? AND t.status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS assigned,
             COALESCE(SUM(CASE WHEN t.status NOT IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS all_tasks,
             COALESCE(SUM(CASE WHEN t.status IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS completed
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
          WHERE ${visibleListSql('l')} AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [today, ...visibleListParams(ownerId)],
+        [today, ownerId, ...visibleListParams(ownerId)],
     )
     const row = rows[0]
     return {
         myDay: Number(row?.my_day ?? 0),
         important: Number(row?.important ?? 0),
         planned: Number(row?.planned ?? 0),
+        assigned: Number(row?.assigned ?? 0),
         all: Number(row?.all_tasks ?? 0),
         completed: Number(row?.completed ?? 0),
     }
@@ -67,6 +70,8 @@ function whereFor(key: SmartListKey): string {
             return 'AND t.importance > 0'
         case 'planned':
             return 'AND t.due_at IS NOT NULL'
+        case 'assigned':
+            return `AND t.assignee_type = 'user' AND t.assignee_id = ?`
         case 'completed':
             return `AND t.status IN ('done', 'cancelled')`
         case 'all':
@@ -82,6 +87,8 @@ function orderFor(key: SmartListKey): string {
             return 't.due_at ASC, t.sort_order ASC'
         case 'completed':
             return 't.completed_at DESC, t.updated_at DESC'
+        case 'assigned':
+            return 't.due_at IS NULL, t.due_at ASC, t.importance DESC, t.sort_order ASC, t.created_at ASC'
         case 'all':
             return 'l.sort_order ASC, t.sort_order ASC, t.created_at ASC'
         default:
@@ -102,6 +109,9 @@ export async function listSmartTasks(
     const params: unknown[] = [...visibleListParams(ownerId)]
     if (key === 'my-day') {
         params.push(today)
+    }
+    if (key === 'assigned') {
+        params.push(ownerId)
     }
     const rows: SmartTaskRow[] = await dataSource.query(
         `SELECT t.*, l.name AS list_name, l.icon AS list_icon, l.color AS list_color

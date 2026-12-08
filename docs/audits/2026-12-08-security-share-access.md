@@ -41,6 +41,8 @@
 | F6 | 回收站物理清理 | 共享任务由 owner 清理，成员只读可见 | `clearTrash` 仅作用于本人列表；成员看到共享任务但清空不影响 | `server/services/trash/index.ts`；ADR-030 | 保持现状并在文档写明 | 接受风险（复查条件：出现成员清理需求） |
 | F7 | JSON 整包导入 | 导出不含他人共享列表，导入可闭环 | JSON 导出默认本人列表；ICS 可选包含共享；`replace` 仅删本人列表 | `tests/unit/lists/sharing-access.spec.ts`「JSON 导出后 replace 导入可闭环」 | — | fixed（verified） |
 | F8 | 提醒 ack | viewer 不能取消他人提醒投递 | ack 改为 editor 门槛，viewer / 非成员 404 | 「viewer 不能 ack 提醒投递，editor 可以」 | — | fixed（verified） |
+| F9 | 共享指派 | 指派只能指向列表成员，移动 / 移除时一致清理 | 服务层 editor + 成员断言 + 条件 UPDATE；agent 指派保留 | 「共享指派」8 用例、e2e 指派流程 | 竞态负向用例待补 | fixed（verified；竞态复核条件见上） |
+| F10 | 离线指派镜像 | 离线“分配给我”不能回落到全部任务 | `readLocalSmartTasks` 按当前用户过滤，无用户 ID 返回空 | 代码审查；离线断言待补 | 补离线读单测 | deferred（复查条件：补 fake-indexeddb 测试） |
 
 ## 4. 关键实测值
 

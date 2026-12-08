@@ -218,6 +218,7 @@ const pageTitles: Record<string, string> = {
     '/smart/my-day': '我的一天',
     '/smart/important': '重要',
     '/smart/planned': '已计划',
+    '/smart/assigned': '分配给我',
     '/smart/all': '全部任务',
     '/smart/completed': '已完成',
     '/trash': '回收站',

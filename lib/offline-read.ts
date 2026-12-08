@@ -49,7 +49,7 @@ export async function readLocalTasks(listId: string): Promise<TaskDto[]> {
     return tasks.sort((left, right) => compareTasks(list?.sortMode ?? 'manual', left, right))
 }
 
-export async function readLocalSmartTasks(view: SmartListKey, today: string): Promise<SmartTaskDto[]> {
+export async function readLocalSmartTasks(view: SmartListKey, today: string, userId?: string | null): Promise<SmartTaskDto[]> {
     const [lists, tasks] = await Promise.all([
         offlineDb.lists.toArray(),
         offlineDb.tasks.toArray(),
@@ -73,6 +73,8 @@ export async function readLocalSmartTasks(view: SmartListKey, today: string): Pr
                 return task.importance > 0
             case 'planned':
                 return task.dueAt !== null
+            case 'assigned':
+                return Boolean(userId) && task.assigneeType === 'user' && task.assigneeId === userId
             case 'completed':
                 return task.status === 'done' || task.status === 'cancelled'
             default:
@@ -86,10 +88,19 @@ export async function readLocalSmartTasks(view: SmartListKey, today: string): Pr
     } else {
         filtered.sort((left, right) => left.sortOrder - right.sortOrder || left.createdAt.localeCompare(right.createdAt))
     }
+    if (view === 'assigned') {
+        return filtered.toSorted((left, right) => {
+            const leftDue = left.dueAt ?? '9999'
+            const rightDue = right.dueAt ?? '9999'
+            return leftDue.localeCompare(rightDue)
+                || right.importance - left.importance
+                || left.sortOrder - right.sortOrder
+        })
+    }
     return filtered
 }
 
-export async function readLocalSmartCounts(today: string): Promise<SmartListCounts> {
+export async function readLocalSmartCounts(today: string, userId?: string | null): Promise<SmartListCounts> {
     const [lists, tasks] = await Promise.all([
         offlineDb.lists.toArray(),
         offlineDb.tasks.toArray(),
@@ -100,6 +111,9 @@ export async function readLocalSmartCounts(today: string): Promise<SmartListCoun
         myDay: active.filter((task) => task.myDayOn === today).length,
         important: active.filter((task) => task.importance > 0).length,
         planned: active.filter((task) => task.dueAt !== null).length,
+        assigned: userId
+            ? active.filter((task) => task.assigneeType === 'user' && task.assigneeId === userId).length
+            : 0,
         all: active.length,
         completed: visible.filter((task) => task.status === 'done' || task.status === 'cancelled').length,
     }

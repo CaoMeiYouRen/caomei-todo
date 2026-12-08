@@ -34,6 +34,8 @@ export interface TaskDto {
     createdAt: string
     updatedAt: string
     completedAt: string | null
+    assigneeType: 'user' | 'agent' | null
+    assigneeId: string | null
     steps: TaskStepDto[]
     tags: TagDto[]
 }

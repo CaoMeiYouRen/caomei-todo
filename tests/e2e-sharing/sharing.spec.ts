@@ -76,6 +76,26 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
 
     await expectSuccess(await owner.request.put(`/api/lists/${list.id}/members/${memberRow!.userId}`, { data: { role: 'editor' } }))
 
+    // 共享指派：成员被指派后出现在“分配给我”，列表详情显示指派选项。
+    await expectSuccess(await member.request.put(`/api/tasks/${task.id}/assignee`, { data: { userId: memberRow!.userId } }))
+    const assignedPage = await member.newPage()
+    await assignedPage.setViewportSize({ width: 1440, height: 900 })
+    await assignedPage.goto('/smart/assigned')
+    await expect(assignedPage.getByText('共享任务')).toBeVisible()
+    await assignedPage.screenshot({ path: `${screenshotDir}/assigned-1440-light.png` })
+    await assignedPage.setViewportSize({ width: 390, height: 844 })
+    await assignedPage.screenshot({ path: `${screenshotDir}/assigned-390-light.png` })
+    await assignedPage.close()
+
+    const detailPage = await member.newPage()
+    await detailPage.setViewportSize({ width: 1440, height: 900 })
+    await detailPage.goto(`/lists/${list.id}`)
+    await detailPage.getByText('共享任务').click()
+    await expect(detailPage.getByText('指派给')).toBeVisible()
+    await expect(detailPage.getByText('已指派').first()).toBeVisible()
+    await detailPage.screenshot({ path: `${screenshotDir}/assignee-1440-light.png` })
+    await detailPage.close()
+
     // 真实离线队列：成员离线改任务 → owner 移除成员 → 恢复在线后推送被拒并提示。
     const memberPage = await member.newPage()
     await memberPage.goto(`/lists/${list.id}`)

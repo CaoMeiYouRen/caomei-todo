@@ -94,8 +94,9 @@
             @click="selectable ? emit('select') : emit('open')"
         >
             <span class="task-item__title">{{ task.title }}</span>
-            <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length || task.rrule" class="task-item__meta">
+            <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length || task.rrule || task.assigneeType === 'user'" class="task-item__meta">
                 <span v-if="listName" class="task-item__list">{{ listName }}</span>
+                <span v-if="task.assigneeType === 'user'" class="task-item__assignee">已指派</span>
                 <span
                     v-for="tag in task.tags.slice(0, 2)"
                     :key="tag.id"
@@ -366,6 +367,15 @@ const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
     color: var(--caomei-color-primary);
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.task-item__assignee {
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text-muted);
+    font-size: 11px;
+    line-height: 18px;
 }
 
 .task-item__list {

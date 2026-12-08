@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v2.0 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v2.1 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -37,6 +37,7 @@
 | ADR-028 | 预算语义与参考单价表 | 已采纳（用户裁定） |
 | ADR-029 | 列表成员多态 + 软删除；邀请码只存哈希 | 已采纳 |
 | ADR-030 | 共享写权限：editor 管任务，owner 管列表与成员 | 已采纳 |
+| ADR-031 | 移动列表只清除人类指派，agent 指派随任务保留 | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -250,6 +251,13 @@
 - **后果**：权限矩阵集中到 `assertListRole` 与 `list_members` 判断，各 service 不再自己写 owner 过滤；editor 无法重命名列表是可预期的限制。同步侧 `change_log` 增加 `list_id` 供共享可见性过滤；成员变更写一条 list 变更，让新成员能拉到列表。导出语义：可导入的 JSON 包只含本人列表，只读副本（ICS）可含可见列表；回收站物理清理仍由 owner 执行，成员可查看共享任务但清空只作用于本人列表；JSON 整包 `replace` 导入只删除本人列表，已共享给他人的列表会失去成员访问。邀请码保留 30 天，锚点为 `COALESCE(used_at, revoked_at, expires_at, created_at)`；清理挂在提醒 tick 上每分钟执行一次，失败只记录告警、不阻塞提醒投递，单实例语义。终态邀请清理采用 hard delete（无业务外键引用，属“软删除”原则的显式豁免）；未使用且无过期时间的邀请不清理。
 - **复核点**：出现“editor 需要管理列表”的真实需求，或加入 owner 转让时重新评估。
 
+### ADR-031 移动列表只清除人类指派
+
+- **背景**：共享下“移动任务清除指派”只针对人类成员；AI 指派有独立状态机（`blocked_on_agent` + active assignment），清空 assignee 会让任务从 agent 队列消失。
+- **决策**：移动 / 批量移动只在 `assignee_type = 'user'` 时清空指派；agent 指派与状态保持不变。人类指派改不到 `blocked_on_agent` 任务，需先完成或取消 AI 指派。
+- **后果**：移动提示只承诺清除人类指派；人类与 AI 指派不会互相覆盖。
+- **复核点**：需要“移动即取消 AI 指派”时，必须在同一事务里回落状态并关闭 assignment。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -330,3 +338,4 @@
 | 2026-12-07 | v1.8 | 新增 ADR-028 预算语义与参考单价表 |
 | 2026-12-08 | v1.9 | 新增 ADR-029 列表成员多态 + 软删除、邀请码哈希存储 |
 | 2026-12-08 | v2.0 | 新增 ADR-030 共享写权限矩阵 |
+| 2026-12-08 | v2.1 | 新增 ADR-031 移动列表只清除人类指派 |

@@ -146,7 +146,7 @@ export async function importJsonPackage(
                                     scheduled_start, scheduled_end, tz, rrule, rrule_dtstart, next_occurrence_at,
                                     my_day_on, assignee_type, assignee_id, sort_order, version,
                                     created_at, updated_at, completed_at, deleted_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, NULL)`,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
                 [
                     task.id,
                     task.listId,
@@ -163,6 +163,8 @@ export async function importJsonPackage(
                     task.rruleDtstart,
                     task.nextOccurrenceAt,
                     task.myDayOn,
+                    task.assigneeType ?? null,
+                    task.assigneeId ?? null,
                     task.sortOrder,
                     task.version,
                     task.createdAt,

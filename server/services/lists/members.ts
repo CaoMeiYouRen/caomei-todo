@@ -154,14 +154,38 @@ export async function removeListMember(
     if (!before[0]) {
         notFound('成员不存在')
     }
-    const removed: Array<{ principal_id: string }> = await dataSource.query(
-        `UPDATE list_members SET deleted_at = ?, updated_at = ?
-         WHERE list_id = ? AND principal_type = 'user' AND principal_id = ? AND deleted_at IS NULL
-         RETURNING principal_id`,
-        [nowIso(), nowIso(), listId, memberId],
-    )
-    if (!removed[0]) {
-        notFound('成员不存在')
+    const now = nowIso()
+    const assignedTasks = await dataSource.transaction(async (manager) => {
+        const removed: Array<{ principal_id: string }> = await manager.query(
+            `UPDATE list_members SET deleted_at = ?, updated_at = ?
+             WHERE list_id = ? AND principal_type = 'user' AND principal_id = ? AND deleted_at IS NULL
+             RETURNING principal_id`,
+            [now, now, listId, memberId],
+        )
+        if (!removed[0]) {
+            notFound('成员不存在')
+        }
+        const affected: Array<{ id: string }> = await manager.query(
+            `SELECT id FROM tasks
+             WHERE list_id = ? AND assignee_type = 'user' AND assignee_id = ?`,
+            [listId, memberId],
+        )
+        if (affected.length > 0) {
+            await manager.query(
+                `UPDATE tasks SET assignee_type = NULL, assignee_id = NULL, updated_at = ?, version = version + 1
+                 WHERE list_id = ? AND assignee_type = 'user' AND assignee_id = ?`,
+                [now, listId, memberId],
+            )
+        }
+        return affected
+    })
+    for (const task of assignedTasks) {
+        await logChange(dataSource, {
+            entity: 'task',
+            entityId: task.id,
+            op: 'update',
+            actorId,
+        })
     }
     await logListUpdate(dataSource, actorId, listId)
     await safeRecord(dataSource, {

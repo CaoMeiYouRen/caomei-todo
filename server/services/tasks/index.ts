@@ -7,6 +7,7 @@ import { uuidv7 } from '../../utils/id'
 import { listTagsForTasks } from '../tags'
 import { logChange } from '../sync/change-log'
 import { assertListAccess, getStepAccess, getTaskAccess } from '../lists/access'
+import { resolveListRole } from '../lists/permissions'
 import { materializeRemindersForTask } from '../reminders/materialize'
 import {
     firstOccurrence,
@@ -38,6 +39,8 @@ export interface TaskRow {
     created_at: string
     updated_at: string
     completed_at: string | null
+    assignee_type: string | null
+    assignee_id: string | null
     deleted_at: string | null
 }
 
@@ -73,6 +76,13 @@ function mapStep(row: StepRow): TaskStepDto {
     }
 }
 
+function mapAssigneeType(value: string | null): 'user' | 'agent' | null {
+    if (value === 'user' || value === 'agent') {
+        return value
+    }
+    return null
+}
+
 export function mapTask(row: TaskRow, steps: TaskStepDto[], tags: TagDto[] = []): TaskDto {
     return {
         id: row.id,
@@ -95,6 +105,8 @@ export function mapTask(row: TaskRow, steps: TaskStepDto[], tags: TagDto[] = [])
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         completedAt: row.completed_at,
+        assigneeType: mapAssigneeType(row.assignee_type),
+        assigneeId: row.assignee_id ?? null,
         steps,
         tags,
     }
@@ -164,6 +176,52 @@ export async function getTask(dataSource: DataSource, userId: string, taskId: st
         listTagsForTasks(dataSource, [row.id]),
     ])
     return mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? [])
+}
+
+/**
+ * 指派任务给列表成员；userId 为空表示清除指派。
+ */
+export async function setTaskAssignee(
+    dataSource: DataSource,
+    userId: string,
+    taskId: string,
+    assigneeId: string | null,
+): Promise<TaskDto> {
+    const { task, listId } = await getTaskAccess(dataSource, userId, taskId, 'editor')
+    if (task.assignee_type === 'agent') {
+        badRequest('AI 指派中的任务不能改为人类指派')
+    }
+    if (assigneeId !== null) {
+        const role = await resolveListRole(dataSource, assigneeId, listId)
+        if (!role) {
+            badRequest('只能指派给该列表的成员')
+        }
+    }
+    const updatedRows: Array<{ id: string }> = await dataSource.query(
+        `UPDATE tasks SET assignee_type = ?, assignee_id = ?, updated_at = ?, version = version + 1
+         WHERE id = ? AND deleted_at IS NULL
+           AND status <> 'blocked_on_agent'
+           AND (assignee_type IS NULL OR assignee_type = 'user')
+           AND (? IS NULL OR EXISTS (
+               SELECT 1 FROM list_members m
+               WHERE m.list_id = tasks.list_id AND m.principal_type = 'user'
+                 AND m.principal_id = ? AND m.deleted_at IS NULL
+           ))
+         RETURNING id`,
+        [assigneeId === null ? null : 'user', assigneeId, nowIso(), taskId, assigneeId, assigneeId],
+    )
+    if (!updatedRows[0]) {
+        badRequest('只能指派给该列表的成员')
+    }
+    const updated = await getTask(dataSource, userId, taskId)
+    await logChange(dataSource, {
+        entity: 'task',
+        entityId: taskId,
+        op: 'update',
+        actorId: userId,
+        payload: updated,
+    })
+    return updated
 }
 
 export async function createTask(
@@ -396,6 +454,10 @@ export async function updateTask(
     }
     if (input.listId !== undefined) {
         assign('list_id', input.listId)
+        if (input.listId !== existing.list_id && existing.assignee_type === 'user') {
+            assign('assignee_type', null)
+            assign('assignee_id', null)
+        }
     }
     if (input.rrule !== undefined || input.rruleDtstart !== undefined || input.tz !== undefined) {
         const rule = input.rrule === undefined ? existing.rrule : (input.rrule?.trim() || null)
