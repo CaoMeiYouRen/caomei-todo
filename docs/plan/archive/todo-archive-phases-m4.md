@@ -66,10 +66,10 @@
 | --- | --- | --- | --- | --- | --- |
 | M4.1 日历视图 L1 | 3 / 3 | 已闭环 | d1fb63b, 18a11f5, 4456aa3 | 截图证据 + M4.6.2 视觉基线 | 计划 4 → 3 |
 | M4.2 ICS 互操作 | 2 / 3 | 进行中（M4.2.3 阻塞） | a78e4ab, 351f017 | 单测 + 跨浏览器 e2e | 计划 4 → 2 |
-| M4.3 体验增强 | 2 / 2 | 已闭环 | 5e2b36c, c4a84c1 | [UI 审计](../audits/2026-12-07-m4-batch1-ui.md) | 计划 3 → 2 |
-| M4.4 视觉与移动壳 | 2 / 3 | 进行中（M4.4.1 阻塞） | df2a68c, b4e1bb6 | [a11y 审计](../audits/2026-12-07-m4-a11y-touch.md) | 计划 5 → 2 |
-| M4.5 推送边界与 PWA | 1 / 1 | 已闭环 | 4dde95b | [UI 审计](../audits/2026-12-07-m4-batch1-ui.md) | 计划 2 → 1 |
-| M4.6 性能、基线与壳层评估 | 3 / 3 | 已闭环 | 8e55be5, 502a062, 12f949c | [性能基线](../design/10-performance-baseline.md) | 计划 4 → 3 |
+| M4.3 体验增强 | 2 / 2 | 已闭环 | 5e2b36c, c4a84c1 | [UI 审计](../../audits/2026-12-07-m4-batch1-ui.md) | 计划 3 → 2 |
+| M4.4 视觉与移动壳 | 2 / 3 | 进行中（M4.4.1 阻塞） | df2a68c, b4e1bb6 | [a11y 审计](../../audits/2026-12-07-m4-a11y-touch.md) | 计划 5 → 2 |
+| M4.5 推送边界与 PWA | 1 / 1 | 已闭环 | 4dde95b | [UI 审计](../../audits/2026-12-07-m4-batch1-ui.md) | 计划 2 → 1 |
+| M4.6 性能、基线与壳层评估 | 3 / 3 | 已闭环 | 8e55be5, 502a062, 12f949c | [性能基线](../../design/10-performance-baseline.md) | 计划 4 → 3 |
 
 ## 4. 主线与原子条目
 
@@ -286,11 +286,11 @@
 
 ## 7. 相关文档
 
-- [阶段路线图索引](./roadmap.md)
-- [待办归档](./todo-archive.md)
-- [Backlog](./backlog.md)
-- [规划规范](../standards/planning.md)
-- [M4 路线图](../design/04-roadmap.md#7-m4-互操作与打磨)
-- [日历与互操作架构](../design/02-architecture.md#10-日历与互操作)
-- [需求 FR-CAL / FR-TASK / FR-UI](../design/01-requirements.md)
-- [M3 归档](./archive/todo-archive-phases-m3.md)
+- [阶段路线图索引](../roadmap.md)
+- [待办归档](../todo-archive.md)
+- [Backlog](../backlog.md)
+- [规划规范](../../standards/planning.md)
+- [M4 路线图](../../design/04-roadmap.md#7-m4-互操作与打磨)
+- [日历与互操作架构](../../design/02-architecture.md#10-日历与互操作)
+- [需求 FR-CAL / FR-TASK / FR-UI](../../design/01-requirements.md)
+- [M3 归档](./todo-archive-phases-m3.md)
