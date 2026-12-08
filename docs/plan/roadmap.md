@@ -12,7 +12,7 @@
 | M2 | 已归档（soak / 真机推送 / 外部通道遗留） | 提醒 | [04 §5](../design/04-roadmap.md#5-m2-提醒) · [验收](../audits/2026-12-06-m2-acceptance.md) · [归档](./archive/todo-archive-phases-m2.md) |
 | M3 | 已归档（有边界） | AI + MCP | [04 §6](../design/04-roadmap.md#6-m3-ai--mcp) · [归档](./archive/todo-archive-phases-m3.md) |
 | M4 | 已归档（有边界） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [归档](./archive/todo-archive-phases-m4.md) |
-| M5 | 进行中（4 / 15） | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) · [todo](./todo.md) |
+| M5 | 进行中（5 / 15） | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) · [todo](./todo.md) |
 
 ## 状态说明
 
