@@ -21,8 +21,6 @@ const route = useRoute()
 
 const taskId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 
-useHead({ title: '任务详情 · caomei-todo' })
-
 async function onDeleted(): Promise<void> {
     await navigateTo('/lists')
 }

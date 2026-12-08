@@ -1,11 +1,11 @@
 <template>
     <div class="sidebar-lists">
         <div class="sidebar-lists__header">
-            <span class="sidebar-lists__title">我的列表</span>
+            <span class="sidebar-lists__title">{{ t('nav.myLists') }}</span>
             <button
                 type="button"
                 class="sidebar-lists__add"
-                aria-label="新建列表"
+                :aria-label="t('nav.newList')"
                 @click="dialogOpen = true"
             >
                 <svg
@@ -33,7 +33,7 @@
             {{ error }}
         </p>
 
-        <nav class="sidebar-lists__nav" aria-label="我的列表">
+        <nav class="sidebar-lists__nav" :aria-label="t('nav.myLists')">
             <template v-for="group in groupedLists" :key="group.id">
                 <button
                     type="button"
@@ -88,7 +88,7 @@
         </nav>
 
         <p v-if="loaded && lists.length === 0" class="sidebar-lists__empty">
-            还没有列表，点击 ＋ 新建。
+            {{ t('nav.noLists') }}
         </p>
 
         <ListFormDialog
@@ -105,6 +105,7 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
+const { t } = useI18n({ useScope: 'global' })
 const { groups, lists, loaded, error } = useLists()
 
 const dialogOpen = ref(false)

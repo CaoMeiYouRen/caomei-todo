@@ -1,8 +1,8 @@
 <template>
     <div class="search-page">
         <header class="search-page__header">
-            <h1>搜索</h1>
-            <p>搜索任务标题、备注、步骤、标签与列表名。</p>
+            <h1>{{ t('search.title') }}</h1>
+            <p>{{ t('search.subtitle') }}</p>
         </header>
 
         <form
@@ -14,8 +14,8 @@
                 v-model="query"
                 class="search-form__input"
                 type="search"
-                placeholder="输入关键词"
-                aria-label="搜索关键词"
+                :placeholder="t('search.placeholder')"
+                :aria-label="t('search.keywordAria')"
                 maxlength="200"
             >
             <CaomeiButton
@@ -23,13 +23,13 @@
                 variant="primary"
                 :loading="loading"
             >
-                搜索
+                {{ t('search.button') }}
             </CaomeiButton>
         </form>
 
         <label class="search-filter">
             <input v-model="includeCompleted" type="checkbox">
-            <span>包含已完成任务</span>
+            <span>{{ t('search.includeCompleted') }}</span>
         </label>
 
         <p
@@ -41,23 +41,23 @@
         </p>
 
         <p v-if="!query.trim()" class="search-page__state">
-            输入关键词开始搜索；搜索范围包含任务标题、备注、步骤、标签与列表名。
+            {{ t('search.emptyStart') }}
         </p>
 
         <template v-else>
             <section
                 v-if="result.lists.length"
                 class="search-section"
-                aria-label="匹配的列表"
+                :aria-label="t('search.matchListsAria')"
             >
-                <h2>列表 <span>{{ result.lists.length }}</span></h2>
+                <h2>{{ t('search.listsTitle') }} <span>{{ result.lists.length }}</span></h2>
                 <ul class="search-lists">
                     <li v-for="list in result.lists" :key="list.id">
                         <NuxtLink :to="`/lists/${list.id}`" class="search-list">
                             <span class="search-list__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
                             <span class="search-list__body">
                                 <span class="search-list__name">{{ list.name }}</span>
-                                <span class="search-list__meta">{{ list.incompleteTasks }} 个未完成 · 共 {{ list.totalTasks }} 个任务</span>
+                                <span class="search-list__meta">{{ t('search.listMeta', {incomplete: list.incompleteTasks, total: list.totalTasks}) }}</span>
                             </span>
                         </NuxtLink>
                     </li>
@@ -106,10 +106,9 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { SearchResponse } from '~~/shared/types/search'
 import type { SmartTaskDto } from '~~/shared/types/smart-lists'
-
-useHead({ title: '搜索 · caomei-todo' })
 
 const route = useRoute()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')

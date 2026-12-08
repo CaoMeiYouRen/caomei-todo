@@ -19,8 +19,6 @@ definePageMeta({
     layout: 'auth',
 })
 
-useHead({ title: '离线 · caomei-todo' })
-
 function reload(): void {
     window.location.reload()
 }

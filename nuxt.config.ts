@@ -7,7 +7,18 @@ export default defineNuxtConfig({
         '@pinia/nuxt',
         '@vite-pwa/nuxt',
         'caomei-ui/nuxt',
+        '@nuxtjs/i18n',
     ],
+    i18n: {
+        strategy: 'no_prefix',
+        defaultLocale: 'zh-CN',
+        locales: [
+            { code: 'zh-CN', name: '简体中文', file: 'zh-CN.json' },
+            { code: 'en-US', name: 'English', file: 'en-US.json' },
+        ],
+        detectBrowserLanguage: false,
+        vueI18n: './i18n.config.ts',
+    },
     caomeiUI: {
         prefix: 'Caomei',
         darkMode: 'class',
@@ -68,7 +79,6 @@ export default defineNuxtConfig({
     css: ['~/assets/styles/main.scss'],
     app: {
         head: {
-            htmlAttrs: { lang: 'zh-CN' },
             viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
             meta: [
                 { name: 'theme-color', content: '#c1121f', media: '(prefers-color-scheme: light)' },

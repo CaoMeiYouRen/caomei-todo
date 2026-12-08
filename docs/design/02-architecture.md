@@ -95,6 +95,12 @@
 >
 > 以下 DDL 是 SQLite 方言草案，用于说明结构；不是二期数据库的迁移脚本。索引涉及的短字段与时间字段，二期按 §5.7 调整为可索引类型。
 
+### 5.0 国际化（ADR-035）
+
+- 官方 `@nuxtjs/i18n`，`no_prefix`，默认 zh-CN，en-US 运行时切换。
+- cookie `caomei-todo-locale` 持久化；根组件 SSR 前恢复；`html lang` 随 locale 更新。
+- 语言包 `i18n/locales/{zh-CN,en-US}.json`；新文案两语言同步。
+
 ### 5.1 账号与会话（better-auth）
 
 认证由 **better-auth** 管理，不再手写 `users` / `sessions` 表与密码哈希：

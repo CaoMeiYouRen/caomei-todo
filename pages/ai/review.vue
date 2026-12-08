@@ -183,8 +183,6 @@
 <script setup lang="ts">
 import type { AiReviewItem } from '~~/shared/types/ai'
 
-useHead({ title: 'AI 验收 · caomei-todo' })
-
 const { items, loading, error, actionError, busyTaskId, load, confirm, reject } = useAiReview()
 
 await load()

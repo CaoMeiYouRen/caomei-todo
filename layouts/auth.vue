@@ -5,3 +5,7 @@
         </main>
     </div>
 </template>
+
+<script setup lang="ts">
+usePageTitle()
+</script>

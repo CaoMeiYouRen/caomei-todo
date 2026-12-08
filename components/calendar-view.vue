@@ -250,7 +250,6 @@ watch([mode, anchorKey], () => {
     void router.replace({ query: { ...route.query, view: mode.value, date: anchorKey.value } })
 })
 
-useHead(() => ({ title: `日历 · caomei-todo` }))
 </script>
 
 <style scoped lang="scss">

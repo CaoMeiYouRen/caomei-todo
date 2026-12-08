@@ -37,7 +37,6 @@
 </template>
 
 <script setup lang="ts">
-useHead({ title: '视觉基线 · caomei-todo' })
 </script>
 
 <style scoped lang="scss">

@@ -1,6 +1,6 @@
 <template>
     <div class="smart-page">
-        <section class="smart-pane" aria-label="智能清单任务">
+        <section class="smart-pane" :aria-label="t('smart.aria')">
             <TaskListHeader
                 :title="meta.title"
                 :emoji="meta.emoji"
@@ -26,17 +26,17 @@
             />
 
             <p v-if="loading && tasks.length === 0" class="smart-pane__state">
-                正在加载任务…
+                {{ t('common.loading') }}
             </p>
 
             <section
                 v-if="view === 'my-day' && suggestionsReady && visibleSuggestions.length"
                 class="suggestions"
-                aria-label="建议加入我的一天"
+                :aria-label="t('smart.suggestions')"
             >
                 <div class="suggestions__header">
-                    <h2>建议</h2>
-                    <span>来自逾期、今天到期、重要与昨日未完成</span>
+                    <h2>{{ t('smart.suggestions') }}</h2>
+                    <span>{{ t('smart.suggestionHint') }}</span>
                 </div>
                 <ul class="suggestions__list">
                     <li
@@ -56,14 +56,14 @@
                                 :loading="suggestionBusyId === item.taskId"
                                 @click="addSuggestion(item)"
                             >
-                                加入
+                                {{ t('smart.join') }}
                             </CaomeiButton>
                             <button
                                 type="button"
                                 class="suggestion__ignore"
                                 @click="ignoreSuggestion(item)"
                             >
-                                忽略
+                                {{ t('smart.ignore') }}
                             </button>
                         </div>
                     </li>
@@ -140,7 +140,7 @@
                         :aria-expanded="!completedCollapsed"
                         @click="completedCollapsed = !completedCollapsed"
                     >
-                        <span>已完成 {{ completedTasks.length }}</span>
+                        <span>{{ t('smart.completedCount', {count: completedTasks.length}) }}</span>
                         <span
                             class="completed-toggle__chevron"
                             :class="{'completed-toggle__chevron--collapsed': completedCollapsed}"
@@ -174,7 +174,7 @@
             v-if="showComposer && defaultListId"
             type="button"
             class="task-fab"
-            aria-label="添加任务"
+            :aria-label="t('tasks.addAria')"
             @click="addRow?.focus()"
         >
             <svg
@@ -197,7 +197,7 @@
             v-model:open="detailOpen"
             position="right"
             size="md"
-            title="任务详情"
+            :title="t('tasks.detailTitle')"
         >
             <TaskDetailView
                 v-if="selectedTaskId"
@@ -211,6 +211,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { SmartListKey, SmartTaskDto } from '~~/shared/types/smart-lists'
 import type { MyDaySuggestionDto, MyDaySuggestionResponse } from '~~/shared/types/suggestions'
 import type { TaskDto } from '~~/shared/types/tasks'
@@ -228,46 +229,16 @@ const props = defineProps<{
     view: SmartListKey
 }>()
 
-const metaMap: Record<SmartListKey, { title: string, emoji: string, empty: string, placeholder: string }> = {
-    'my-day': {
-        title: '我的一天',
-        emoji: '☀️',
-        empty: '今天还没有安排任务。可以在任务详情里加入「我的一天」。',
-        placeholder: '添加任务到我的一天',
-    },
-    important: {
-        title: '重要',
-        emoji: '★',
-        empty: '还没有标记重要的任务。点击任务右侧星标即可标记。',
-        placeholder: '添加重要任务',
-    },
-    planned: {
-        title: '已计划',
-        emoji: '◷',
-        empty: '还没有设置到期的任务。在任务详情里选择今天或明天到期。',
-        placeholder: '添加今天到期的任务',
-    },
-    assigned: {
-        title: '分配给我',
-        emoji: '👤',
-        empty: '还没有分配给你的任务。共享列表的拥有者或可编辑成员可以把任务指派给你。',
-        placeholder: '添加任务',
-    },
-    all: {
-        title: '全部任务',
-        emoji: '≡',
-        empty: '还没有任务。到列表里添加第一条。',
-        placeholder: '添加任务',
-    },
-    completed: {
-        title: '已完成',
-        emoji: '✓',
-        empty: '还没有已完成的任务。',
-        placeholder: '添加任务',
-    },
-}
+const metaMap = computed<Record<SmartListKey, { title: string, emoji: string, empty: string, placeholder: string }>>(() => ({
+    'my-day': { title: t('smart.myDay.title'), emoji: '☀️', empty: t('smart.myDay.empty'), placeholder: t('smart.myDay.placeholder') },
+    important: { title: t('smart.important.title'), emoji: '★', empty: t('smart.important.empty'), placeholder: t('smart.important.placeholder') },
+    planned: { title: t('smart.planned.title'), emoji: '◷', empty: t('smart.planned.empty'), placeholder: t('smart.planned.placeholder') },
+    assigned: { title: t('smart.assigned.title'), emoji: '👤', empty: t('smart.assigned.empty'), placeholder: t('smart.assigned.placeholder') },
+    all: { title: t('smart.all.title'), emoji: '≡', empty: t('smart.all.empty'), placeholder: t('smart.all.placeholder') },
+    completed: { title: t('smart.completed.title'), emoji: '✓', empty: t('smart.completed.empty'), placeholder: t('smart.completed.placeholder') },
+}))
 
-const meta = computed(() => metaMap[props.view])
+const meta = computed(() => metaMap.value[props.view])
 
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
@@ -422,10 +393,10 @@ const plannedSections = computed(() => {
         }
     }
     return [
-        { key: 'overdue', label: '已逾期', tasks: groups.overdue },
-        { key: 'today', label: '今天', tasks: groups.today },
-        { key: 'tomorrow', label: '明天', tasks: groups.tomorrow },
-        { key: 'later', label: '以后', tasks: groups.later },
+        { key: 'overdue', label: t('smart.overdue'), tasks: groups.overdue },
+        { key: 'today', label: t('smart.today'), tasks: groups.today },
+        { key: 'tomorrow', label: t('smart.tomorrow'), tasks: groups.tomorrow },
+        { key: 'later', label: t('smart.later'), tasks: groups.later },
     ]
 })
 
@@ -450,8 +421,6 @@ onBeforeUnmount(() => {
 watch(() => props.view, async () => {
     await Promise.all([load(), refreshLists(), loadSuggestions()])
 })
-
-useHead(() => ({ title: `${meta.value.title} · caomei-todo` }))
 
 function onTaskCreated(task: TaskDto): void {
     const list = lists.value.find((item) => item.id === defaultListId.value)

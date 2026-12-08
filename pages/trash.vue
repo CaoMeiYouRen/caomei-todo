@@ -150,7 +150,6 @@
 </template>
 
 <script setup lang="ts">
-useHead({ title: '回收站 · caomei-todo' })
 
 const { data, loading, error, page, pageCount, load, restoreTask, restoreList, clear } = useTrash()
 

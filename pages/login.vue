@@ -70,8 +70,6 @@ definePageMeta({
     layout: 'auth',
 })
 
-useHead({ title: '登录 · caomei-todo' })
-
 const route = useRoute()
 const email = ref('')
 const password = ref('')

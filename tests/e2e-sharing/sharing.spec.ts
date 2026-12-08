@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
-import { expect, test, type BrowserContext } from '@playwright/test'
+import { expect, request as playwrightRequest, test, type BrowserContext } from '@playwright/test'
 
 const PASSWORD = 'sharing-test-password'
 const screenshotDir = 'artifacts/ui/2026-12-08-sharing'
@@ -260,8 +260,50 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await ownerPage.emulateMedia({ colorScheme: 'light' })
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-390-light.png` })
 
+    await ownerPage.setViewportSize({ width: 1440, height: 900 })
     await ownerPage.goto('/settings')
     await ownerPage.waitForLoadState('networkidle')
+    await ownerPage.getByText('简体中文', { exact: true }).click()
+    await ownerPage.getByRole('option', { name: 'English' }).click()
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'en-US')
+    await expect(ownerPage.getByText('Data export, import and account.')).toBeVisible()
+    await expect(ownerPage.getByRole('link', { name: 'My Day' }).first()).toBeVisible()
+    await expect(ownerPage).toHaveTitle('Settings · caomei-todo')
+    const englishSsr = await owner.request.get('/settings')
+    const englishSettings = await englishSsr.text()
+    expect(englishSettings).toContain('lang="en-US"')
+    expect(englishSettings).toContain('<title>Settings · caomei-todo</title>')
+    const englishSmart = await (await owner.request.get('/smart/important')).text()
+    expect(englishSmart).toContain('<title>Important · caomei-todo</title>')
+    for (const [path, title] of [['/ai/review', 'AI review'], ['/styleguide', 'Style guide']] as const) {
+        const html = await (await owner.request.get(path)).text()
+        expect(html).toContain('lang="en-US"')
+        expect(html).toContain(`<title>${title} · caomei-todo</title>`)
+    }
+    const anonymous = await playwrightRequest.newContext({
+        baseURL: 'http://127.0.0.1:3000',
+        extraHTTPHeaders: { cookie: 'caomei-todo-locale=en-US' },
+    })
+    try {
+        for (const [path, title] of [['/login', 'Login'], ['/register', 'Register'], ['/offline', 'Offline']] as const) {
+            const html = await (await anonymous.get(path)).text()
+            expect(html).toContain('lang="en-US"')
+            expect(html).toContain(`<title>${title} · caomei-todo</title>`)
+        }
+    } finally {
+        await anonymous.dispose()
+    }
+    await ownerPage.goto('/smart/important')
+    await expect(ownerPage).toHaveTitle('Important · caomei-todo')
+    await ownerPage.goto('/settings')
+    await ownerPage.reload()
+    await expect(ownerPage.getByText('Data export, import and account.')).toBeVisible()
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'en-US')
+    await ownerPage.getByText('English', { exact: true }).click()
+    await ownerPage.getByRole('option', { name: '简体中文' }).click()
+    await expect(ownerPage.getByText('数据导出、导入与账户信息。')).toBeVisible()
+    await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'zh-CN')
+    await expect(ownerPage).toHaveTitle('设置 · caomei-todo')
     const notifyLabel = ownerPage.getByText('共享列表变更通知（5 分钟聚合，不含任务正文）')
     const notifyControl = ownerPage.locator('label.settings-switch')
         .filter({ hasText: '共享列表变更通知' })

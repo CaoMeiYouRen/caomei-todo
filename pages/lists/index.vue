@@ -2,15 +2,15 @@
     <div class="lists-page page-shell">
         <header class="lists-page__header">
             <div class="lists-page__intro">
-                <h1>列表</h1>
-                <p>按分组整理清单；删除的列表会保留任务，之后可在回收站恢复。</p>
+                <h1>{{ t('lists.title') }}</h1>
+                <p>{{ t('lists.subtitle') }}</p>
             </div>
             <div class="lists-page__actions">
                 <CaomeiButton variant="secondary" @click="openGroupCreate">
-                    新建分组
+                    {{ t('lists.newGroup') }}
                 </CaomeiButton>
                 <CaomeiButton variant="primary" @click="openListCreate">
-                    新建列表
+                    {{ t('lists.newList') }}
                 </CaomeiButton>
             </div>
         </header>
@@ -32,7 +32,7 @@
             <header class="list-group__header">
                 <div class="list-group__title">
                     <h2>{{ group.name }}</h2>
-                    <span>{{ group.lists.length }} 个列表</span>
+                    <span>{{ t('lists.groupLists', {count: group.lists.length}) }}</span>
                 </div>
                 <div class="list-group__actions">
                     <CaomeiButton
@@ -40,7 +40,7 @@
                         variant="ghost"
                         @click="openGroupRename(group)"
                     >
-                        重命名
+                        {{ t('lists.rename') }}
                     </CaomeiButton>
                     <CaomeiButton
                         size="sm"
@@ -48,7 +48,7 @@
                         tone="danger"
                         @click="askDeleteGroup(group)"
                     >
-                        删除
+                        {{ t('lists.delete') }}
                     </CaomeiButton>
                 </div>
             </header>
@@ -68,7 +68,7 @@
                         <span class="list-card__body">
                             <span class="list-card__name">{{ list.name }}</span>
                             <span class="list-card__meta">
-                                {{ list.incompleteTasks }} 个未完成 · 共 {{ list.totalTasks }} 个任务
+                                {{ t('lists.listMeta', {incomplete: list.incompleteTasks, total: list.totalTasks}) }}
                             </span>
                         </span>
                     </NuxtLink>
@@ -78,7 +78,7 @@
                             variant="ghost"
                             @click="openListEdit(list)"
                         >
-                            编辑
+                            {{ t('lists.edit') }}
                         </CaomeiButton>
                         <CaomeiButton
                             size="sm"
@@ -86,21 +86,21 @@
                             tone="danger"
                             @click="askDeleteList(list)"
                         >
-                            删除
+                            {{ t('lists.delete') }}
                         </CaomeiButton>
                     </div>
                 </li>
             </ul>
             <p v-else class="list-group__empty">
-                分组内还没有列表。
+                {{ t('lists.emptyGroup') }}
             </p>
         </section>
 
-        <section class="list-group" aria-label="未分组">
+        <section class="list-group" :aria-label="t('lists.ungrouped')">
             <header class="list-group__header">
                 <div class="list-group__title">
-                    <h2>未分组</h2>
-                    <span>{{ ungroupedLists.length }} 个列表</span>
+                    <h2>{{ t('lists.ungrouped') }}</h2>
+                    <span>{{ t('lists.groupLists', {count: ungroupedLists.length}) }}</span>
                 </div>
             </header>
 
@@ -119,7 +119,7 @@
                         <span class="list-card__body">
                             <span class="list-card__name">{{ list.name }}</span>
                             <span class="list-card__meta">
-                                {{ list.incompleteTasks }} 个未完成 · 共 {{ list.totalTasks }} 个任务
+                                {{ t('lists.listMeta', {incomplete: list.incompleteTasks, total: list.totalTasks}) }}
                             </span>
                         </span>
                     </NuxtLink>
@@ -129,7 +129,7 @@
                             variant="ghost"
                             @click="openListEdit(list)"
                         >
-                            编辑
+                            {{ t('lists.edit') }}
                         </CaomeiButton>
                         <CaomeiButton
                             size="sm"
@@ -137,13 +137,13 @@
                             tone="danger"
                             @click="askDeleteList(list)"
                         >
-                            删除
+                            {{ t('lists.delete') }}
                         </CaomeiButton>
                     </div>
                 </li>
             </ul>
             <p v-else class="list-group__empty">
-                没有未分组的列表。
+                {{ t('lists.emptyUngrouped') }}
             </p>
         </section>
 
@@ -178,14 +178,14 @@
             <template #footer>
                 <div class="delete-actions">
                     <CaomeiButton variant="ghost" @click="closeDeleteDialog(false)">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         tone="danger"
                         :loading="deleting"
                         @click="confirmDelete"
                     >
-                        删除
+                        {{ t('lists.delete') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -194,9 +194,8 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { TodoListGroup, TodoListSummary } from '~~/shared/types/lists'
-
-useHead({ title: '列表 · caomei-todo' })
 
 interface PendingDelete {
     kind: 'list' | 'group'
@@ -223,7 +222,7 @@ const groupedLists = computed(() => groups.value.map((group) => ({
     lists: lists.value.filter((list) => list.groupId === group.id),
 })))
 
-const deleteTitle = computed(() => pendingDelete.value?.kind === 'group' ? '删除分组' : '删除列表')
+const deleteTitle = computed(() => pendingDelete.value?.kind === 'group' ? t('lists.deleteGroupTitle') : t('lists.deleteListTitle'))
 
 const deleteDescription = computed(() => {
     const target = pendingDelete.value
@@ -231,9 +230,9 @@ const deleteDescription = computed(() => {
         return ''
     }
     if (target.kind === 'group') {
-        return `删除分组「${target.name}」后，组内列表会回到未分组区，任务不受影响。`
+        return t('lists.deleteGroupDesc', { name: target.name })
     }
-    return `删除列表「${target.name}」后，它会从侧栏移除；任务保留，之后可在回收站恢复。`
+    return t('lists.deleteListDesc', { name: target.name })
 })
 
 function openListCreate(): void {

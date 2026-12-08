@@ -144,6 +144,7 @@
 
 <script setup lang="ts">
 const route = useRoute()
+const { t } = useI18n({ useScope: 'global' })
 const { user } = useAuth()
 const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
@@ -203,38 +204,14 @@ if (user.value) {
     await Promise.all([refresh(), refreshSmartCounts()])
 }
 
-const tabItems = [
-    { value: '/', label: '我的一天' },
-    { value: '/lists', label: '列表' },
-    { value: '/search', label: '搜索' },
-    { value: '/settings', label: '设置' },
-]
+const tabItems = computed(() => [
+    { value: '/', label: t('nav.myDay') },
+    { value: '/lists', label: t('nav.listsShort') },
+    { value: '/search', label: t('nav.search') },
+    { value: '/settings', label: t('nav.settings') },
+])
 
-const pageTitles: Record<string, string> = {
-    '/': '我的一天',
-    '/lists': '列表',
-    '/search': '搜索',
-    '/settings': '设置',
-    '/smart/my-day': '我的一天',
-    '/smart/important': '重要',
-    '/smart/planned': '已计划',
-    '/smart/assigned': '分配给我',
-    '/smart/all': '全部任务',
-    '/smart/completed': '已完成',
-    '/trash': '回收站',
-    '/calendar': '日历',
-}
-
-const pageTitle = computed(() => {
-    if (route.path.startsWith('/tasks/')) {
-        return '任务详情'
-    }
-    if (route.path.startsWith('/lists/')) {
-        const id = typeof route.params.id === 'string' ? route.params.id : ''
-        return lists.value.find((list) => list.id === id)?.name ?? '列表'
-    }
-    return pageTitles[route.path] ?? 'caomei-todo'
-})
+const pageTitle = usePageTitle()
 
 const activeTab = computed(() => {
     if (route.path.startsWith('/lists') || route.path.startsWith('/tasks')) {
@@ -243,7 +220,7 @@ const activeTab = computed(() => {
     if (route.path.startsWith('/smart/') || route.path.startsWith('/trash')) {
         return ''
     }
-    return pageTitles[route.path] ? route.path : '/'
+    return ['/', '/lists', '/search', '/settings'].includes(route.path) ? route.path : '/'
 })
 
 async function onTabChange(value: string | number | undefined): Promise<void> {

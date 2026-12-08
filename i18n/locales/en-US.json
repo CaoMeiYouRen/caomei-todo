@@ -1,0 +1,136 @@
+{
+  "common": {
+    "appName": "caomei-todo",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "add": "Add",
+    "loading": "Loading…",
+    "retry": "Retry",
+    "close": "Close",
+    "confirm": "Confirm",
+    "skipToContent": "跳到主内容"
+  },
+  "nav": {
+    "myDay": "My Day",
+    "important": "Important",
+    "planned": "Planned",
+    "assigned": "Assigned to me",
+    "all": "All tasks",
+    "completed": "Completed",
+    "calendar": "Calendar",
+    "aiReview": "AI review",
+    "lists": "Manage lists",
+    "search": "Search",
+    "trash": "Trash",
+    "settings": "Settings",
+    "myLists": "My lists",
+    "newList": "New list",
+    "noLists": "No lists yet. Click + to create one.",
+    "listsShort": "Lists",
+    "taskDetail": "Task details",
+    "listFallback": "List"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Data export, import and account.",
+    "appearance": "Appearance",
+    "language": "Language",
+    "languageHint": "Switches immediately and is saved in this browser.",
+    "theme": "Theme",
+    "notifications": "Notifications",
+    "account": "Account"
+  },
+  "lists": {
+    "title": "列表",
+    "subtitle": "按分组整理清单；删除的列表会保留任务，之后可在回收站恢复。",
+    "newGroup": "新建分组",
+    "newList": "新建列表",
+    "rename": "重命名",
+    "edit": "编辑",
+    "delete": "删除",
+    "ungrouped": "未分组",
+    "groupLists": "{count} 个列表",
+    "listMeta": "{incomplete} 个未完成 · 共 {total} 个任务",
+    "emptyGroup": "分组内还没有列表。",
+    "emptyUngrouped": "没有未分组的列表。",
+    "deleteGroupTitle": "删除分组",
+    "deleteListTitle": "删除列表",
+    "deleteGroupDesc": "删除分组「{name}」后，组内列表会回到未分组区，任务不受影响。",
+    "deleteListDesc": "删除列表「{name}」后，它会从侧栏移除；任务保留，之后可在回收站恢复。"
+  },
+  "smart": {
+    "myDay": {
+      "title": "我的一天",
+      "empty": "今天还没有安排任务。可以在任务详情里加入「我的一天」。",
+      "placeholder": "添加任务到我的一天"
+    },
+    "important": {
+      "title": "重要",
+      "empty": "还没有标记重要的任务。点击任务右侧星标即可标记。",
+      "placeholder": "添加重要任务"
+    },
+    "planned": {
+      "title": "已计划",
+      "empty": "还没有设置到期的任务。在任务详情里选择今天或明天到期。",
+      "placeholder": "添加今天到期的任务"
+    },
+    "assigned": {
+      "title": "分配给我",
+      "empty": "还没有分配给你的任务。共享列表的拥有者或可编辑成员可以把任务指派给你。",
+      "placeholder": "添加任务"
+    },
+    "all": {
+      "title": "全部任务",
+      "empty": "还没有任务。到列表里添加第一条。",
+      "placeholder": "添加任务"
+    },
+    "completed": {
+      "title": "已完成",
+      "empty": "还没有已完成的任务。",
+      "placeholder": "添加任务"
+    },
+    "suggestions": "Suggestions",
+    "suggestionHint": "Overdue, due today, important and unfinished from yesterday",
+    "join": "Add",
+    "ignore": "Dismiss",
+    "completedCount": "Completed {count}",
+    "overdue": "Overdue",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "later": "Later",
+    "aria": "Smart list tasks"
+  },
+  "search": {
+    "title": "搜索",
+    "subtitle": "搜索任务标题、备注、步骤、标签与列表名。",
+    "includeCompleted": "包含已完成任务",
+    "emptyStart": "输入关键词开始搜索；搜索范围包含任务标题、备注、步骤、标签与列表名。",
+    "placeholder": "Type a keyword",
+    "keywordAria": "Search keyword",
+    "button": "Search",
+    "matchListsAria": "Matching lists",
+    "listsTitle": "Lists",
+    "listMeta": "{incomplete} open · {total} tasks"
+  },
+  "trash": {
+    "title": "回收站",
+    "subtitle": "删除的列表与任务会保留在这里，可恢复或永久清空。",
+    "empty": "回收站是空的。"
+  },
+  "calendar": {
+    "subtitle": "只读视图；AI 任务只显示标记，不占时间块。",
+    "today": "今天",
+    "week": "周",
+    "month": "月"
+  },
+  "ai": {
+    "title": "AI 验收",
+    "subtitle": "agent 提交的任务会停在这里，确认后才会标记为完成。",
+    "empty": "暂无待验收任务。指派给 agent 的任务完成后会出现在这里。"
+  },
+  "tasks": {
+    "addAria": "Add task",
+    "detailTitle": "Task details"
+  }
+}

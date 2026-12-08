@@ -10,7 +10,7 @@
             @click="emit('navigate')"
         >
             <span class="main-nav__icon" aria-hidden="true">{{ item.icon }}</span>
-            <span class="main-nav__label">{{ item.label }}</span>
+            <span class="main-nav__label">{{ t(item.labelKey) }}</span>
             <span v-if="item.count > 0" class="main-nav__count">{{ item.count }}</span>
         </NuxtLink>
 
@@ -26,7 +26,7 @@
             @click="emit('navigate')"
         >
             <span class="main-nav__icon" aria-hidden="true">{{ item.icon }}</span>
-            <span class="main-nav__label">{{ item.label }}</span>
+            <span class="main-nav__label">{{ t(item.labelKey) }}</span>
         </NuxtLink>
     </nav>
 </template>
@@ -37,23 +37,24 @@ const emit = defineEmits<{
 }>()
 
 const route = useRoute()
+const { t } = useI18n({ useScope: 'global' })
 const { counts } = useSmartListCounts()
 
 const smartItems = computed(() => [
-    { to: '/', label: '我的一天', icon: '☀', count: counts.value.myDay },
-    { to: '/smart/important', label: '重要', icon: '★', count: counts.value.important },
-    { to: '/smart/planned', label: '已计划', icon: '◷', count: counts.value.planned },
-    { to: '/smart/assigned', label: '分配给我', icon: '👤', count: counts.value.assigned },
-    { to: '/smart/all', label: '全部任务', icon: '≡', count: counts.value.all },
-    { to: '/smart/completed', label: '已完成', icon: '✓', count: counts.value.completed },
+    { to: '/', labelKey: 'nav.myDay', icon: '☀', count: counts.value.myDay },
+    { to: '/smart/important', labelKey: 'nav.important', icon: '★', count: counts.value.important },
+    { to: '/smart/planned', labelKey: 'nav.planned', icon: '◷', count: counts.value.planned },
+    { to: '/smart/assigned', labelKey: 'nav.assigned', icon: '👤', count: counts.value.assigned },
+    { to: '/smart/all', labelKey: 'nav.all', icon: '≡', count: counts.value.all },
+    { to: '/smart/completed', labelKey: 'nav.completed', icon: '✓', count: counts.value.completed },
 ])
 
 const utilityItems = [
-    { to: '/calendar', label: '日历', icon: '▦', count: 0 },
-    { to: '/ai/review', label: 'AI 验收', icon: '🤖', count: 0 },
-    { to: '/lists', label: '列表管理', icon: '▤', count: 0 },
-    { to: '/search', label: '搜索', icon: '⌕', count: 0 },
-    { to: '/trash', label: '回收站', icon: '♻', count: 0 },
+    { to: '/calendar', labelKey: 'nav.calendar', icon: '▦', count: 0 },
+    { to: '/ai/review', labelKey: 'nav.aiReview', icon: '🤖', count: 0 },
+    { to: '/lists', labelKey: 'nav.lists', icon: '▤', count: 0 },
+    { to: '/search', labelKey: 'nav.search', icon: '⌕', count: 0 },
+    { to: '/trash', labelKey: 'nav.trash', icon: '♻', count: 0 },
 ]
 
 function isActive(path: string): boolean {

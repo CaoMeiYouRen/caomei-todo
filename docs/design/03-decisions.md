@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v2.4 │ 日期：2026-12-09 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v2.5 │ 日期：2026-12-09 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -41,6 +41,7 @@
 | ADR-032 | 共享变更通知 5 分钟聚合、默认开启、正文脱敏 | 已采纳 |
 | ADR-033 | 附件本地存储 + 软删除；Docker 目录固定在 /data | 已采纳 |
 | ADR-034 | 回收站物理清理默认 30 天，可配置 | 已采纳 |
+| ADR-035 | i18n 用官方模块，no_prefix + cookie 持久化 | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -282,6 +283,13 @@
 - **后果**：清理后不可恢复；保留期可按部署调整。清理失败只告警，不阻塞提醒与其他维护。
 - **复核点**：需要法定保留、审计归档或更短保留期时重新评估。
 
+### ADR-035 国际化方案
+
+- **背景**：M5 需要 zh-CN / en-US 运行时切换；本地账号与 PWA 无多语言 SEO 需求，URL 不应带语言前缀。
+- **决策**：使用官方 `@nuxtjs/i18n`（10.x），`strategy: 'no_prefix'`、默认 `zh-CN`；关闭浏览器语言自动检测，语言存 `caomei-todo-locale` cookie；根组件在 SSR 前按 cookie `setLocale`，设置页切换后立即生效并持久化；`html lang` 随 locale 更新。
+- **后果**：URL 不区分语言；首次访问固定 zh-CN。语言包放 `i18n/locales/`，新增文案必须先补两语言键。
+- **复核点**：需要多语言 SEO、RTL 或社区翻译平台时重新评估。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -366,3 +374,4 @@
 | 2026-12-08 | v2.2 | 新增 ADR-032 共享变更通知聚合 |
 | 2026-12-09 | v2.3 | 新增 ADR-033 附件本地存储与软删除 |
 | 2026-12-09 | v2.4 | 新增 ADR-034 回收站保留期清理 |
+| 2026-12-09 | v2.5 | 新增 ADR-035 国际化方案 |

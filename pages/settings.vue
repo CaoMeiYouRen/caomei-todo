@@ -1,8 +1,8 @@
 <template>
     <div class="settings-page">
         <header class="settings-page__header">
-            <h1>设置</h1>
-            <p>数据导出、导入与账户信息。</p>
+            <h1>{{ t('settings.title') }}</h1>
+            <p>{{ t('settings.subtitle') }}</p>
         </header>
 
         <section class="settings-card" aria-label="导出">
@@ -238,10 +238,21 @@
         </section>
 
         <section class="settings-card" aria-label="外观">
-            <h2>外观</h2>
+            <h2>{{ t('settings.appearance') }}</h2>
             <p>主题会立即生效，并保存在当前浏览器。</p>
             <label class="settings-field">
-                <span>主题</span>
+                <span>{{ t('settings.language') }}</span>
+                <CaomeiSelect
+                    :model-value="locale"
+                    :options="languageOptions"
+                    @update:model-value="changeLanguage"
+                />
+            </label>
+            <p class="settings-hint">
+                {{ t('settings.languageHint') }}
+            </p>
+            <label class="settings-field">
+                <span>{{ t('settings.theme') }}</span>
                 <CaomeiSelect
                     :model-value="mode"
                     :options="themeOptions"
@@ -281,9 +292,9 @@ import type { ExportPackage } from '~~/shared/validation/export'
 import type { IcsImportPreview, IcsImportResult, IcsImportStrategy } from '~~/shared/types/ics-import'
 import { currentTimeZone } from '~~/shared/utils/dates'
 
-useHead({ title: '设置 · caomei-todo' })
-
 const { user, logout } = useAuth()
+const { t, locale, setLocale } = useI18n({ useScope: 'global' })
+const localeCookie = useCookie<string>('caomei-todo-locale', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
 const { mode, labels, setMode } = useAppTheme()
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
@@ -306,6 +317,19 @@ const themeOptions = [
     { label: labels.dark, value: 'dark' },
     { label: labels.auto, value: 'auto' },
 ]
+const languageOptions = [
+    { label: '简体中文', value: 'zh-CN' },
+    { label: 'English', value: 'en-US' },
+]
+
+async function changeLanguage(value: string | number | null | undefined): Promise<void> {
+    const code = String(value ?? '')
+    if (code !== 'zh-CN' && code !== 'en-US') {
+        return
+    }
+    await setLocale(code)
+    localeCookie.value = code
+}
 
 function changeTheme(value: string | number | null | undefined): void {
     if (value === 'light' || value === 'dark' || value === 'auto') {

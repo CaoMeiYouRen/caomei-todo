@@ -421,10 +421,6 @@ watch(() => route.query.task, (value) => {
     selectedTaskId.value = typeof value === 'string' ? value : ''
 })
 
-useHead(() => ({
-    title: list.value ? `${list.value.name} · caomei-todo` : '列表 · caomei-todo',
-}))
-
 function taskKey(task: unknown): string {
     return (task as TaskDto).id
 }

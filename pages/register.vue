@@ -94,8 +94,6 @@ definePageMeta({
     layout: 'auth',
 })
 
-useHead({ title: '注册 · caomei-todo' })
-
 const name = ref('')
 const email = ref('')
 const password = ref('')
