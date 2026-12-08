@@ -31,7 +31,8 @@
     "test:e2e": "playwright test --config playwright.e2e.config.ts",
     "db:backup": "node scripts/backup-database.mjs",
     "reminder:soak": "node scripts/reminder-soak.mjs",
-    "bench:tasks": "vitest run tests/perf --reporter=verbose"
+    "bench:tasks": "vitest run tests/perf --reporter=verbose",
+    "test:e2e:sharing": "pnpm build && playwright test --config playwright.sharing.config.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

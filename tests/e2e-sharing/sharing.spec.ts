@@ -1,0 +1,131 @@
+import { mkdirSync } from 'node:fs'
+import { expect, test, type BrowserContext } from '@playwright/test'
+
+const PASSWORD = 'sharing-test-password'
+const screenshotDir = 'artifacts/ui/2026-12-08-sharing'
+
+interface ListSummary {
+    id: string
+    name: string
+    role: string
+    memberCount: number
+}
+
+interface TaskDto {
+    id: string
+    title: string
+    status: string
+    version: number
+}
+
+interface MemberDto {
+    userId: string
+    email: string | null
+    role: string
+}
+
+async function signUp(context: BrowserContext, email: string): Promise<void> {
+    const response = await context.request.post('/api/auth/sign-up/email', {
+        data: { email, password: PASSWORD, name: email.split('@')[0] },
+    })
+    expect(response.ok(), await response.text()).toBeTruthy()
+}
+
+async function expectStatus(response: { status(): number }, status: number): Promise<void> {
+    expect(response.status()).toBe(status)
+}
+
+async function expectSuccess(response: { status(): number }): Promise<void> {
+    expect([200, 201]).toContain(response.status())
+}
+
+test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后离线写被拒', async ({ browser }) => {
+    mkdirSync(screenshotDir, { recursive: true })
+    const owner = await browser.newContext()
+    const member = await browser.newContext()
+    const outsider = await browser.newContext()
+
+    await signUp(owner, 'owner@sharing.test')
+    await signUp(member, 'member@sharing.test')
+    await signUp(outsider, 'outsider@sharing.test')
+
+    const list = await (await owner.request.post('/api/lists', { data: { name: '共享验证' } })).json() as ListSummary
+    expect(list.id).toBeTruthy()
+    const task = await (await owner.request.post(`/api/lists/${list.id}/tasks`, { data: { title: '共享任务' } })).json() as TaskDto
+
+    const invite = await (await owner.request.post(`/api/lists/${list.id}/invites`, { data: { role: 'editor' } })).json() as { code: string }
+    expect(invite.code).toBeTruthy()
+    await expectSuccess(await member.request.post('/api/list-invites/redeem', { data: { code: invite.code } }))
+
+    const memberLists = await (await member.request.get('/api/lists')).json() as { lists: ListSummary[] }
+    expect(memberLists.lists.map((item) => item.id)).toContain(list.id)
+
+    const memberTask = await member.request.post(`/api/lists/${list.id}/tasks`, { data: { title: '成员新建任务' } })
+    await expectSuccess(memberTask)
+
+    await expectStatus(await outsider.request.get(`/api/lists/${list.id}`), 404)
+    await expectStatus(await outsider.request.post(`/api/lists/${list.id}/tasks`, { data: { title: '非成员写入' } }), 404)
+
+    const members = await (await owner.request.get(`/api/lists/${list.id}/members`)).json() as MemberDto[]
+    const memberRow = members.find((item) => item.email === 'member@sharing.test')
+    expect(memberRow?.role).toBe('editor')
+
+    await expectSuccess(await owner.request.put(`/api/lists/${list.id}/members/${memberRow!.userId}`, { data: { role: 'viewer' } }))
+    await expectStatus(await member.request.post(`/api/lists/${list.id}/tasks`, { data: { title: 'viewer 越权' } }), 403)
+    await expectStatus(await member.request.put(`/api/tasks/${task.id}`, { data: { title: 'viewer 改任务' } }), 403)
+
+    await expectSuccess(await owner.request.put(`/api/lists/${list.id}/members/${memberRow!.userId}`, { data: { role: 'editor' } }))
+
+    // 真实离线队列：成员离线改任务 → owner 移除成员 → 恢复在线后推送被拒并提示。
+    const memberPage = await member.newPage()
+    await memberPage.goto(`/lists/${list.id}`)
+    await expect(memberPage.getByText('共享任务')).toBeVisible()
+    // 等待首次快照写入 IndexedDB，离线编辑才有本地基线。
+    await memberPage.waitForTimeout(3000)
+    await member.setOffline(true)
+    await memberPage.getByRole('button', { name: '完成任务' }).first().click()
+    await memberPage.waitForTimeout(800)
+    await expect(memberPage.getByText('本地任务不存在，请刷新后重试')).toHaveCount(0)
+
+    await expectSuccess(await owner.request.delete(`/api/lists/${list.id}/members/${memberRow!.userId}`))
+    await member.setOffline(false)
+
+    const banner = memberPage.getByText(/条离线改动被服务器拒绝/)
+    await expect(banner).toBeVisible({ timeout: 20_000 })
+
+    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const) {
+        await memberPage.setViewportSize({ width, height })
+        for (const scheme of ['light', 'dark'] as const) {
+            await memberPage.emulateMedia({ colorScheme: scheme })
+            await memberPage.screenshot({ path: `${screenshotDir}/rejection-${width}-${scheme}.png` })
+        }
+    }
+
+    // 邀请兑换限流：同一用户 + IP 每分钟 10 次，超限 429 且不消耗邀请码。
+    let rateLimited = false
+    for (let index = 0; index < 11; index += 1) {
+        const response = await member.request.post('/api/list-invites/redeem', { data: { code: `invalid-${index}` } })
+        if (response.status() === 429) {
+            rateLimited = true
+            break
+        }
+        expect([400, 200]).toContain(response.status())
+    }
+    expect(rateLimited).toBeTruthy()
+
+    // 共享面板：桌面与移动端各一张。
+    const ownerPage = await owner.newPage()
+    await ownerPage.setViewportSize({ width: 1440, height: 900 })
+    await ownerPage.goto(`/lists/${list.id}`)
+    await ownerPage.getByRole('button', { name: '共享', exact: true }).first().click()
+    await expect(ownerPage.getByRole('dialog').getByText('成员')).toBeVisible()
+    await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-1440-light.png` })
+    await ownerPage.emulateMedia({ colorScheme: 'dark' })
+    await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-1440-dark.png` })
+
+    await ownerPage.setViewportSize({ width: 390, height: 844 })
+    await ownerPage.emulateMedia({ colorScheme: 'light' })
+    await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-390-light.png` })
+
+    await Promise.all([owner.close(), member.close(), outsider.close()])
+})

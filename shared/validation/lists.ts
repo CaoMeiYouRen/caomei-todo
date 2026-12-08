@@ -71,5 +71,10 @@ export const redeemListInviteSchema = z.object({
     code: z.string().trim().min(1, '邀请码不能为空').max(128, '邀请码过长'),
 })
 
+export const updateListMemberSchema = z.object({
+    role: z.enum(['editor', 'viewer']),
+})
+
 export type CreateListInviteInput = z.infer<typeof createListInviteSchema>
 export type RedeemListInviteInput = z.infer<typeof redeemListInviteSchema>
+export type UpdateListMemberInput = z.infer<typeof updateListMemberSchema>

@@ -6,7 +6,10 @@
                     :title="list.name"
                     :emoji="list.icon || '📋'"
                     :count="incompleteTasks.length"
-                    :show-actions="false"
+                    :role="list.role"
+                    :member-count="list.memberCount"
+                    :show-actions="true"
+                    @share="shareOpen = true"
                 />
 
                 <p
@@ -40,6 +43,14 @@
                     <CaomeiButton
                         size="sm"
                         variant="ghost"
+                        @click="shareOpen = true"
+                    >
+                        共享
+                    </CaomeiButton>
+                    <CaomeiButton
+                        v-if="!isViewer"
+                        size="sm"
+                        variant="ghost"
                         @click="toggleSelection"
                     >
                         {{ selectionMode ? '取消选择' : '选择' }}
@@ -47,6 +58,7 @@
                 </div>
 
                 <AddTaskRow
+                    v-if="!isViewer"
                     ref="addRow"
                     :list-id="list.id"
                     @created="onTaskCreated"
@@ -116,6 +128,7 @@
                         <template #default="{item}">
                             <TaskListItem
                                 :task="item as TaskDto"
+                                :readonly="isViewer"
                                 draggable
                                 :selectable="selectionMode"
                                 :selected="selectedIds.includes((item as TaskDto).id)"
@@ -131,6 +144,7 @@
                             v-for="task in incompleteTasks"
                             :key="task.id"
                             :task="task"
+                            :readonly="isViewer"
                             :selectable="selectionMode"
                             :selected="selectedIds.includes(task.id)"
                             @select="toggleSelect(task.id)"
@@ -167,6 +181,7 @@
                             v-for="task in completedTasks"
                             :key="task.id"
                             :task="task"
+                            :readonly="isViewer"
                             :selectable="selectionMode"
                             :selected="selectedIds.includes(task.id)"
                             @select="toggleSelect(task.id)"
@@ -296,6 +311,12 @@
                 </div>
             </template>
         </CaomeiDialog>
+
+        <ListShareDialog
+            v-if="list"
+            v-model:open="shareOpen"
+            :list="list"
+        />
     </div>
 </template>
 
@@ -315,12 +336,14 @@ const listId = computed(() => typeof route.params.id === 'string' ? route.params
 const list = computed(() => lists.value.find((item) => item.id === listId.value))
 
 const { tasks, loading, error, load, update, toggle, batch, reorder, replace, removeLocal } = useTasks(listId)
+const { revision } = useOfflineSync()
 
 if (list.value) {
     await load()
 }
 
 const selectedTaskId = ref(typeof route.query.task === 'string' ? route.query.task : '')
+const shareOpen = ref(false)
 const isDesktop = ref(false)
 const completedCollapsed = ref(true)
 const actionError = ref('')
@@ -364,6 +387,7 @@ const sortOptions = [
     { label: '创建时间', value: 'created' },
 ]
 
+const isViewer = computed(() => list.value?.role === 'viewer')
 const showDetail = computed(() => isDesktop.value && Boolean(selectedTaskId.value))
 
 let mediaQuery: MediaQueryList | null = null
@@ -383,6 +407,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     mediaQuery?.removeEventListener('change', onViewportChange)
+})
+
+watch(revision, () => {
+    void Promise.all([refresh(), load()])
 })
 
 watch(() => route.query.task, (value) => {

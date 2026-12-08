@@ -62,6 +62,7 @@
                     >
                         <span class="sidebar-list-link__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
                         <span class="sidebar-list-link__name">{{ list.name }}</span>
+                        <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">共享</span>
                         <span v-if="list.incompleteTasks > 0" class="sidebar-list-link__count">
                             {{ list.incompleteTasks }}
                         </span>
@@ -79,6 +80,7 @@
             >
                 <span class="sidebar-list-link__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
                 <span class="sidebar-list-link__name">{{ list.name }}</span>
+                <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">共享</span>
                 <span v-if="list.incompleteTasks > 0" class="sidebar-list-link__count">
                     {{ list.incompleteTasks }}
                 </span>
@@ -239,6 +241,16 @@ function isActive(id: string): boolean {
 }
 
 .sidebar-lists__count,
+.sidebar-list-link__shared {
+    flex: 0 0 auto;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--caomei-color-bg);
+    color: var(--caomei-color-text-muted);
+    font-size: 11px;
+    line-height: 18px;
+}
+
 .sidebar-list-link__count {
     min-width: 20px;
     padding: 0 6px;

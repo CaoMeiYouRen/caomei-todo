@@ -48,6 +48,19 @@ afterEach(async () => {
 })
 
 describe('提醒 tick', () => {
+    it('顺带清理保留期外的已用邀请码', async () => {
+        const now = new Date().toISOString()
+        await dataSource.query(
+            `INSERT INTO list_invites (id, list_id, code_hash, role, created_by, expires_at, revoked_at, used_at, used_by, created_at, updated_at)
+             VALUES ('invite-old', 'list-1', 'hash-old', 'viewer', 'user-1', NULL, NULL, ?, 'user-1', ?, ?)`,
+            ['2000-01-02T00:00:00.000Z', '2000-01-01T00:00:00.000Z', now],
+        )
+        const result = await runReminderTick(dataSource, { dispatcher: async () => ({ ok: true }) })
+        expect(result.invitesPurged).toBe(1)
+        const rows: Array<{ count: number }> = await dataSource.query('SELECT COUNT(*) AS count FROM list_invites')
+        expect(Number(rows[0]?.count ?? 0)).toBe(0)
+    })
+
     it('按 due 扫描、claim 并投递一次', async () => {
         const reminderId = await makeDueFire()
         const delivered: ReminderFireRow[] = []

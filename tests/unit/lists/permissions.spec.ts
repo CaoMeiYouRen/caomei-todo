@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDataSource } from '../../../server/database'
 import { backfillListOwners } from '../../../server/database/migrations/create-list-sharing-schema'
 import { createList } from '../../../server/services/lists'
-import { createListInvite, hashInviteCode, listListInvites, redeemListInvite, revokeListInvite } from '../../../server/services/lists/invites'
+import { createListInvite, hashInviteCode, listListInvites, purgeListInvites, redeemListInvite, revokeListInvite } from '../../../server/services/lists/invites'
 import { assertListRole, addListMember, resolveListRole } from '../../../server/services/lists/permissions'
 import { uuidv7 } from '../../../server/utils/id'
 
@@ -200,6 +200,73 @@ describe('列表邀请码', () => {
 
         const invites = await listListInvites(dataSource, 'user-1', list.id)
         expect(invites[0]?.usedAt).not.toBeNull()
+    })
+
+    it('未使用邀请码达到上限后拒绝创建，错误带稳定 code', async () => {
+        const list = await createList(dataSource, 'user-1', { name: '上限' })
+        for (let index = 0; index < 10; index += 1) {
+            await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        }
+        await expect(createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' }))
+            .rejects.toMatchObject({ statusCode: 400, data: { code: 'invite_limit' } })
+    })
+
+    it('邀请列表支持分页，过期 / 已用记录可按保留期清理', async () => {
+        const list = await createList(dataSource, 'user-1', { name: '分页' })
+        for (let index = 0; index < 3; index += 1) {
+            await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        }
+        const firstPage = await listListInvites(dataSource, 'user-1', list.id, { limit: 2 })
+        const secondPage = await listListInvites(dataSource, 'user-1', list.id, { limit: 2, offset: 2 })
+        expect(firstPage).toHaveLength(2)
+        expect(secondPage).toHaveLength(1)
+
+        await dataSource.query(
+            'UPDATE list_invites SET created_at = ?, used_at = ? WHERE id = ?',
+            ['2000-01-01T00:00:00.000Z', '2000-01-02T00:00:00.000Z', firstPage[0]!.id],
+        )
+        // 40 天前创建、昨天才使用：保留锚点应为使用时间，不清理。
+        await dataSource.query(
+            'UPDATE list_invites SET created_at = ?, used_at = ? WHERE id = ?',
+            ['2000-01-01T00:00:00.000Z', new Date(Date.now() - 24 * 3_600_000).toISOString(), firstPage[1]!.id],
+        )
+        // 未使用且无过期时间的邀请不清理（为永久邀请码留白）。
+        await dataSource.query(
+            `INSERT INTO list_invites (id, list_id, code_hash, role, created_by, expires_at, revoked_at, used_at, used_by, created_at, updated_at)
+             VALUES ('invite-permanent', ?, 'hash-permanent', 'viewer', 'user-1', NULL, NULL, NULL, NULL, ?, ?)`,
+            [list.id, '2000-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z'],
+        )
+        await expect(purgeListInvites(dataSource)).resolves.toBe(1)
+        await expect(listListInvites(dataSource, 'user-1', list.id)).resolves.toHaveLength(3)
+    })
+
+    it('兑换失败返回稳定 code', async () => {
+        const list = await createList(dataSource, 'user-1', { name: '错误码' })
+        const { code } = await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        await redeemListInvite(dataSource, 'user-2', code)
+        await expect(redeemListInvite(dataSource, 'user-3', code))
+            .rejects.toMatchObject({ data: { code: 'invite_used' } })
+        await expect(redeemListInvite(dataSource, 'user-3', 'invalid-code'))
+            .rejects.toMatchObject({ data: { code: 'invite_invalid' } })
+
+        const revoked = await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        await revokeListInvite(dataSource, 'user-1', list.id, revoked.invite.id)
+        await expect(redeemListInvite(dataSource, 'user-3', revoked.code))
+            .rejects.toMatchObject({ data: { code: 'invite_revoked' } })
+
+        const expiring = await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        await dataSource.query(
+            'UPDATE list_invites SET expires_at = ? WHERE id = ?',
+            ['2000-01-01T00:00:00.000Z', expiring.invite.id],
+        )
+        await expect(redeemListInvite(dataSource, 'user-3', expiring.code))
+            .rejects.toMatchObject({ data: { code: 'invite_expired' } })
+
+        const ownCode = await createListInvite(dataSource, 'user-1', list.id, { role: 'viewer' })
+        await expect(redeemListInvite(dataSource, 'user-1', ownCode.code))
+            .rejects.toMatchObject({ data: { code: 'invite_owner' } })
+        await expect(createListInvite(dataSource, 'user-1', list.id, { role: 'viewer', ttlHours: 9999 }))
+            .rejects.toMatchObject({ data: { code: 'invite_ttl_invalid' } })
     })
 
     it('无效邀请码与不存在的列表返回错误', async () => {

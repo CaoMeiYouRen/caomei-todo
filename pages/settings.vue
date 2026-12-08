@@ -164,6 +164,34 @@
             </p>
         </section>
 
+        <section class="settings-card" aria-label="加入共享列表">
+            <h2>加入共享列表</h2>
+            <p>输入邀请码即可加入他人共享的列表；邀请码一次性使用，过期或已撤销会提示失败。</p>
+            <div class="settings-actions settings-invite">
+                <CaomeiInput
+                    v-model="inviteCode"
+                    placeholder="邀请码"
+                    aria-label="邀请码"
+                />
+                <CaomeiButton
+                    variant="primary"
+                    :loading="joining"
+                    :disabled="!inviteCode.trim()"
+                    @click="redeemInvite"
+                >
+                    加入
+                </CaomeiButton>
+            </div>
+            <p
+                v-if="inviteMessage"
+                class="settings-invite__message"
+                :class="{'settings-invite__message--error': inviteError}"
+                role="status"
+            >
+                {{ inviteMessage }}
+            </p>
+        </section>
+
         <section class="settings-card" aria-label="快捷键">
             <h2>快捷键</h2>
             <dl class="settings-meta">
@@ -270,6 +298,32 @@ const themeOptions = [
 function changeTheme(value: string | number | null | undefined): void {
     if (value === 'light' || value === 'dark' || value === 'auto') {
         setMode(value)
+    }
+}
+
+const inviteCode = ref('')
+const joining = ref(false)
+const inviteMessage = ref('')
+const inviteError = ref(false)
+
+async function redeemInvite(): Promise<void> {
+    const code = inviteCode.value.trim()
+    if (!code || joining.value) {
+        return
+    }
+    joining.value = true
+    inviteError.value = false
+    inviteMessage.value = ''
+    try {
+        await requestFetch('/api/list-invites/redeem', { method: 'POST', body: { code } })
+        inviteCode.value = ''
+        inviteMessage.value = '已加入共享列表。'
+        await Promise.all([refreshLists(), refreshCounts()])
+    } catch (reason) {
+        inviteError.value = true
+        inviteMessage.value = (reason as { statusMessage?: string }).statusMessage ?? '邀请码无效或已失效。'
+    } finally {
+        joining.value = false
     }
 }
 
@@ -483,6 +537,25 @@ async function importJson(): Promise<void> {
 .settings-actions :deep(.caomei-button) {
     padding: 0 16px;
     font-size: 14px;
+}
+
+.settings-invite {
+    align-items: center;
+}
+
+.settings-invite :deep(.caomei-input) {
+    min-width: 220px;
+    flex: 1 1 220px;
+}
+
+.settings-invite__message {
+    margin: 8px 0 0;
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+}
+
+.settings-invite__message--error {
+    color: var(--caomei-color-danger);
 }
 
 .settings-field {

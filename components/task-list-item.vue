@@ -60,7 +60,7 @@
         </button>
 
         <button
-            v-if="!selectable"
+            v-if="!selectable && !readonly"
             type="button"
             class="task-item__check"
             :aria-label="completed ? '标记为未完成' : '完成任务'"
@@ -154,7 +154,7 @@
         </button>
 
         <button
-            v-if="!selectable"
+            v-if="!selectable && !readonly"
             type="button"
             class="task-item__star"
             :class="{'task-item__star--active': task.importance > 0}"
@@ -190,6 +190,7 @@ const props = defineProps<{
     draggable?: boolean
     selectable?: boolean
     selected?: boolean
+    readonly?: boolean
 }>()
 
 const emit = defineEmits<{

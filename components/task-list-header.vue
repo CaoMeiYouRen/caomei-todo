@@ -4,12 +4,20 @@
             <span class="task-list-header__emoji" aria-hidden="true">{{ emoji }}</span>
             <div class="task-list-header__text">
                 <h1>{{ title }}</h1>
-                <p>{{ count }} 个任务</p>
+                <p>
+                    {{ count }} 个任务
+                    <span v-if="sharedLabel" class="task-list-header__shared">{{ sharedLabel }}</span>
+                </p>
             </div>
         </div>
         <div v-if="showActions" class="task-list-header__actions">
-            <button type="button" class="header-action">
+            <button
+                type="button"
+                class="header-action"
+                @click="emit('share')"
+            >
                 共享
+                <span v-if="memberCount > 1" class="task-list-header__count">{{ memberCount }}</span>
             </button>
             <button
                 type="button"
@@ -23,17 +31,35 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{
+import type { ListRole } from '~~/shared/types/lists'
+
+const props = withDefaults(defineProps<{
     title: string
     emoji?: string
     count?: number
     hideOnMobile?: boolean
     showActions?: boolean
+    role?: ListRole
+    memberCount?: number
 }>(), {
     emoji: '🍓',
     count: 0,
     hideOnMobile: true,
-    showActions: true,
+    showActions: false,
+    role: 'owner',
+    memberCount: 1,
+})
+
+const emit = defineEmits<{
+    share: []
+}>()
+
+const sharedLabel = computed(() => {
+    if (props.role === 'owner' && props.memberCount <= 1) {
+        return ''
+    }
+    const role = props.role === 'owner' ? '拥有者' : props.role === 'editor' ? '可编辑' : '只读'
+    return `· 共享 · ${role}`
 })
 </script>
 
@@ -78,6 +104,18 @@ withDefaults(defineProps<{
     color: var(--caomei-color-text-muted);
     font-size: 13px;
     line-height: 18px;
+}
+
+.task-list-header__shared {
+    color: var(--caomei-color-text-muted);
+}
+
+.task-list-header__count {
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--caomei-color-bg-elevated);
+    font-size: 11px;
 }
 
 .task-list-header__actions {

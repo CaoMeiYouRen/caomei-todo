@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm'
 import { writeDailyMirror } from '../export/markdown'
+import { purgeListInvites } from '../lists/invites'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
@@ -22,6 +23,7 @@ export interface ReminderTickResult {
     failed: number
     cleaned: number
     recovered: number
+    invitesPurged: number
 }
 
 let lastTickAt: string | null = null
@@ -156,9 +158,9 @@ async function markFailed(dataSource: DataSource, failure: FailureState): Promis
 }
 
 /**
- * 提醒 tick：延窗 → 扫描 → claim → 投递 → 回写。
+ * 提醒 tick：延窗 → 扫描 → claim → 投递 → 回写，并顺带清理终态 fire 与过期邀请码。
  *
- * 清理在 M2.2.3 接入；当前返回 cleaned=0。
+ * 清理失败只记录告警，不阻塞提醒投递。
  */
 export async function runReminderTick(
     dataSource: DataSource,
@@ -208,6 +210,14 @@ export async function runReminderTick(
         }
     }
     await writeDailyMirror(dataSource, now)
+    let invitesPurged = 0
+    try {
+        invitesPurged = await purgeListInvites(dataSource, undefined, now)
+    } catch (error) {
+        // 邀请清理失败不阻塞提醒 tick，但要留下可观测告警。
+        console.warn('[invite-purge] 清理失败', error instanceof Error ? error.message : error)
+        invitesPurged = 0
+    }
     return {
         materialized,
         scanned: due.length,
@@ -216,5 +226,6 @@ export async function runReminderTick(
         failed,
         cleaned: cleanup.deleted + cleanup.skipped + staleSubscriptions,
         recovered,
+        invitesPurged,
     }
 }

@@ -5,9 +5,15 @@ import type { ListInviteDto, ListShareRole } from '../../../shared/types/lists'
 import { INVITE_TTL_MAX_HOURS, type CreateListInviteInput } from '../../../shared/validation/lists'
 import { uuidv7 } from '../../utils/id'
 import { safeRecord } from '../ai/audit'
+import { logChange } from '../sync/change-log'
 import { addListMember, assertListRole } from './permissions'
+import { getList } from './index'
 
 const DEFAULT_TTL_HOURS = 168
+const MAX_UNUSED_INVITES = 10
+const INVITE_PAGE_LIMIT = 50
+const INVITE_PAGE_MAX = 200
+const INVITE_KEEP_DAYS = 30
 
 interface ListInviteRow {
     id: string
@@ -33,12 +39,16 @@ export interface RedeemedListInvite {
     role: ListShareRole
 }
 
-function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+function inviteError(statusCode: number, code: string, message: string): never {
+    throw createError({ statusCode, statusMessage: message, data: { code } })
 }
 
-function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+function badRequest(message: string, code = 'invite_invalid'): never {
+    inviteError(400, code, message)
+}
+
+function notFound(message: string, code = 'invite_not_found'): never {
+    inviteError(404, code, message)
 }
 
 function nowIso(): string {
@@ -85,10 +95,20 @@ export async function createListInvite(
     await assertListRole(dataSource, actorId, listId, 'owner')
     const ttlHours = input.ttlHours ?? DEFAULT_TTL_HOURS
     if (ttlHours > INVITE_TTL_MAX_HOURS) {
-        badRequest('邀请码有效期过长')
+        badRequest('邀请码有效期过长', 'invite_ttl_invalid')
     }
     if (!isShareRole(input.role)) {
-        badRequest('邀请码角色无效')
+        badRequest('邀请码角色无效', 'invite_role_invalid')
+    }
+    const nowIsoValue = nowIso()
+    const activeRows: Array<{ count: number }> = await dataSource.query(
+        `SELECT COUNT(*) AS count FROM list_invites
+         WHERE list_id = ? AND used_at IS NULL AND revoked_at IS NULL
+           AND (expires_at IS NULL OR expires_at > ?)`,
+        [listId, nowIsoValue],
+    )
+    if (Number(activeRows[0]?.count ?? 0) >= MAX_UNUSED_INVITES) {
+        badRequest('该列表的未使用邀请码过多，请先撤销旧邀请', 'invite_limit')
     }
     const code = generateInviteCode()
     const now = new Date()
@@ -127,16 +147,41 @@ export async function listListInvites(
     dataSource: DataSource,
     actorId: string,
     listId: string,
+    options: { limit?: number, offset?: number } = {},
 ): Promise<ListInviteDto[]> {
     await assertListRole(dataSource, actorId, listId, 'owner')
+    const limit = Math.min(Math.max(options.limit ?? INVITE_PAGE_LIMIT, 1), INVITE_PAGE_MAX)
+    const offset = Math.max(options.offset ?? 0, 0)
     const rows: ListInviteRow[] = await dataSource.query(
         `SELECT id, list_id, role, created_by, expires_at, revoked_at, used_at, used_by, created_at, updated_at
          FROM list_invites
          WHERE list_id = ?
-         ORDER BY created_at DESC`,
-        [listId],
+         ORDER BY created_at DESC, id DESC
+         LIMIT ? OFFSET ?`,
+        [listId, limit, offset],
     )
     return rows.map(mapInvite)
+}
+
+/**
+ * 清理 30 天前的已使用 / 已撤销 / 已过期邀请；由提醒 tick 每分钟调用，失败不阻塞。
+ *
+ * 未使用且无过期时间的邀请不清理，避免未来支持永久邀请码时被误删。
+ */
+export async function purgeListInvites(
+    dataSource: DataSource,
+    keepDays = INVITE_KEEP_DAYS,
+    now = new Date(),
+): Promise<number> {
+    const cutoff = new Date(now.getTime() - keepDays * 24 * 3_600_000).toISOString()
+    const removed: Array<{ id: string }> = await dataSource.query(
+        `DELETE FROM list_invites
+         WHERE (used_at IS NOT NULL OR revoked_at IS NOT NULL OR expires_at IS NOT NULL)
+           AND COALESCE(used_at, revoked_at, expires_at, created_at) < ?
+         RETURNING id`,
+        [cutoff],
+    )
+    return removed.length
 }
 
 /**
@@ -175,7 +220,7 @@ export async function revokeListInvite(
         notFound('邀请码不存在')
     }
     if (row.used_at) {
-        badRequest('邀请码已被使用，无法撤销')
+        badRequest('邀请码已被使用，无法撤销', 'invite_used')
     }
     // 已撤销：幂等返回。
 }
@@ -199,30 +244,30 @@ export async function redeemListInvite(
     )
     const invite = rows[0]
     if (!invite) {
-        badRequest('邀请码无效')
+        badRequest('邀请码无效', 'invite_invalid')
     }
     if (invite.used_at) {
-        badRequest('邀请码已被使用')
+        badRequest('邀请码已被使用', 'invite_used')
     }
     if (invite.revoked_at) {
-        badRequest('邀请码已撤销')
+        badRequest('邀请码已撤销', 'invite_revoked')
     }
     const now = nowIso()
     if (invite.expires_at && invite.expires_at <= now) {
-        badRequest('邀请码已过期')
+        badRequest('邀请码已过期', 'invite_expired')
     }
     const listRows: Array<{ owner_id: string }> = await dataSource.query(
         'SELECT owner_id FROM lists WHERE id = ? AND deleted_at IS NULL',
         [invite.list_id],
     )
     if (!listRows[0]) {
-        badRequest('邀请码无效')
+        badRequest('邀请码无效', 'invite_invalid')
     }
     if (listRows[0].owner_id === userId) {
-        badRequest('你已是该列表的拥有者')
+        badRequest('你已是该列表的拥有者', 'invite_owner')
     }
     if (!isShareRole(invite.role)) {
-        badRequest('邀请码无效')
+        badRequest('邀请码无效', 'invite_invalid')
     }
     const existing: Array<{ list_id: string }> = await dataSource.query(
         `SELECT list_id FROM list_members
@@ -230,7 +275,7 @@ export async function redeemListInvite(
         [invite.list_id, userId],
     )
     if (existing[0]) {
-        badRequest('你已是该列表成员')
+        badRequest('你已是该列表成员', 'invite_member_exists')
     }
     const claimed: Array<{ id: string }> = await dataSource.query(
         `UPDATE list_invites SET used_at = ?, used_by = ?, updated_at = ?
@@ -239,7 +284,7 @@ export async function redeemListInvite(
         [now, userId, now, invite.id],
     )
     if (!claimed[0]) {
-        badRequest('邀请码已被使用')
+        badRequest('邀请码已被使用', 'invite_used')
     }
     try {
         await addListMember(dataSource, invite.list_id, userId, invite.role)
@@ -250,6 +295,14 @@ export async function redeemListInvite(
         )
         throw error
     }
+    const list = await getList(dataSource, userId, invite.list_id)
+    await logChange(dataSource, {
+        entity: 'list',
+        entityId: invite.list_id,
+        op: 'update',
+        actorId: userId,
+        payload: list,
+    })
     await safeRecord(dataSource, {
         actorType: 'user',
         actorId: userId,
