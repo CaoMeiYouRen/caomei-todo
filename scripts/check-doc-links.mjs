@@ -12,10 +12,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** 抽出 markdown 链接目标（含图片），去掉标题部分。 */
+/** 去掉围栏代码块与行内 code，避免示例链接被当成真实链接。 */
+export function stripCode(markdown) {
+    return markdown
+        .replace(/^[ \t]*(```|~~~)[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm, '')
+        .replace(/``[^`]*``|`[^`\n]*`/g, '')
+}
+
+/**
+ * 抽出 markdown 链接目标（含图片），去掉标题部分。
+ * 不支持参考式链接、HTML 链接、带空格目标与括号嵌套路径。
+ */
 export function extractLinks(markdown) {
     const targets = []
-    for (const match of markdown.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+    for (const match of stripCode(markdown).matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
         targets.push(match[1])
     }
     return targets
@@ -64,8 +74,12 @@ function walk(directory, files = []) {
     return files
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
     const files = walk(join(projectRoot, 'docs'))
+    if (files.length === 0) {
+        console.error('未找到任何 docs markdown 文件，链接校验未执行。')
+        process.exit(1)
+    }
     const missing = files.flatMap((file) => findMissingLinks(file, readFileSync(file, 'utf8')))
     if (missing.length > 0) {
         console.error(`文档相对链接失效 ${missing.length} 处：`)

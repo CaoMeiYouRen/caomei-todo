@@ -46,7 +46,7 @@
 | G-M2-1 / V10 | 通过 | 双实例测试：同一 fire 仅一次投递 |
 | G-M2-1 / V2 | 部分 | 短时烟测通过；72 小时记录需要持续运行的实例与 `CRON_SECRET`；`docker-compose.yml` 已含每分钟 cron 容器 |
 | G-M2-2 | 未通过（环境限制） | 已在 Google Chrome 158 + Xvfb 手机视口尝试：通知权限为「已授权」，但 `pushManager.subscribe` 返回 `Registration failed - permission denied`；容器无系统通知服务。保留 opt-in 脚本 `playwright.push.config.ts` 与 `tests/e2e/push-emulation.spec.ts`，需在真实桌面 Chrome 运行 |
-| G-M2-3 | 通过（用户确认） | S01–S10 已由 `sample-rules.spec.ts` 自动化；用户于 2026-12-07 确认全部保留，见 [归档 §2.1](../plan/archive/todo-archive-phases-m2.md#21-提醒规则抽查候选) |
+| G-M2-3 | 通过（用户确认） | S01–S10 已由 `sample-rules.spec.ts` 自动化；用户于 2026-12-07 确认全部保留，见 [归档验收摘要](../plan/archive/todo-archive-phases-m2.md#验收摘要) |
 | G-M2-5 | 待执行 | 飞书 / Server 酱 / 邮件 / ntfy 任一真实通道发送 |
 | E1 | 暂缓 | 用户于 2026-12-07 选择先用 1–2 周再决定；对比维度见 [E1 草案](./2026-12-07-m2-exit-review.md)，复评前不作通过依据 |
 

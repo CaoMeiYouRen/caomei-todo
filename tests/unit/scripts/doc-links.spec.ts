@@ -20,6 +20,16 @@ describe('文档相对链接校验', () => {
         expect(findMissingLinks(join(root, 'plan', 'source.md'), markdown)).toEqual([])
     })
 
+    it('围栏代码块与行内 code 中的链接不参与校验', () => {
+        const markdown = [
+            '```md',
+            '[示例](./nope.md)',
+            '```',
+            '行内 `[示例](./nope-inline.md)` 也不参与。',
+        ].join('\n')
+        expect(findMissingLinks(join(root, 'plan', 'source.md'), markdown)).toEqual([])
+    })
+
     it('失效相对链接被拦截', () => {
         const missing = findMissingLinks(join(root, 'plan', 'source.md'), '[缺失](./missing.md)')
         expect(missing).toHaveLength(1)

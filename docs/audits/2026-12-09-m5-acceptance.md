@@ -6,7 +6,7 @@
 ## 1. 结论
 
 - 15 / 15 原子条目已闭环；M5-A1–A6 均有可复核证据。
-- 质量门：`pnpm check` EXIT=0（64 文件 / 363 测试，lint / stylelint / lint-md / typecheck / build）；`i18n:check` 517 / 517；`docs:links:check` 52 个文件；sharing e2e 2 passed；视觉基线 5 passed；共享性能 p95 10.97ms（复跑 8.9–12.1ms）。
+- 质量门：`pnpm check` EXIT=0（64 文件 / 364 测试，lint / stylelint / lint-md / typecheck / build）；`i18n:check` 517 / 517；`docs:links:check` 52 个文件；sharing e2e 2 passed；视觉基线 5 passed；共享性能 p95 10.97ms（复跑 8.9–12.1ms）。
 - Review Gate：M5 每条目均 Pass；安全 / UI 专项摘要见 `docs/audits/`。
 
 ## 2. 验收对照
@@ -22,7 +22,7 @@
 
 ## 3. 质量门与审计
 
-- 单测 / 集成：64 文件 / 363 测试；关键域覆盖权限、同步、通知、附件、清理、备份、i18n、性能。
+- 单测 / 集成：64 文件 / 364 测试；关键域覆盖权限、同步、通知、附件、清理、备份、i18n、性能。
 - E2E：`playwright --config playwright.sharing.config.ts` 2 passed；视觉基线 `pnpm test:visual` 5 passed。
 - 安全专项：`2026-12-08-security-list-sharing.md`、`2026-12-08-security-share-access.md`、`2026-12-08-security-share-notifications.md`、`2026-12-09-security-attachments.md`、`2026-12-09-security-trash-purge.md`；无未处置 critical / high。
 - UI 专项：`2026-12-08-ui-sharing.md`（共享 UI / 附件 / i18n）；覆盖 320 / 390 / 768 / 1024 / 1440 × 亮暗与 en 基线。

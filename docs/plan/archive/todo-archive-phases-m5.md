@@ -18,7 +18,7 @@ M5 的 5 条主线、15 个原子条目全部闭环，阶段按 4 条收口条�
 ## Review Gate 与质量门
 
 - 15 个原子条目均取得 Review Gate Pass；安全 / UI / 性能专项摘要见 `docs/audits/`。
-- `pnpm check` 64 文件 / 363 测试；`i18n:check` 517 / 517；sharing e2e 2 passed；视觉基线 5 passed。
+- `pnpm check` 64 文件 / 364 测试；`i18n:check` 517 / 517；sharing e2e 2 passed；视觉基线 5 passed。
 
 ## 遗留载体
 
