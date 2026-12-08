@@ -33,7 +33,7 @@
     "test:e2e": "playwright test --config playwright.e2e.config.ts",
     "db:backup": "node scripts/backup-database.mjs",
     "reminder:soak": "node scripts/reminder-soak.mjs",
-    "bench:tasks": "vitest run tests/perf --reporter=verbose",
+    "bench:tasks": "vitest run tests/perf/tasks-benchmark.spec.ts --reporter=verbose",
     "bench:shared": "vitest run tests/perf/shared-benchmark.spec.ts --reporter=verbose",
     "test:e2e:sharing": "pnpm build && playwright test --config playwright.sharing.config.ts"
   },

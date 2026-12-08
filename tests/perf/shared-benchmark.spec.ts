@@ -4,10 +4,11 @@ import { performance } from 'node:perf_hooks'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createDataSource } from '../../server/database'
 import { resolveListRole } from '../../server/services/lists/permissions'
+import { listAttachments } from '../../server/services/attachments'
 import { getTask, listTasks } from '../../server/services/tasks'
 
 const COUNT = 1000
-const RUNS = 20
+const RUNS = 100
 const MEMBERS = 4
 
 function percentile(values: number[], ratio: number): number {
@@ -72,31 +73,81 @@ describe('共享列表 2–5 人 / 1000 任务基准', () => {
             }
         })
 
+        await dataSource.query(
+            `INSERT INTO tags (id, owner_id, name, color, deleted_at) VALUES ('bench-tag', 'owner', '基准标签', NULL, NULL)`,
+        )
+        await dataSource.transaction(async (manager) => {
+            for (let index = 0; index < COUNT; index += 1) {
+                const taskId = `shared-task-${String(index).padStart(4, '0')}`
+                await manager.query(
+                    `INSERT INTO task_steps (id, task_id, title, done, sort_order, created_at, updated_at, deleted_at)
+                     VALUES (?, ?, '步骤一', 0, 1024, ?, ?, NULL), (?, ?, '步骤二', 0, 2048, ?, ?, NULL)`,
+                    [`step-${index}-1`, taskId, now, now, `step-${index}-2`, taskId, now, now],
+                )
+                await manager.query('INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)', [taskId, 'bench-tag'])
+                if (index % 5 === 0) {
+                    for (let file = 0; file < 5; file += 1) {
+                        await manager.query(
+                            `INSERT INTO attachments (id, task_id, filename, mime, size, storage_key, created_at, deleted_at)
+                             VALUES (?, ?, ?, 'text/plain', 1, ?, ?, NULL)`,
+                            [`att-${index}-${file}`, taskId, `file-${file}.txt`, `att-${index}-${file}.txt`, now],
+                        )
+                    }
+                }
+            }
+        })
+
+        // 只统计数据源直查；TypeORM repository / queryBuilder 不在本基准的计数范围内。
+        const instrumented = dataSource as { query: (sql: string, parameters?: unknown[]) => Promise<unknown> }
+        const originalQuery = instrumented.query.bind(dataSource)
+        let queryCount = 0
+        instrumented.query = (sql, parameters) => {
+            queryCount += 1
+            return originalQuery(sql, parameters)
+        }
+
         const listTimings: number[] = []
         const taskTimings: number[] = []
         const roleTimings: number[] = []
+        const attachmentTimings: number[] = []
         for (let run = 0; run < RUNS; run += 1) {
+            queryCount = 0
             let start = performance.now()
             const tasks = await listTasks(dataSource, 'member-0', 'shared-list')
             listTimings.push(performance.now() - start)
             expect(tasks).toHaveLength(COUNT)
+            expect(tasks[0]?.steps).toHaveLength(2)
+            expect(tasks[0]?.tags).toHaveLength(1)
+            expect(queryCount).toBe(5)
 
-            for (const taskId of ['shared-task-0000', 'shared-task-0500', 'shared-task-0999']) {
-                start = performance.now()
-                await getTask(dataSource, 'member-0', taskId)
-                taskTimings.push(performance.now() - start)
-            }
+            queryCount = 0
+            start = performance.now()
+            await getTask(dataSource, 'member-0', 'shared-task-0500')
+            taskTimings.push(performance.now() - start)
+            expect(queryCount).toBe(3)
+
+            queryCount = 0
+            start = performance.now()
+            const attachments = await listAttachments(dataSource, 'member-0', 'shared-task-0500')
+            attachmentTimings.push(performance.now() - start)
+            expect(attachments).toHaveLength(5)
+            expect(queryCount).toBe(2)
+
             start = performance.now()
             await resolveListRole(dataSource, 'member-0', 'shared-list')
             roleTimings.push(performance.now() - start)
         }
+        instrumented.query = originalQuery
 
         const result = {
             members: MEMBERS + 1,
             tasks: COUNT,
             runs: RUNS,
+            listTasksP50Ms: Number(percentile(listTimings, 0.5).toFixed(2)),
             listTasksP95Ms: Number(percentile(listTimings, 0.95).toFixed(2)),
+            listTasksMaxMs: Number(Math.max(...listTimings).toFixed(2)),
             getTaskP95Ms: Number(percentile(taskTimings, 0.95).toFixed(2)),
+            listAttachmentsP95Ms: Number(percentile(attachmentTimings, 0.95).toFixed(2)),
             resolveRoleP95Ms: Number(percentile(roleTimings, 0.95).toFixed(2)),
             generatedAt: new Date().toISOString(),
         }
@@ -107,6 +158,7 @@ describe('共享列表 2–5 人 / 1000 任务基准', () => {
 
         expect(result.listTasksP95Ms).toBeLessThan(300)
         expect(result.getTaskP95Ms).toBeLessThan(50)
+        expect(result.listAttachmentsP95Ms).toBeLessThan(50)
         expect(result.resolveRoleP95Ms).toBeLessThan(5)
     })
 })
