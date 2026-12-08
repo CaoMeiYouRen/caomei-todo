@@ -90,7 +90,7 @@
 ## 9. 本项目当前映射
 
 - M0–M5 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段（M2 提醒）：`docs/plan/todo.md`。
+- 当前阶段：`docs/plan/todo.md`（2026-12-09 起无进行中阶段，M5 已归档）。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`；M0 / M1 正文见 `docs/plan/archive/`。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0–M5 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。

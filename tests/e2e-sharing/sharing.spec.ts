@@ -224,6 +224,22 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     const banner = memberPage.getByText(/条离线改动被服务器拒绝/)
     await expect(banner).toBeVisible({ timeout: 20_000 })
 
+    // 被拒的 op 已从 outbox 丢弃，本地不再重试。
+    const outboxCount = await memberPage.evaluate(async () => {
+        const request = indexedDB.open('caomei-todo')
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+        })
+        return await new Promise<number>((resolve, reject) => {
+            const store = db.transaction('outbox', 'readonly').objectStore('outbox')
+            const counted = store.count()
+            counted.onsuccess = () => resolve(counted.result)
+            counted.onerror = () => reject(counted.error)
+        })
+    })
+    expect(outboxCount).toBe(0)
+
     for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const) {
         await memberPage.setViewportSize({ width, height })
         for (const scheme of ['light', 'dark'] as const) {
@@ -243,6 +259,9 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
         expect([400, 200]).toContain(response.status())
     }
     expect(rateLimited).toBeTruthy()
+
+    await memberPage.getByRole('button', { name: '知道了' }).click()
+    await expect(banner).toHaveCount(0)
 
     // 共享面板：桌面与移动端各一张。
     const ownerPage = await owner.newPage()

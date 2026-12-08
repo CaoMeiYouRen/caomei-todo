@@ -60,6 +60,7 @@ test('批量完成、删除、恢复与移动', async ({ page }) => {
         await page.getByRole('button', { name: '选择' }).click()
         await page.locator('.task-item').filter({ hasText: '待移动任务' }).locator('.task-item__select').click()
         await page.locator('.batch-bar').getByRole('button', { name: '移动' }).click()
+        await expect(page.getByText('移动后会清除这些任务的人类指派；AI 指派保留。')).toBeVisible()
         await page.getByRole('dialog').getByRole('combobox').click()
         await page.getByRole('option', { name: `E2E 批量 B ${suffix}` }).click()
         await page.locator('.batch-dialog__actions').getByRole('button', { name: '移动' }).click()

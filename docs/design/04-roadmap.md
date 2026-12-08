@@ -223,6 +223,8 @@ M5 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 8. M5 共享与打磨
 
+> 状态：已归档（有边界），验收见 [M5 验收](../audits/2026-12-09-m5-acceptance.md)，归档见 [M5 归档](../plan/archive/todo-archive-phases-m5.md)。
+
 **目标**：2–5 人共享清单可用，权限清晰。
 
 **范围**

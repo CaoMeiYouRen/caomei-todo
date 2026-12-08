@@ -32,11 +32,11 @@
 | F1 | `server/services/lists/permissions.ts` | owner 只能由 `lists.owner_id` 授予 | 初版把成员行 `role='owner'` 解析为 owner，可伪造提权 | 修复前：Review Gate 第 1 轮实测伪造成员行返回 owner；修复后：`tests/unit/lists/permissions.spec.ts`「伪造的 owner 成员行不能提权」通过 | 成员行 owner 返回 null；写入收窄为 editor / viewer | fixed（verified） |
 | F2 | `server/services/lists/invites.ts` 兑换 | 并发兑换返回结构化 400 且只成功一次 | 初版事务嵌套返回 500 | 修复前：Review Gate 第 1 轮并发实验返回 500；修复后：「并发兑换同一邀请码只成功一次」断言 1 fulfilled / 1 `statusCode: 400` | 去掉事务，条件 UPDATE 占用后写成员，失败补偿释放 | fixed（verified） |
 | F3 | `server/services/lists/invites.ts` 审计写入 | 审计失败不影响邀请创建 / 兑换结果 | 初版审计抛错会变成 500，且明文码无法再次获取 | 改用 `safeRecord`（`server/services/ai/audit.ts` 导出）；尚无失败注入用例 | 审计 best-effort | fixed（未验证降级路径） |
-| F4 | 邀请兑换入口（尚未实现） | 兑换接口有限流与未使用邀请数量上限 | 当前无 HTTP 入口，可被暴力尝试 | 无 route | M5.1.3 实现时接入限流与每列表未使用邀请上限 | deferred（复查条件：M5.1.3 路由实现并补 e2e） |
-| F5 | `server/services/lists/invites.ts` 邀请列表 | 邀请列表有分页与过期清理策略 | 当前按列表全量返回、记录只增不删 | `listListInvites` | M5.1.3 增加分页与过期清理策略（`docs/plan/todo.md` M5.1.3 验收） | deferred（复查条件：M5.1.3 路由与 UI 落地） |
-| F6 | `shared/types/lists.ts` 邀请 DTO | owner 能从 UI 知道谁通过邀请加入 | DTO 不含 `usedBy` | `ListInviteDto` | 以成员列表为唯一展示来源，接口契约写明 | deferred（复查条件：M5.1.3 成员列表 UI） |
-| F7 | 邀请错误响应 | 结构化稳定错误码（如 `invite_used` / `invite_expired`） | 仅 statusMessage，无 `code` | `badRequest` 调用点 | 与全仓错误格式统一时补齐 | deferred（复查条件：M5.1.3 路由层统一错误结构） |
-| F8 | `permissions.ts#upsertMember` | 同一用户并发兑换两个不同邀请码时应 409 / 400 | SELECT → INSERT 在复合主键冲突时可能返回 500（无双花） | 本轮未构造复现 | M5.1.2 改用可移植的 upsert 或冲突重读 | deferred（复查条件：M5.1.2 权限改造） |
+| F4 | 邀请兑换入口 | 兑换接口有限流与未使用邀请数量上限 | M5.1.3 已接限流（同用户 + IP 每分钟 10 次）与未使用邀请上限 | `tests/e2e-sharing/sharing.spec.ts` 连续试错触发 429 且不消耗邀请码 | — | fixed（verified 2026-12-09） |
+| F5 | `server/services/lists/invites.ts` 邀请列表 | 邀请列表有分页与过期清理策略 | 已加 `limit` / `offset` 分页与 30 天过期清理（`purgeListInvites` 由提醒 tick 调用） | `listListInvites`、`purgeListInvites` | — | fixed（verified 2026-12-09） |
+| F6 | `shared/types/lists.ts` 邀请 DTO | owner 能从 UI 知道谁通过邀请加入 | DTO 不含 `usedBy`；成员列表展示已加入成员，满足需求 | `ListInviteDto` | 以成员列表为唯一展示来源 | 接受风险（2026-12-09 复核） |
+| F7 | 邀请错误响应 | 结构化稳定错误码（如 `invite_used` / `invite_expired`） | 已统一 `data.code`：`invite_invalid` / `invite_not_found` 等 | `server/services/lists/invites.ts:42-52` | — | fixed（verified 2026-12-09） |
+| F8 | `permissions.ts#upsertMember` | 同一用户并发兑换两个不同邀请码时不返回 500 | 已改为 INSERT 失败后重试 UPDATE，仍无成员行才抛原错误 | `server/services/lists/permissions.ts:145-163` | — | fixed（verified 2026-12-09：同一用户并发兑换两个不同邀请码用例） |
 | F9 | `server/services/lists/index.ts#createList` | 列表行与 owner 成员行原子写入 | 两行分两次写，极端失败会留无成员行的列表 | 无复现；`ensureDefaultList` 仍在事务内 | M5.1.2 可见性过滤必须同时接受 `lists.owner_id` 与成员行，避免漏列表 | 接受风险（复查条件：M5.1.2） |
 
 ### M5.1.2 复查（2026-12-08）
