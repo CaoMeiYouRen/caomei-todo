@@ -18,6 +18,16 @@ export interface ListMemberDto {
     createdAt: string
 }
 
+export interface ListActivityDto {
+    id: string
+    actorId: string | null
+    actorName: string | null
+    action: string
+    entity: string
+    entityId: string | null
+    at: string
+}
+
 export interface ListInviteDto {
     id: string
     role: ListShareRole

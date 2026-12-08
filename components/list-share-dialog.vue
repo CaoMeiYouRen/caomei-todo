@@ -56,6 +56,43 @@
             </section>
 
             <section
+                class="list-share__section"
+                aria-labelledby="list-share-activity"
+            >
+                <h2 id="list-share-activity" class="list-share__title">
+                    最近活动
+                </h2>
+                <p v-if="activityLoading && activities.length === 0" class="list-share__hint">
+                    正在加载活动…
+                </p>
+                <p v-else-if="activities.length === 0" class="list-share__hint">
+                    还没有共享活动。
+                </p>
+                <ul v-else class="list-share__activities">
+                    <li
+                        v-for="item in activities"
+                        :key="item.id"
+                        class="list-share__activity"
+                    >
+                        <span class="list-share__activity-text">
+                            <strong>{{ item.actorName || '成员' }}</strong>
+                            {{ activityLabel(item.action) }}
+                        </span>
+                        <time class="list-share__activity-time" :datetime="item.at">{{ activityTime(item.at) }}</time>
+                    </li>
+                </ul>
+                <CaomeiButton
+                    v-if="activityHasMore"
+                    size="sm"
+                    variant="ghost"
+                    :loading="activityLoading"
+                    @click="loadMoreActivity"
+                >
+                    加载更多
+                </CaomeiButton>
+            </section>
+
+            <section
                 v-if="isOwner"
                 class="list-share__section"
                 aria-labelledby="list-share-invites"
@@ -118,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ListInviteDto, ListMemberDto, ListRole, ListShareRole, TodoListSummary } from '~~/shared/types/lists'
+import type { ListActivityDto, ListInviteDto, ListMemberDto, ListRole, ListShareRole, TodoListSummary } from '~~/shared/types/lists'
 
 const props = defineProps<{
     open: boolean
@@ -131,6 +168,10 @@ const emit = defineEmits<{
 
 const members = ref<ListMemberDto[]>([])
 const invites = ref<ListInviteDto[]>([])
+const activities = ref<ListActivityDto[]>([])
+const activityLoading = ref(false)
+const activityOffset = ref(0)
+const activityHasMore = ref(false)
 const loadingMembers = ref(false)
 const creating = ref(false)
 const error = ref('')
@@ -148,6 +189,48 @@ function roleLabel(role: ListRole): string {
         return '拥有者'
     }
     return role === 'editor' ? '可编辑' : '只读'
+}
+
+const ACTIVITY_PAGE = 20
+
+function activityLabel(action: string): string {
+    const labels: Record<string, string> = {
+        task_create: '创建了任务',
+        task_complete: '完成了任务',
+        task_delete: '删除了任务',
+        list_member_update: '调整了成员角色',
+        list_member_remove: '移除了成员',
+        list_invite_create: '生成了邀请码',
+        list_invite_revoke: '撤销了邀请码',
+        list_invite_redeem: '加入了列表',
+    }
+    return labels[action] ?? action
+}
+
+function activityTime(at: string): string {
+    return new Date(at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+async function loadActivity(offset = 0): Promise<void> {
+    activityLoading.value = true
+    try {
+        const page = await $fetch<ListActivityDto[]>(`/api/lists/${props.list.id}/activity`, {
+            query: { limit: ACTIVITY_PAGE, offset },
+        })
+        activities.value = offset === 0
+            ? page
+            : [...activities.value, ...page.filter((item) => !activities.value.some((existing) => existing.id === item.id))]
+        activityOffset.value = offset + page.length
+        activityHasMore.value = page.length === ACTIVITY_PAGE
+    } catch (reason) {
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? '加载活动失败'
+    } finally {
+        activityLoading.value = false
+    }
+}
+
+function loadMoreActivity(): void {
+    void loadActivity(activityOffset.value)
 }
 
 function inviteStatus(invite: ListInviteDto): string {
@@ -174,6 +257,7 @@ async function load(): Promise<void> {
         invites.value = isOwner.value
             ? await $fetch<ListInviteDto[]>(`/api/lists/${props.list.id}/invites`)
             : []
+        await loadActivity(0)
     } catch (reason) {
         error.value = (reason as { statusMessage?: string }).statusMessage ?? '加载共享信息失败'
     } finally {
@@ -286,7 +370,8 @@ watch(() => props.open, (open) => {
 }
 
 .list-share__members,
-.list-share__invites {
+.list-share__invites,
+.list-share__activities {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -304,6 +389,36 @@ watch(() => props.open, (open) => {
     padding: 8px 10px;
     border: 1px solid var(--caomei-color-control-border);
     border-radius: var(--caomei-radius-md);
+}
+
+.list-share__activity {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 2px;
+    border-bottom: 1px solid var(--caomei-color-border);
+    font-size: 13px;
+}
+
+.list-share__activity:last-child {
+    border-bottom: 0;
+}
+
+.list-share__activity-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.list-share__activity-text strong {
+    font-weight: 600;
+}
+
+.list-share__activity-time {
+    flex: 0 0 auto;
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
 }
 
 .list-share__member-text {

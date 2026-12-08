@@ -133,9 +133,9 @@ export async function createListInvite(
         actorType: 'user',
         actorId,
         action: 'list_invite_create',
-        entity: 'list_invite',
-        entityId: row.id,
-        meta: { listId, role: row.role, expiresAt: row.expires_at },
+        entity: 'list',
+        entityId: listId,
+        meta: { inviteId: row.id, role: row.role, expiresAt: row.expires_at },
     })
     return { invite: mapInvite(row), code }
 }
@@ -205,9 +205,9 @@ export async function revokeListInvite(
             actorType: 'user',
             actorId,
             action: 'list_invite_revoke',
-            entity: 'list_invite',
-            entityId: inviteId,
-            meta: { listId },
+            entity: 'list',
+            entityId: listId,
+            meta: { inviteId },
         })
         return
     }

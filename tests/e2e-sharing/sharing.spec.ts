@@ -74,6 +74,15 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await expectStatus(await member.request.post(`/api/lists/${list.id}/tasks`, { data: { title: 'viewer 越权' } }), 403)
     await expectStatus(await member.request.put(`/api/tasks/${task.id}`, { data: { title: 'viewer 改任务' } }), 403)
 
+    const viewerPage = await member.newPage()
+    await viewerPage.setViewportSize({ width: 1440, height: 900 })
+    await viewerPage.goto(`/lists/${list.id}`)
+    await viewerPage.getByRole('button', { name: '共享', exact: true }).first().click()
+    await expect(viewerPage.getByRole('heading', { name: '最近活动' })).toBeVisible()
+    await viewerPage.screenshot({ path: `${screenshotDir}/activity-viewer-1440-light.png` })
+    await viewerPage.close()
+    expect((await owner.request.get(`/api/lists/${list.id}/activity`, { params: { limit: 2.5 } })).status()).toBe(400)
+
     await expectSuccess(await owner.request.put(`/api/lists/${list.id}/members/${memberRow!.userId}`, { data: { role: 'editor' } }))
 
     // 共享指派：成员被指派后出现在“分配给我”，列表详情显示指派选项。
@@ -139,6 +148,8 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await ownerPage.goto(`/lists/${list.id}`)
     await ownerPage.getByRole('button', { name: '共享', exact: true }).first().click()
     await expect(ownerPage.getByRole('dialog').getByRole('heading', { name: '成员' })).toBeVisible()
+    await expect(ownerPage.getByRole('heading', { name: '最近活动' })).toBeVisible()
+    await expect(ownerPage.getByText('创建了任务').first()).toBeVisible()
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-1440-light.png` })
     await ownerPage.emulateMedia({ colorScheme: 'dark' })
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-1440-dark.png` })
@@ -148,6 +159,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await ownerPage.screenshot({ path: `${screenshotDir}/share-dialog-390-light.png` })
 
     await ownerPage.goto('/settings')
+    await ownerPage.waitForLoadState('networkidle')
     const notifyLabel = ownerPage.getByText('共享列表变更通知（5 分钟聚合，不含任务正文）')
     const notifyControl = ownerPage.locator('label.settings-switch')
         .filter({ hasText: '共享列表变更通知' })
@@ -160,6 +172,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
         const current = await (await owner.request.get('/api/settings/share-notifications')).json() as { enabled: boolean }
         return current.enabled
     }).toBe(!preferenceBefore.enabled)
+    await ownerPage.waitForTimeout(400)
     await notifyControl.click()
     await expect.poll(async () => {
         const current = await (await owner.request.get('/api/settings/share-notifications')).json() as { enabled: boolean }

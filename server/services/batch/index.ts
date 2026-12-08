@@ -5,6 +5,7 @@ import { logChange } from '../sync/change-log'
 import { materializeRemindersForTasks } from '../reminders/materialize'
 import { editorListParams, editorListSql } from '../lists/access'
 import { recordShareTaskEvent } from '../share-notifications'
+import { recordTaskActivity } from '../lists/activity'
 
 function badRequest(message: string): never {
     throw createError({ statusCode: 400, statusMessage: message })
@@ -133,6 +134,12 @@ export async function batchTasks(
                 taskId: row.id,
                 actorId: ownerId,
                 action: input.action,
+            })
+            await recordTaskActivity(dataSource, {
+                actorId: ownerId,
+                listId: row.list_id,
+                taskId: row.id,
+                action: input.action === 'complete' ? 'task_complete' : 'task_delete',
             })
         }
     }

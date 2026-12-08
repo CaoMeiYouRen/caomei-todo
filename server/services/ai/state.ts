@@ -7,6 +7,7 @@ import { uuidv7 } from '../../utils/id'
 import { getTask } from '../tasks'
 import { logChange } from '../sync/change-log'
 import { recordShareTaskEvent } from '../share-notifications'
+import { recordTaskActivity } from '../lists/activity'
 
 export type TransitionActor = 'human' | 'agent' | 'system'
 
@@ -228,6 +229,12 @@ export async function confirmAssignment(
         taskId,
         actorId: ownerId,
         action: 'complete',
+    })
+    await recordTaskActivity(dataSource, {
+        actorId: ownerId,
+        listId: task.list_id,
+        taskId,
+        action: 'task_complete',
     })
 
     const refreshedTask = await getTask(dataSource, ownerId, taskId)

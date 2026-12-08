@@ -7,6 +7,7 @@ import { uuidv7 } from '../../utils/id'
 import { listTagsForTasks } from '../tags'
 import { logChange } from '../sync/change-log'
 import { recordShareTaskEvent } from '../share-notifications'
+import { recordTaskActivity } from '../lists/activity'
 import { assertListAccess, getStepAccess, getTaskAccess } from '../lists/access'
 import { resolveListRole } from '../lists/permissions'
 import { materializeRemindersForTask } from '../reminders/materialize'
@@ -304,6 +305,7 @@ export async function createTask(
         actorId: userId,
         action: 'create',
     })
+    await recordTaskActivity(dataSource, { actorId: userId, listId, taskId: id, action: 'task_create' })
     return created
 }
 
@@ -539,6 +541,12 @@ export async function updateTask(
             actorId: userId,
             action: 'complete',
         })
+        await recordTaskActivity(dataSource, {
+            actorId: userId,
+            listId: existing.list_id,
+            taskId,
+            action: 'task_complete',
+        })
     }
     return updated
 }
@@ -559,6 +567,7 @@ export async function deleteTask(dataSource: DataSource, userId: string, taskId:
         actorId: userId,
         action: 'delete',
     })
+    await recordTaskActivity(dataSource, { actorId: userId, listId, taskId, action: 'task_delete' })
 }
 
 export async function restoreTask(dataSource: DataSource, userId: string, taskId: string): Promise<TaskDto> {
