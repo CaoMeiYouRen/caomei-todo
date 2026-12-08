@@ -1,12 +1,12 @@
 <template>
     <div class="page-shell styleguide">
-        <h1>视觉基线</h1>
-        <p>供 Playwright 截图使用的组件预览页；不参与业务导航。</p>
+        <h1>{{ t('styleguide.title') }}</h1>
+        <p>{{ t('styleguide.desc') }}</p>
 
         <section class="styleguide-section">
-            <h2>列表头</h2>
+            <h2>{{ t('styleguide.listHeader') }}</h2>
             <TaskListHeader
-                title="我的一天"
+                :title="t('styleguide.listHeader')"
                 emoji="☀️"
                 :count="3"
                 :hide-on-mobile="false"
@@ -14,29 +14,30 @@
         </section>
 
         <section class="styleguide-section">
-            <h2>任务行</h2>
+            <h2>{{ t('styleguide.taskRow') }}</h2>
             <div class="styleguide-surface">
                 <TaskRow
-                    title="整理 M0 验收清单"
+                    :title="t('styleguide.demoTask1')"
                     steps="2/5"
-                    due="今天"
+                    :due="t('dates.today')"
                     important
                 />
                 <TaskRow
-                    title="补充移动端视觉基线"
+                    :title="t('styleguide.demoTask2')"
                     completed
                 />
             </div>
         </section>
 
         <section class="styleguide-section styleguide-section--detail">
-            <h2>任务详情</h2>
+            <h2>{{ t('styleguide.taskDetail') }}</h2>
             <TaskDetailPanel />
         </section>
     </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 </script>
 
 <style scoped lang="scss">

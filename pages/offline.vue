@@ -1,20 +1,21 @@
 <template>
     <div class="offline-page">
         <div class="offline-card">
-            <h1>当前离线</h1>
-            <p>网络不可用。已经打开的应用可以继续查看本地数据；恢复网络后会自动同步。</p>
+            <h1>{{ t('offline.title') }}</h1>
+            <p>{{ t('offline.desc') }}</p>
             <CaomeiButton
                 variant="primary"
                 block
                 @click="reload"
             >
-                重试
+                {{ t('offline.retry') }}
             </CaomeiButton>
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 definePageMeta({
     layout: 'auth',
 })

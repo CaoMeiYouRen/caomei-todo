@@ -2,10 +2,10 @@
     <div class="review-page">
         <header class="review-page__header">
             <div>
-                <h1>AI 验收</h1>
-                <p>agent 提交的任务会停在这里，确认后才会标记为完成。</p>
+                <h1>{{ t('ai.title') }}</h1>
+                <p>{{ t('ai.subtitle') }}</p>
             </div>
-            <span v-if="items.length" class="review-page__count">{{ items.length }} 条待验收</span>
+            <span v-if="items.length" class="review-page__count">{{ t('ai.count', {count: items.length}) }}</span>
         </header>
 
         <p
@@ -24,11 +24,11 @@
         </p>
 
         <p v-if="loading && items.length === 0" class="review-page__state">
-            正在加载待验收任务…
+            {{ t('ai.loading') }}
         </p>
 
         <p v-else-if="items.length === 0" class="review-page__state">
-            暂无待验收任务。指派给 agent 的任务完成后会出现在这里。
+            {{ t('ai.empty') }}
         </p>
 
         <ul v-else class="review-list">
@@ -44,8 +44,8 @@
                         </h2>
                         <div class="review-card__meta">
                             <span class="review-card__badge">agent：{{ item.agentName }}</span>
-                            <span class="review-card__badge">第 {{ item.attempt }} 次尝试</span>
-                            <span class="review-card__badge">成本 {{ formatCost(item.costUsd) }}</span>
+                            <span class="review-card__badge">{{ t('ai.attempt', {count: item.attempt}) }}</span>
+                            <span class="review-card__badge">{{ t('ai.cost', {cost: formatCost(item.costUsd)}) }}</span>
                         </div>
                     </div>
                 </header>
@@ -57,9 +57,9 @@
                 <section
                     v-if="item.snapshot.acceptance.length"
                     class="review-card__section"
-                    aria-label="验收标准"
+                    :aria-label="t('ai.criteria')"
                 >
-                    <h3>验收标准</h3>
+                    <h3>{{ t('ai.criteria') }}</h3>
                     <ul class="review-card__acceptance">
                         <li v-for="(criterion, index) in item.snapshot.acceptance" :key="index">
                             <a
@@ -76,9 +76,9 @@
                 <section
                     v-if="item.artifacts.length"
                     class="review-card__section"
-                    aria-label="产出物"
+                    :aria-label="t('ai.artifacts')"
                 >
-                    <h3>产出物</h3>
+                    <h3>{{ t('ai.artifacts') }}</h3>
                     <ul class="review-card__artifacts">
                         <li
                             v-for="artifact in item.artifacts"
@@ -115,7 +115,7 @@
                     class="review-card__error"
                     role="status"
                 >
-                    最后一次失败：{{ item.lastError }}
+                    {{ t('ai.lastError', {error: item.lastError}) }}
                 </p>
 
                 <footer class="review-card__actions">
@@ -125,7 +125,7 @@
                         :disabled="Boolean(busyTaskId)"
                         @click="confirm(item.taskId)"
                     >
-                        确认完成
+                        {{ t('ai.confirm') }}
                     </CaomeiButton>
                     <CaomeiButton
                         variant="secondary"
@@ -133,7 +133,7 @@
                         :disabled="Boolean(busyTaskId)"
                         @click="openReject(item)"
                     >
-                        驳回
+                        {{ t('ai.reject') }}
                     </CaomeiButton>
                 </footer>
             </li>
@@ -141,17 +141,17 @@
 
         <CaomeiDialog
             :open="rejectTarget !== null"
-            title="驳回任务"
+            :title="t('ai.rejectTitle')"
             size="sm"
             @update:open="closeReject"
         >
             <label class="review-dialog__field">
-                <span>驳回原因</span>
+                <span>{{ t('ai.rejectReason') }}</span>
                 <CaomeiTextarea
                     v-model="rejectReason"
                     :rows="3"
                     maxlength="2000"
-                    placeholder="说明需要补充或修正的内容"
+                    :placeholder="t('ai.rejectPlaceholder')"
                 />
             </label>
             <p
@@ -164,7 +164,7 @@
             <template #footer>
                 <div class="review-dialog__actions">
                     <CaomeiButton variant="ghost" @click="closeReject(false)">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         tone="danger"
@@ -172,7 +172,7 @@
                         :disabled="!rejectReason.trim()"
                         @click="submitReject"
                     >
-                        确认驳回
+                        {{ t('ai.confirmReject') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -181,6 +181,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { AiReviewItem } from '~~/shared/types/ai'
 
 const { items, loading, error, actionError, busyTaskId, load, confirm, reject } = useAiReview()
@@ -223,7 +224,7 @@ async function submitReject(): Promise<void> {
         if (ok) {
             closeReject(false)
         } else {
-            rejectError.value = actionError.value || '驳回失败，请重试'
+            rejectError.value = actionError.value || t('ai.rejectFailed')
         }
     } finally {
         rejecting.value = false

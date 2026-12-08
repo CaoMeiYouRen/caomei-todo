@@ -1,63 +1,67 @@
 <template>
-    <aside class="task-detail" aria-label="任务详情">
+    <aside class="task-detail" :aria-label="t('tasks.detail')">
         <div class="task-detail__head">
-            <h2>任务详情</h2>
+            <h2>{{ t('tasks.detail') }}</h2>
             <button
                 type="button"
                 class="icon-button"
-                aria-label="关闭详情"
+                :aria-label="t('tasks.closeAria')"
             >
                 ×
             </button>
         </div>
 
         <label class="detail-field" for="detail-title">
-            <span>标题</span>
-            <CaomeiInput id="detail-title" model-value="准备 M0 验收" />
+            <span>{{ t('styleguide.titleLabel') }}</span>
+            <CaomeiInput id="detail-title" :model-value="t('styleguide.demoDetailTitle')" />
         </label>
 
         <section class="detail-section">
-            <h3>步骤 <span class="detail-count">2/5</span></h3>
-            <p>整理验收清单 · 跑通健康检查 · 补充截图</p>
+            <h3>{{ t('tasks.steps') }} <span class="detail-count">2/5</span></h3>
+            <p>{{ t('styleguide.demoSteps') }}</p>
         </section>
 
         <label class="detail-field" for="detail-notes">
-            <span>备注</span>
+            <span>{{ t('tasks.notes') }}</span>
             <CaomeiTextarea
                 id="detail-notes"
-                model-value="先完成 M0 可推进条目，再进入 M1 核心 CRUD。"
+                :model-value="t('styleguide.demoNotes')"
                 :rows="3"
             />
         </label>
 
         <section class="detail-section">
-            <h3>计划</h3>
+            <h3>{{ t('tasks.plan') }}</h3>
             <dl class="detail-list">
                 <div>
-                    <dt>到期</dt>
-                    <dd>今天 18:00</dd>
+                    <dt>{{ t('tasks.due') }}</dt>
+                    <dd>{{ t('styleguide.demoDue') }}</dd>
                 </div>
                 <div>
-                    <dt>提醒</dt>
-                    <dd>提前 30 分钟</dd>
+                    <dt>{{ t('reminders.title') }}</dt>
+                    <dd>{{ t('styleguide.demoReminder') }}</dd>
                 </div>
                 <div>
-                    <dt>重复</dt>
-                    <dd>不重复</dd>
+                    <dt>{{ t('tasks.repeat') }}</dt>
+                    <dd>{{ t('tasks.repeatNone') }}</dd>
                 </div>
             </dl>
         </section>
 
         <div class="task-detail__footer">
             <CaomeiButton variant="primary" block>
-                保存
+                {{ t('common.save') }}
             </CaomeiButton>
             <CaomeiButton variant="ghost" tone="danger">
-                删除
+                {{ t('common.delete') }}
             </CaomeiButton>
         </div>
     </aside>
 </template>
+
+<script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
+</script>
 
 <style scoped lang="scss">
 .task-detail {

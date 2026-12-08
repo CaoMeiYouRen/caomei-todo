@@ -2,8 +2,8 @@
     <div class="trash-page">
         <header class="trash-page__header">
             <div>
-                <h1>回收站</h1>
-                <p>删除的列表与任务会保留在这里，可恢复或永久清空。</p>
+                <h1>{{ t('trash.title') }}</h1>
+                <p>{{ t('trash.subtitle') }}</p>
             </div>
             <CaomeiButton
                 v-if="data.totalTasks || data.totalLists"
@@ -11,7 +11,7 @@
                 variant="secondary"
                 @click="clearOpen = true"
             >
-                清空回收站
+                {{ t('trash.clear') }}
             </CaomeiButton>
         </header>
 
@@ -24,16 +24,16 @@
         </p>
 
         <p v-if="loading && !data.totalTasks && !data.totalLists" class="trash-page__state">
-            正在加载回收站…
+            {{ t('trash.loading') }}
         </p>
 
         <template v-else>
             <section
                 v-if="data.lists.length"
                 class="trash-section"
-                aria-label="已删除的列表"
+                :aria-label="t('trash.listsAria')"
             >
-                <h2>列表 <span>{{ data.totalLists }}</span></h2>
+                <h2>{{ t('trash.lists') }} <span>{{ data.totalLists }}</span></h2>
                 <ul class="trash-list">
                     <li
                         v-for="list in data.lists"
@@ -44,7 +44,7 @@
                         <span class="trash-item__body">
                             <span class="trash-item__title">{{ list.name }}</span>
                             <span class="trash-item__meta">
-                                {{ list.taskCount }} 个任务 · 删除于 {{ formatDateTime(list.deletedAt) }}
+                                {{ t('trash.listMeta', {count: list.taskCount, time: formatDateTime(list.deletedAt)}) }}
                             </span>
                         </span>
                         <CaomeiButton
@@ -52,7 +52,7 @@
                             variant="secondary"
                             @click="restoreList(list.id)"
                         >
-                            恢复
+                            {{ t('trash.restore') }}
                         </CaomeiButton>
                     </li>
                 </ul>
@@ -61,9 +61,9 @@
             <section
                 v-if="data.tasks.length"
                 class="trash-section"
-                aria-label="已删除的任务"
+                :aria-label="t('trash.tasksAria')"
             >
-                <h2>任务 <span>{{ data.totalTasks }}</span></h2>
+                <h2>{{ t('trash.tasks') }} <span>{{ data.totalTasks }}</span></h2>
                 <ul class="trash-list">
                     <li
                         v-for="task in data.tasks"
@@ -74,24 +74,24 @@
                         <span class="trash-item__body">
                             <span class="trash-item__title">{{ task.title }}</span>
                             <span class="trash-item__meta">
-                                {{ task.listName }} · 删除于 {{ formatDateTime(task.deletedAt) }}
+                                {{ t('trash.taskMeta', {list: task.listName, time: formatDateTime(task.deletedAt)}) }}
                             </span>
                         </span>
                         <CaomeiButton
                             size="sm"
                             variant="secondary"
                             :disabled="task.listDeleted"
-                            :title="task.listDeleted ? '请先恢复所属列表' : undefined"
+                            :title="task.listDeleted ? t('trash.restoreListFirst') : undefined"
                             @click="restoreTask(task.id)"
                         >
-                            {{ task.listDeleted ? '先恢复列表' : '恢复' }}
+                            {{ task.listDeleted ? t('trash.restoreFirst') : t('trash.restore') }}
                         </CaomeiButton>
                     </li>
                 </ul>
             </section>
 
             <p v-if="!data.totalTasks && !data.totalLists" class="trash-page__state">
-                回收站是空的。
+                {{ t('trash.empty') }}
             </p>
 
             <div v-if="pageCount > 1" class="trash-pagination">
@@ -101,7 +101,7 @@
                     :disabled="page <= 1"
                     @click="load((page - 2) * 20)"
                 >
-                    上一页
+                    {{ t('trash.prev') }}
                 </CaomeiButton>
                 <span>{{ page }} / {{ pageCount }}</span>
                 <CaomeiButton
@@ -110,19 +110,19 @@
                     :disabled="page >= pageCount"
                     @click="load((page) * 20)"
                 >
-                    下一页
+                    {{ t('trash.next') }}
                 </CaomeiButton>
             </div>
         </template>
 
         <CaomeiDialog
             :open="clearOpen"
-            title="清空回收站"
+            :title="t('trash.clearTitle')"
             size="sm"
             @update:open="clearOpen = $event"
         >
             <p class="trash-page__state">
-                将永久删除回收站中的 {{ data.totalLists }} 个列表与 {{ data.totalTasks }} 个任务，此操作不可撤销。
+                {{ t('trash.clearConfirm', {lists: data.totalLists, tasks: data.totalTasks}) }}
             </p>
             <p
                 v-if="clearError"
@@ -134,14 +134,14 @@
             <template #footer>
                 <div class="trash-page__dialog-actions">
                     <CaomeiButton variant="ghost" @click="clearOpen = false">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         tone="danger"
                         :loading="clearing"
                         @click="confirmClear"
                     >
-                        永久删除
+                        {{ t('trash.deleteForever') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -150,6 +150,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 
 const { data, loading, error, page, pageCount, load, restoreTask, restoreList, clear } = useTrash()
 
@@ -175,11 +176,10 @@ async function confirmClear(): Promise<void> {
     }
 }
 
+const { dateTime } = useAppDate()
+
 function formatDateTime(value: string): string {
-    return new Intl.DateTimeFormat('zh-CN', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-    }).format(new Date(value))
+    return dateTime(value)
 }
 </script>
 

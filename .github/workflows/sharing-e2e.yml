@@ -30,5 +30,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sharing-e2e-screenshots
-          path: artifacts/ui/2026-12-08-sharing
+          path: |
+            artifacts/ui/2026-12-08-sharing
+            artifacts/ui/2026-12-09-i18n
           if-no-files-found: ignore

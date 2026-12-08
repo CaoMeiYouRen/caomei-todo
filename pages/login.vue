@@ -11,11 +11,11 @@
                     height="64"
                 >
                 <h1>caomei-todo</h1>
-                <p>登录后继续管理你的任务。</p>
+                <p>{{ t('auth.loginSubtitle') }}</p>
             </div>
 
             <label class="login-field" for="email">
-                <span>邮箱</span>
+                <span>{{ t('auth.email') }}</span>
                 <CaomeiInput
                     id="email"
                     v-model="email"
@@ -28,7 +28,7 @@
             </label>
 
             <label class="login-field" for="password">
-                <span>密码</span>
+                <span>{{ t('auth.password') }}</span>
                 <CaomeiInput
                     id="password"
                     v-model="password"
@@ -54,18 +54,19 @@
                 :loading="loading"
                 @click="submit"
             >
-                登录
+                {{ t('auth.login') }}
             </CaomeiButton>
 
             <p v-if="allowRegistration" class="login-switch">
-                首次使用？
-                <NuxtLink to="/register">创建账号</NuxtLink>
+                {{ t('auth.firstTime') }}
+                <NuxtLink to="/register">{{ t('auth.createAccount') }}</NuxtLink>
             </p>
         </form>
     </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 definePageMeta({
     layout: 'auth',
 })
@@ -91,7 +92,7 @@ async function submit(): Promise<void> {
         const target = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/'
         await navigateTo(target, { replace: true })
     } catch (caught) {
-        error.value = caught instanceof Error ? caught.message : '登录失败，请检查邮箱或密码'
+        error.value = caught instanceof Error ? caught.message : t('auth.loginFailed')
     } finally {
         loading.value = false
     }

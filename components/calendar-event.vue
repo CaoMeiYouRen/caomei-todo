@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+const { t, locale } = useI18n({ useScope: 'global' })
 import type { CalendarEventDto } from '~~/shared/types/calendar'
 
 const props = defineProps<{
@@ -38,7 +39,7 @@ const timeLabel = computed(() => {
         return 'AI'
     }
     if (props.event.allDay) {
-        return '全天'
+        return t('calendar.allDay')
     }
     const start = new Date(props.event.start)
     const startLabel = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`
@@ -52,15 +53,15 @@ const timeLabel = computed(() => {
 const ariaLabel = computed(() => {
     const parts = [timeLabel.value, props.event.title, props.event.listName]
     if (props.event.kind === 'marker') {
-        parts.push('AI 任务标记')
+        parts.push(t('calendar.aiMarker'))
     }
     if (props.event.status === 'done') {
-        parts.push('已完成')
+        parts.push(t('calendar.done'))
     }
     if (props.event.overdue) {
-        parts.push('已逾期')
+        parts.push(t('calendar.overdue'))
     }
-    return parts.filter(Boolean).join('，')
+    return parts.filter(Boolean).join(locale.value === 'zh-CN' ? '，' : ', ')
 })
 </script>
 

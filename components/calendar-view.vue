@@ -2,32 +2,32 @@
     <div
         class="calendar-page"
         tabindex="0"
-        aria-label="日历视图"
+        :aria-label="t('calendar.aria')"
         @keydown.left.prevent="shift(-1)"
         @keydown.right.prevent="shift(1)"
     >
         <header class="calendar-toolbar">
             <div class="calendar-toolbar__heading">
                 <h1>{{ title }}</h1>
-                <p>只读视图；AI 任务只显示标记，不占时间块。</p>
+                <p>{{ t('calendar.subtitle') }}</p>
             </div>
             <div class="calendar-toolbar__actions">
                 <CaomeiButton
                     variant="secondary"
                     @click="goToday"
                 >
-                    今天
+                    {{ t('calendar.today') }}
                 </CaomeiButton>
                 <CaomeiButton
                     variant="secondary"
-                    aria-label="上一段时间"
+                    :aria-label="t('calendar.prevRange')"
                     @click="shift(-1)"
                 >
                     ‹
                 </CaomeiButton>
                 <CaomeiButton
                     variant="secondary"
-                    aria-label="下一段时间"
+                    :aria-label="t('calendar.nextRange')"
                     @click="shift(1)"
                 >
                     ›
@@ -35,7 +35,7 @@
                 <div
                     class="calendar-switch"
                     role="group"
-                    aria-label="日历视图切换"
+                    :aria-label="t('calendar.switch')"
                 >
                     <button
                         type="button"
@@ -43,7 +43,7 @@
                         :aria-pressed="mode === 'week'"
                         @click="mode = 'week'"
                     >
-                        周
+                        {{ t('calendar.week') }}
                     </button>
                     <button
                         type="button"
@@ -51,7 +51,7 @@
                         :aria-pressed="mode === 'month'"
                         @click="mode = 'month'"
                     >
-                        月
+                        {{ t('calendar.month') }}
                     </button>
                 </div>
             </div>
@@ -65,13 +65,13 @@
             {{ error }}
         </p>
         <p v-else-if="loading" class="calendar-state">
-            正在加载日历…
+            {{ t('calendar.loading') }}
         </p>
 
         <section
             v-else-if="mode === 'week'"
             class="week-grid"
-            aria-label="周视图"
+            :aria-label="t('calendar.weekView')"
         >
             <article
                 v-for="day in days"
@@ -80,7 +80,7 @@
                 :class="{'week-day--today': day === todayKey}"
             >
                 <header class="week-day__head">
-                    <span class="week-day__weekday">周{{ weekdayLabel(day) }}</span>
+                    <span class="week-day__weekday">{{ weekdayLabel(day) }}</span>
                     <span class="week-day__number">{{ dayNumber(day) }}</span>
                 </header>
                 <ul class="week-day__events">
@@ -98,7 +98,7 @@
                         v-if="!(eventsByDay.get(day) ?? []).length"
                         class="week-day__empty"
                     >
-                        无安排
+                        {{ t('calendar.noPlan') }}
                     </li>
                 </ul>
             </article>
@@ -107,7 +107,7 @@
         <section
             v-else
             class="month-grid"
-            aria-label="月视图"
+            :aria-label="t('calendar.monthView')"
         >
             <div
                 v-for="day in days"
@@ -145,7 +145,7 @@
             v-if="!loading && !error && events.length === 0"
             class="calendar-state calendar-state--empty"
         >
-            这段时间还没有安排。给任务设置到期或计划时间后会出现在这里。
+            {{ t('calendar.empty') }}
         </p>
     </div>
 </template>
@@ -156,16 +156,15 @@ import {
     addDaysKey,
     addMonthsKey,
     dayNumber,
-    formatMonthTitle,
-    formatWeekTitle,
     isSameMonth,
     monthGridDays,
     monthRange,
     weekDays,
     weekRange,
-    weekdayLabel,
 } from '~~/shared/calendar/grid'
 import { currentTimeZone, localDateKey } from '~~/shared/utils/dates'
+import { dateFromKey } from '~~/shared/calendar/grid'
+import { weekTitleRange, weekdayIndex } from '~~/shared/calendar/labels'
 
 const requestFetch = useRequestFetch()
 const route = useRoute()
@@ -182,9 +181,21 @@ const error = ref('')
 
 const days = computed(() => mode.value === 'week' ? weekDays(anchorKey.value) : monthGridDays(anchorKey.value))
 const range = computed(() => mode.value === 'week' ? weekRange(anchorKey.value) : monthRange(anchorKey.value))
-const title = computed(() => mode.value === 'week'
-    ? formatWeekTitle(anchorKey.value)
-    : formatMonthTitle(anchorKey.value))
+const { t, d } = useI18n({ useScope: 'global' })
+
+const title = computed(() => {
+    if (mode.value === 'month') {
+        return d(dateFromKey(anchorKey.value), 'monthTitle')
+    }
+    const range = weekTitleRange(anchorKey.value)
+    return `${d(dateFromKey(range.from), 'dayMonth')} – ${d(dateFromKey(range.to), 'dayMonth')}`
+})
+
+const WEEKDAY_KEYS = ['calendar.weekdaySun', 'calendar.weekdayMon', 'calendar.weekdayTue', 'calendar.weekdayWed', 'calendar.weekdayThu', 'calendar.weekdayFri', 'calendar.weekdaySat']
+
+function weekdayLabel(key: string): string {
+    return t(WEEKDAY_KEYS[weekdayIndex(key)] ?? 'calendar.weekdaySun')
+}
 
 const eventsByDay = computed(() => {
     const grouped = new Map<string, CalendarEventDto[]>()

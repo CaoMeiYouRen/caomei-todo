@@ -3,7 +3,7 @@
         <button
             class="task-check"
             type="button"
-            :aria-label="completed ? '标记为未完成' : '完成任务'"
+            :aria-label="completed ? t('tasks.markIncomplete') : t('tasks.complete')"
             :aria-pressed="completed"
             @click="$emit('toggle')"
         >
@@ -20,7 +20,7 @@
                 {{ title }}
             </button>
             <div class="task-meta">
-                <span v-if="steps" class="task-meta__item">步骤 {{ steps }}</span>
+                <span v-if="steps" class="task-meta__item">{{ t('tasks.steps') }} {{ steps }}</span>
                 <span
                     v-if="due"
                     class="task-meta__item"
@@ -31,7 +31,7 @@
                 <span
                     v-if="important"
                     class="task-star"
-                    aria-label="重要"
+                    :aria-label="t('nav.important')"
                 >★</span>
             </div>
         </div>
@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 withDefaults(defineProps<{
     title: string
     completed?: boolean

@@ -14,12 +14,12 @@
                     width="64"
                     height="64"
                 >
-                <h1>创建账号</h1>
-                <p>注册后即可开始使用 caomei-todo。</p>
+                <h1>{{ t('auth.registerTitle') }}</h1>
+                <p>{{ t('auth.registerSubtitle') }}</p>
             </div>
 
             <label class="login-field" for="name">
-                <span>显示名称</span>
+                <span>{{ t('auth.displayName') }}</span>
                 <CaomeiInput
                     id="name"
                     v-model="name"
@@ -31,7 +31,7 @@
             </label>
 
             <label class="login-field" for="email">
-                <span>邮箱</span>
+                <span>{{ t('auth.email') }}</span>
                 <CaomeiInput
                     id="email"
                     v-model="email"
@@ -43,7 +43,7 @@
             </label>
 
             <label class="login-field" for="password">
-                <span>密码（至少 8 位）</span>
+                <span>{{ t('auth.passwordMin') }}</span>
                 <CaomeiInput
                     id="password"
                     v-model="password"
@@ -70,26 +70,27 @@
                 :loading="loading"
                 @click="submit"
             >
-                注册
+                {{ t('auth.register') }}
             </CaomeiButton>
 
             <p class="login-switch">
-                已有账号？
-                <NuxtLink to="/login">返回登录</NuxtLink>
+                {{ t('auth.haveAccount') }}
+                <NuxtLink to="/login">{{ t('auth.backToLogin') }}</NuxtLink>
             </p>
         </form>
 
         <div v-else class="login-card">
             <div class="login-heading">
-                <h1>注册已关闭</h1>
-                <p>当前实例只允许管理员创建账号，请联系维护者。</p>
+                <h1>{{ t('auth.registerClosed') }}</h1>
+                <p>{{ t('auth.registerClosedDesc') }}</p>
             </div>
-            <NuxtLink to="/login" class="login-link-button">返回登录</NuxtLink>
+            <NuxtLink to="/login" class="login-link-button">{{ t('auth.backToLogin') }}</NuxtLink>
         </div>
     </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 definePageMeta({
     layout: 'auth',
 })
@@ -113,7 +114,7 @@ async function submit(): Promise<void> {
         await register(name.value, email.value, password.value)
         await navigateTo('/', { replace: true })
     } catch (caught) {
-        error.value = caught instanceof Error ? caught.message : '注册失败，请稍后重试'
+        error.value = caught instanceof Error ? caught.message : t('auth.registerFailed')
     } finally {
         loading.value = false
     }

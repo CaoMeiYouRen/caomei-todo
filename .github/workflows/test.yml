@@ -29,7 +29,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sharing-e2e-screenshots
-          path: artifacts/ui/2026-12-08-sharing
+          path: |
+            artifacts/ui/2026-12-08-sharing
+            artifacts/ui/2026-12-09-i18n
           if-no-files-found: ignore
 
   test:
@@ -49,6 +51,7 @@ jobs:
       - run: pnpm run ai:check
       - run: pnpm run audit:docs:check
       - run: pnpm run deploy:check
+      - run: pnpm run i18n:check
       - run: pnpm run lint:check
       - run: pnpm run lint:css:check
       - run: pnpm run lint:md:check
