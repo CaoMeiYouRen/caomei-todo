@@ -62,7 +62,7 @@
 | M5.4.3 全量键覆盖与视觉基线 | Pass（2 轮） | `a29be42` | `scripts/check-i18n-keys.mjs`、24 张 en 基线 |
 | M5.5.1 回收站与附件清理 | Pass | `9cf48d4` | `2026-12-09-security-trash-purge.md` |
 | M5.5.2 共享与附件性能 | Pass（2 轮） | `12b2edb` | `2026-12-09-m5-performance.md`、`tests/perf/shared-benchmark.spec.ts` |
-| M5.5.3 M5 验收与审计 | Pass（2 轮） | 收口提交 | 本文件、M5 归档 |
+| M5.5.3 M5 验收与审计 | Pass（2 轮） | `61bac17` | 本文件、M5 归档 |
 
 ## 6. 发布建议
 
