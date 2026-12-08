@@ -31,6 +31,7 @@ export const envSchema = z.object({
     AI_PRICING_JSON: z.string().trim().optional(),
     AGENT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     ARTIFACTS_DIR: z.string().trim().default('./data/artifacts'),
+    ATTACHMENTS_DIR: z.string().trim().default('./data/attachments'),
     MARKDOWN_MIRROR_PATH: z.string().trim().optional(),
 })
 

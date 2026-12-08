@@ -35,6 +35,8 @@ FROM runtime
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV DATABASE_URL=sqlite:///data/caomei-todo.sqlite
+ENV ATTACHMENTS_DIR=/data/attachments
+ENV ARTIFACTS_DIR=/data/artifacts
 
 WORKDIR /app
 

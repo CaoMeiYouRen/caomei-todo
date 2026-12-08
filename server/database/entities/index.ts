@@ -1,3 +1,4 @@
+export { AttachmentSchema, type Attachment } from './attachments'
 export { AgentSchema, type Agent, type AgentScope } from './agents'
 export { AiRunSchema, type AiRun, type AiRunStatus } from './ai-runs'
 export { AuditLogSchema, type AuditLog, type AuditActorType } from './audit-logs'

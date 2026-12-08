@@ -53,6 +53,27 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     expect(list.id).toBeTruthy()
     const task = await (await owner.request.post(`/api/lists/${list.id}/tasks`, { data: { title: '共享任务' } })).json() as TaskDto
 
+    const uploaded = await owner.request.post(`/api/tasks/${task.id}/attachments`, {
+        multipart: {
+            file: {
+                name: '证明.png',
+                mimeType: 'image/png',
+                buffer: Buffer.from('attachment-body'),
+            },
+        },
+    })
+    expect([200, 201]).toContain(uploaded.status())
+    const attachment = await uploaded.json() as { id: string, filename: string, size: number }
+    expect(attachment.filename).toBe('证明.png')
+    const attachmentList = await (await owner.request.get(`/api/tasks/${task.id}/attachments`)).json() as Array<{ id: string }>
+    expect(attachmentList.map((item) => item.id)).toContain(attachment.id)
+    const downloaded = await owner.request.get(`/api/tasks/${task.id}/attachments/${attachment.id}`)
+    expect(downloaded.status()).toBe(200)
+    expect(await downloaded.text()).toBe('attachment-body')
+    expect(downloaded.headers()['x-content-type-options']).toBe('nosniff')
+    expect(downloaded.headers()['content-disposition']).toContain('attachment')
+    await expectStatus(await outsider.request.get(`/api/tasks/${task.id}/attachments/${attachment.id}`), 404)
+
     const invite = await (await owner.request.post(`/api/lists/${list.id}/invites`, { data: { role: 'editor' } })).json() as { code: string }
     expect(invite.code).toBeTruthy()
     await expectSuccess(await member.request.post('/api/list-invites/redeem', { data: { code: invite.code } }))
@@ -73,6 +94,11 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await expectSuccess(await owner.request.put(`/api/lists/${list.id}/members/${memberRow!.userId}`, { data: { role: 'viewer' } }))
     await expectStatus(await member.request.post(`/api/lists/${list.id}/tasks`, { data: { title: 'viewer 越权' } }), 403)
     await expectStatus(await member.request.put(`/api/tasks/${task.id}`, { data: { title: 'viewer 改任务' } }), 403)
+    await expectStatus(await member.request.post(`/api/tasks/${task.id}/attachments`, {
+        multipart: {
+            file: { name: 'viewer.png', mimeType: 'image/png', buffer: Buffer.from('x') },
+        },
+    }), 403)
 
     const viewerPage = await member.newPage()
     await viewerPage.setViewportSize({ width: 1440, height: 900 })
@@ -187,6 +213,9 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
             await ownerPage.screenshot({ path: `${screenshotDir}/settings-share-notify-${width}-${scheme}.png` })
         }
     }
+
+    await expectSuccess(await owner.request.delete(`/api/tasks/${task.id}/attachments/${attachment.id}`))
+    await expectStatus(await owner.request.get(`/api/tasks/${task.id}/attachments/${attachment.id}`), 404)
 
     await Promise.all([owner.close(), member.close(), outsider.close()])
 })

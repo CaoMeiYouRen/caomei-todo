@@ -28,7 +28,7 @@ describe('createDataSource 迁移', () => {
 
         const tables = (await first.query('SELECT name FROM sqlite_master WHERE type = \'table\''))
             .map((row: { name: string }) => row.name)
-        for (const table of ['list_groups', 'lists', 'list_members', 'list_invites', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires', 'push_subscriptions', 'notification_channels', 'reminder_test_logs', 'agents', 'task_assignments', 'ai_runs', 'task_artifacts', 'mcp_requests', 'audit_log']) {
+        for (const table of ['list_groups', 'lists', 'list_members', 'list_invites', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires', 'push_subscriptions', 'notification_channels', 'reminder_test_logs', 'agents', 'task_assignments', 'ai_runs', 'task_artifacts', 'attachments', 'mcp_requests', 'audit_log']) {
             expect(tables).toContain(table)
         }
         const firstRuns = await first.query('SELECT name FROM migrations ORDER BY id')

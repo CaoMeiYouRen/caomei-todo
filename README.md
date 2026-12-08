@@ -95,6 +95,8 @@ cd caomei-todo
 
 pnpm install
 cp .env.example .env
+# Docker 部署时附件与证据目录由 compose 固定为 /data/attachments 与 /data/artifacts；
+# .env 中的相对路径只用于本机 pnpm dev。
 # 编辑 .env，至少设置 SESSION_SECRET 与 DATABASE_URL
 
 pnpm user:create --email admin@example.com --password 'change-me-please' --name Admin
