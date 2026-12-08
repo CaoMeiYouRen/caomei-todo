@@ -5,6 +5,13 @@ import type { CreateTaskInput, UpdateTaskInput } from '~~/shared/validation/task
 import { nextOccurrence } from '~~/shared/recurrence'
 import { offlineDb, readMeta, writeMeta, type OfflineConflict, type OutboxEntry } from '~/lib/offline-db'
 
+export interface OfflineRejection {
+    opId: string
+    taskId: string
+    message: string
+    at: string
+}
+
 interface SyncErrorLike {
     statusCode?: number
     statusMessage?: string
@@ -36,6 +43,8 @@ export function useOfflineSync() {
     const syncing = useState<boolean>('offline-syncing', () => false)
     const online = useState<boolean>('offline-online', () => true)
     const conflicts = useState<OfflineConflict[]>('offline-conflicts', () => [])
+    const rejections = useState<OfflineRejection[]>('offline-rejections', () => [])
+    const revision = useState<number>('offline-revision', () => 0)
     const lastSyncedAt = useState<string>('offline-last-synced', () => '')
     const started = useState<boolean>('offline-started', () => false)
 
@@ -113,6 +122,7 @@ export function useOfflineSync() {
             body: { ops },
         })
         const nextConflicts = [...conflicts.value]
+        const nextRejections = [...rejections.value]
         for (const result of response.results) {
             const entry = entries.find((item) => item.opId === result.opId)
             if (!entry) {
@@ -136,11 +146,26 @@ export function useOfflineSync() {
                 })
                 await offlineDb.outbox.delete(result.opId)
             } else {
+                nextRejections.push({
+                    opId: result.opId,
+                    taskId: entry.entityId,
+                    message: result.message ?? '离线改动被服务器拒绝',
+                    at: nowIso(),
+                })
                 await offlineDb.outbox.delete(result.opId)
             }
         }
+        const hasNewRejection = nextRejections.length > rejections.value.length
         conflicts.value = nextConflicts
+        rejections.value = nextRejections
         await writeMeta('conflicts', nextConflicts)
+        await writeMeta('rejections', nextRejections)
+        if (hasNewRejection) {
+            // 被拒的创建 / 更新可能只存在于本地镜像，用服务端快照回滚假象。
+            const snapshot = await $fetch<SyncSnapshot>('/api/sync/snapshot')
+            await applySnapshot(snapshot)
+            revision.value += 1
+        }
     }
 
     async function syncNow(): Promise<void> {
@@ -306,6 +331,11 @@ export function useOfflineSync() {
         await offlineDb.outbox.add({ ...entry, opId: same.opId })
     }
 
+    async function dismissRejections(): Promise<void> {
+        rejections.value = []
+        await writeMeta('rejections', [])
+    }
+
     async function dismissConflicts(): Promise<void> {
         conflicts.value = []
         await writeMeta('conflicts', [])
@@ -343,6 +373,9 @@ export function useOfflineSync() {
         void readMeta('conflicts', []).then((value) => {
             conflicts.value = value as OfflineConflict[]
         })
+        void readMeta('rejections', []).then((value) => {
+            rejections.value = value as OfflineRejection[]
+        })
         void syncNow()
     }
 
@@ -360,6 +393,8 @@ export function useOfflineSync() {
         syncing,
         online,
         conflicts,
+        rejections,
+        revision,
         lastSyncedAt,
         start,
         stop,
@@ -369,5 +404,6 @@ export function useOfflineSync() {
         queueTaskDelete,
         applySnapshot,
         dismissConflicts,
+        dismissRejections,
     }
 }

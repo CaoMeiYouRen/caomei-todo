@@ -3,6 +3,7 @@ import type { DataSource } from 'typeorm'
 import type { BatchTasksInput } from '../../../shared/validation/batch'
 import { logChange } from '../sync/change-log'
 import { materializeRemindersForTasks } from '../reminders/materialize'
+import { editorListParams, editorListSql } from '../lists/access'
 
 function badRequest(message: string): never {
     throw createError({ statusCode: 400, statusMessage: message })
@@ -21,8 +22,8 @@ export async function batchTasks(
     const owned: Array<{ id: string }> = await dataSource.query(
         `SELECT t.id FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE t.id IN (${placeholders}) AND l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [...input.taskIds, ownerId],
+         WHERE t.id IN (${placeholders}) AND ${editorListSql('l')} AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
+        [...input.taskIds, ...editorListParams(ownerId)],
     )
     if (owned.length !== input.taskIds.length) {
         badRequest('包含不存在或无权操作的任务')
@@ -30,8 +31,8 @@ export async function batchTasks(
 
     if (input.action === 'move' && input.listId) {
         const target: Array<{ id: string }> = await dataSource.query(
-            'SELECT id FROM lists WHERE id = ? AND owner_id = ? AND deleted_at IS NULL',
-            [input.listId, ownerId],
+            `SELECT l.id FROM lists l WHERE l.id = ? AND l.deleted_at IS NULL AND ${editorListSql('l')}`,
+            [input.listId, ...editorListParams(ownerId)],
         )
         if (!target[0]) {
             badRequest('目标列表不存在')

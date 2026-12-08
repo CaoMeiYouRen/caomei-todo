@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import timezone from 'dayjs/plugin/timezone.js'
 import utc from 'dayjs/plugin/utc.js'
 import type { DataSource } from 'typeorm'
+import { visibleListParams, visibleListSql } from '../lists/access'
 import { occurrencesBetween } from '../../../shared/recurrence'
 import type { CalendarEventDto, CalendarResponse } from '../../../shared/types/calendar'
 import type { CalendarQuery } from '../../../shared/validation/calendar'
@@ -73,9 +74,9 @@ export async function listCalendarEvents(
                 t.assignee_type, l.name AS list_name
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL
+         WHERE ${visibleListSql('l')} AND t.deleted_at IS NULL AND l.deleted_at IS NULL
            AND t.status != 'cancelled'`,
-        [ownerId],
+        [...visibleListParams(ownerId)],
     )
     const now = Date.now()
     const events: CalendarEventDto[] = []

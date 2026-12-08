@@ -11,6 +11,19 @@ const ROLE_RANK: Record<ListRole, number> = {
 
 export const isListRole = (value: unknown): value is ListRole => typeof value === 'string' && Object.hasOwn(ROLE_RANK, value)
 
+/**
+ * 由列表 owner_id 与成员行角色推导有效角色；成员行的 owner 角色不授予权限。
+ */
+export function effectiveListRole(ownerId: string, memberRole: unknown, userId: string): ListRole | null {
+    if (ownerId === userId) {
+        return 'owner'
+    }
+    if (memberRole === 'owner') {
+        return null
+    }
+    return isListRole(memberRole) ? memberRole : null
+}
+
 interface ListRoleRow {
     owner_id: string
     role: string | null
@@ -28,7 +41,7 @@ function forbidden(message: string): never {
     throw createError({ statusCode: 403, statusMessage: message })
 }
 
-function roleSatisfies(role: ListRole, required: ListRole): boolean {
+export function roleSatisfies(role: ListRole, required: ListRole): boolean {
     return ROLE_RANK[role] >= ROLE_RANK[required]
 }
 
@@ -120,22 +133,31 @@ async function upsertMember(
     role: ListRole,
 ): Promise<void> {
     const now = nowIso()
-    const rows: Array<{ deleted_at: string | null }> = await manager.query(
-        `SELECT deleted_at FROM list_members
-         WHERE list_id = ? AND principal_type = 'user' AND principal_id = ?`,
-        [listId, userId],
+    const updated: Array<{ list_id: string }> = await manager.query(
+        `UPDATE list_members SET role = ?, updated_at = ?, deleted_at = NULL
+         WHERE list_id = ? AND principal_type = 'user' AND principal_id = ?
+         RETURNING list_id`,
+        [role, now, listId, userId],
     )
-    if (!rows[0]) {
+    if (updated[0]) {
+        return
+    }
+    try {
         await manager.query(
             `INSERT INTO list_members (list_id, principal_type, principal_id, role, created_at, updated_at, deleted_at)
              VALUES (?, 'user', ?, ?, ?, ?, NULL)`,
             [listId, userId, role, now, now],
         )
-        return
+    } catch (error) {
+        // 并发兑换同一列表的不同邀请码时，另一请求可能已插入；重试更新，仍失败则抛出原错误。
+        const retried: Array<{ list_id: string }> = await manager.query(
+            `UPDATE list_members SET role = ?, updated_at = ?, deleted_at = NULL
+             WHERE list_id = ? AND principal_type = 'user' AND principal_id = ?
+             RETURNING list_id`,
+            [role, now, listId, userId],
+        )
+        if (!retried[0]) {
+            throw error
+        }
     }
-    await manager.query(
-        `UPDATE list_members SET role = ?, updated_at = ?, deleted_at = NULL
-         WHERE list_id = ? AND principal_type = 'user' AND principal_id = ?`,
-        [role, now, listId, userId],
-    )
 }

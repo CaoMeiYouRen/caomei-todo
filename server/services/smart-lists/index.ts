@@ -3,6 +3,7 @@ import type { DataSource } from 'typeorm'
 import type { SmartListCounts, SmartListKey, SmartTaskDto } from '../../../shared/types/smart-lists'
 import { listStepsForTasks, mapTask, type TaskRow } from '../tasks'
 import { listTagsForTasks } from '../tags'
+import { visibleListParams, visibleListSql } from '../lists/access'
 
 interface SmartTaskRow extends TaskRow {
     list_name: string
@@ -45,8 +46,8 @@ export async function getSmartListCounts(
             COALESCE(SUM(CASE WHEN t.status IN ('done', 'cancelled') THEN 1 ELSE 0 END), 0) AS completed
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [today, ownerId],
+         WHERE ${visibleListSql('l')} AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
+        [today, ...visibleListParams(ownerId)],
     )
     const row = rows[0]
     return {
@@ -98,7 +99,7 @@ export async function listSmartTasks(
     today: string,
 ): Promise<SmartTaskDto[]> {
     const where = whereFor(key)
-    const params: unknown[] = [ownerId]
+    const params: unknown[] = [...visibleListParams(ownerId)]
     if (key === 'my-day') {
         params.push(today)
     }
@@ -106,7 +107,7 @@ export async function listSmartTasks(
         `SELECT t.*, l.name AS list_name, l.icon AS list_icon, l.color AS list_color
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL ${where}
+         WHERE ${visibleListSql('l')} AND t.deleted_at IS NULL AND l.deleted_at IS NULL ${where}
          ORDER BY ${orderFor(key)}`,
         params,
     )

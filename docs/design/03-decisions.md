@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v1.9 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v2.0 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -36,6 +36,7 @@
 | ADR-027 | MCP 写操作幂等以 `mcp_requests` 唯一键去重 | 已采纳 |
 | ADR-028 | 预算语义与参考单价表 | 已采纳（用户裁定） |
 | ADR-029 | 列表成员多态 + 软删除；邀请码只存哈希 | 已采纳 |
+| ADR-030 | 共享写权限：editor 管任务，owner 管列表与成员 | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -242,6 +243,13 @@
 - **后果**：成员移除保留记录、重新加入复用原行，便于审计；邀请码以 72 位随机熵 + 哈希存储，泄露风险可控。owner 转让与 agent 作为列表成员尚未实现。
 - **复核点**：需要成员变更历史、owner 转让，或 agent 直接加入列表成员时再扩展。
 
+### ADR-030 共享写权限：editor 管任务，owner 管列表与成员
+
+- **背景**：列表级三档权限需要明确每个角色的可写范围；若 editor 能改列表元数据或删除列表，owner 对共享边界失去控制。
+- **决策**：viewer 只读；editor 可创建 / 修改 / 移动 / 删除任务、步骤与提醒，并可批量操作；owner 独占列表元数据、分组、删除 / 恢复与成员管理。非成员一律 404，角色不足 403。共享列表沿用 owner 的分组名会泄露他人分组，非 owner 一律按未分组展示。
+- **后果**：权限矩阵集中到 `assertListRole` 与 `list_members` 判断，各 service 不再自己写 owner 过滤；editor 无法重命名列表是可预期的限制。同步侧 `change_log` 增加 `list_id` 供共享可见性过滤；成员变更写一条 list 变更，让新成员能拉到列表。导出语义：可导入的 JSON 包只含本人列表，只读副本（ICS）可含可见列表；回收站物理清理仍由 owner 执行，成员可查看共享任务但清空只作用于本人列表；JSON 整包 `replace` 导入只删除本人列表，已共享给他人的列表会失去成员访问。邀请码保留 30 天，锚点为 `COALESCE(used_at, revoked_at, expires_at, created_at)`；清理挂在提醒 tick 上每分钟执行一次，失败不阻塞提醒投递，单实例语义。
+- **复核点**：出现“editor 需要管理列表”的真实需求，或加入 owner 转让时重新评估。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -321,3 +329,4 @@
 | 2026-12-07 | v1.7 | 新增 ADR-027 MCP 写操作幂等表 |
 | 2026-12-07 | v1.8 | 新增 ADR-028 预算语义与参考单价表 |
 | 2026-12-08 | v1.9 | 新增 ADR-029 列表成员多态 + 软删除、邀请码哈希存储 |
+| 2026-12-08 | v2.0 | 新增 ADR-030 共享写权限矩阵 |

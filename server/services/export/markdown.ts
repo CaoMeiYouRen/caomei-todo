@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { DataSource } from 'typeorm'
+import { visibleListParams, visibleListSql } from '../lists/access'
 
 interface MirrorListRow {
     id: string
@@ -67,18 +68,18 @@ export async function renderTasksMarkdown(
     date = new Date(),
 ): Promise<string> {
     const lists = await dataSource.query(
-        `SELECT id, name FROM lists
-         WHERE owner_id = ? AND deleted_at IS NULL
-         ORDER BY sort_order ASC, created_at ASC`,
-        [ownerId],
+        `SELECT l.id, l.name FROM lists l
+         WHERE ${visibleListSql('l')} AND l.deleted_at IS NULL
+         ORDER BY l.sort_order ASC, l.created_at ASC`,
+        visibleListParams(ownerId),
     ) as MirrorListRow[]
     const tasks = await dataSource.query(
         `SELECT t.list_id, t.title, t.status, t.due_at, t.scheduled_start, t.notes
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND l.deleted_at IS NULL AND t.deleted_at IS NULL
+         WHERE ${visibleListSql('l')} AND l.deleted_at IS NULL AND t.deleted_at IS NULL
          ORDER BY l.sort_order ASC, l.created_at ASC, t.sort_order ASC, t.created_at ASC`,
-        [ownerId],
+        visibleListParams(ownerId),
     ) as MirrorTaskRow[]
     const byList = new Map<string, MirrorTaskRow[]>()
     for (const task of tasks) {

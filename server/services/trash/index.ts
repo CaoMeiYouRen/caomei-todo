@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm'
 import type { TrashResponse } from '../../../shared/types/trash'
+import { visibleListParams, visibleListSql } from '../lists/access'
 
 export async function listTrash(
     dataSource: DataSource,
@@ -18,10 +19,10 @@ export async function listTrash(
         `SELECT t.id, t.title, t.list_id, l.name AS list_name, l.deleted_at AS list_deleted_at, t.deleted_at
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND t.deleted_at IS NOT NULL
+         WHERE ${visibleListSql('l')} AND t.deleted_at IS NOT NULL
          ORDER BY t.deleted_at DESC
          LIMIT ? OFFSET ?`,
-        [ownerId, limit, offset],
+        [...visibleListParams(ownerId), limit, offset],
     )
     const listRows: Array<{
         id: string
@@ -41,8 +42,8 @@ export async function listTrash(
     const taskTotal: Array<{ count: number }> = await dataSource.query(
         `SELECT COUNT(*) AS count FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND t.deleted_at IS NOT NULL`,
-        [ownerId],
+         WHERE ${visibleListSql('l')} AND t.deleted_at IS NOT NULL`,
+        [...visibleListParams(ownerId)],
     )
     const listTotal: Array<{ count: number }> = await dataSource.query(
         'SELECT COUNT(*) AS count FROM lists WHERE owner_id = ? AND deleted_at IS NOT NULL',

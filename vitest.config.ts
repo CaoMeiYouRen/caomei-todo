@@ -5,7 +5,7 @@ export default defineConfig({
     test: {
         globals: true,
         environment: 'node',
-        exclude: [...configDefaults.exclude, 'tests/e2e/**', 'tests/visual/**'],
+        exclude: [...configDefaults.exclude, 'tests/e2e/**', 'tests/e2e-sharing/**', 'tests/visual/**'],
     },
     resolve: {
         alias: {

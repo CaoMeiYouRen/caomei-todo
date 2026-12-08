@@ -10,6 +10,14 @@ export type ListRole = 'owner' | 'editor' | 'viewer'
 /** 可授予共享成员的角色；owner 只能由列表创建者持有。 */
 export type ListShareRole = Exclude<ListRole, 'owner'>
 
+export interface ListMemberDto {
+    userId: string
+    name: string | null
+    email: string | null
+    role: ListRole
+    createdAt: string
+}
+
 export interface ListInviteDto {
     id: string
     role: ListShareRole
@@ -29,6 +37,8 @@ export interface TodoListGroup {
 export interface TodoListSummary {
     id: string
     name: string
+    role: ListRole
+    memberCount: number
     color: string | null
     icon: string | null
     groupId: string | null

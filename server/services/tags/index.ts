@@ -4,6 +4,7 @@ import type { TagDto } from '../../../shared/types/tags'
 import type { CreateTagInput, UpdateTagInput } from '../../../shared/validation/tags'
 import { uuidv7 } from '../../utils/id'
 import { logChange } from '../sync/change-log'
+import { getTaskAccess } from '../lists/access'
 
 interface TagRow {
     id: string
@@ -169,25 +170,13 @@ export async function deleteTag(dataSource: DataSource, ownerId: string, tagId: 
     await logChange(dataSource, { entity: 'tag', entityId: tagId, op: 'delete', actorId: ownerId })
 }
 
-async function assertTaskOwned(dataSource: DataSource, ownerId: string, taskId: string): Promise<void> {
-    const rows: Array<{ id: string }> = await dataSource.query(
-        `SELECT t.id FROM tasks t
-         JOIN lists l ON l.id = t.list_id
-         WHERE t.id = ? AND l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [taskId, ownerId],
-    )
-    if (!rows[0]) {
-        notFound('任务不存在')
-    }
-}
-
 export async function setTaskTags(
     dataSource: DataSource,
     ownerId: string,
     taskId: string,
     tagIds: string[],
 ): Promise<TagDto[]> {
-    await assertTaskOwned(dataSource, ownerId, taskId)
+    await getTaskAccess(dataSource, ownerId, taskId, 'editor')
     if (new Set(tagIds).size !== tagIds.length) {
         throw createError({ statusCode: 400, statusMessage: '标签不能重复' })
     }

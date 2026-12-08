@@ -39,6 +39,13 @@
 | F8 | `permissions.ts#upsertMember` | 同一用户并发兑换两个不同邀请码时应 409 / 400 | SELECT → INSERT 在复合主键冲突时可能返回 500（无双花） | 本轮未构造复现 | M5.1.2 改用可移植的 upsert 或冲突重读 | deferred（复查条件：M5.1.2 权限改造） |
 | F9 | `server/services/lists/index.ts#createList` | 列表行与 owner 成员行原子写入 | 两行分两次写，极端失败会留无成员行的列表 | 无复现；`ensureDefaultList` 仍在事务内 | M5.1.2 可见性过滤必须同时接受 `lists.owner_id` 与成员行，避免漏列表 | 接受风险（复查条件：M5.1.2） |
 
+### M5.1.2 复查（2026-12-08）
+
+| 编号 | 结论 | 证据 |
+| --- | --- | --- |
+| F8 并发 upsert | 已闭环 | `addListMember` 改为先 UPDATE，未命中再 INSERT，唯一键冲突时重试 UPDATE；`tests/unit/lists/sharing-access.spec.ts` 并发兑换用例通过 |
+| F9 可见性同时接受 owner 与成员 | 已闭环 | `server/services/lists/access.ts#visibleListSql` 同时接受 `lists.owner_id` 与未移除成员；权限矩阵用例覆盖 |
+
 ## 4. 关键实测值
 
 - `pnpm check`（含 `audit:docs:check`）→ EXIT=0：48 个测试文件 / 283 个测试通过，lint / stylelint / lint-md / typecheck / build 全绿。

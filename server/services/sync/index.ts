@@ -2,8 +2,9 @@ import type { DataSource } from 'typeorm'
 import type { SyncChange, SyncOpResult, SyncPullResponse, SyncSnapshot } from '../../../shared/types/sync'
 import { createTaskSchema, updateTaskSchema } from '../../../shared/validation/tasks'
 import { createTask, deleteTask, getTask, listTasks, updateTask } from '../tasks'
-import { listLists } from '../lists'
+import { getList, listLists } from '../lists'
 import { listTags } from '../tags'
+import { getTaskAccess } from '../lists/access'
 import type { SyncOpInput } from '../../../shared/validation/sync'
 
 interface ClientOpRow {
@@ -26,28 +27,58 @@ export async function pullChanges(
         seq: number
         entity: SyncChange['entity']
         entity_id: string
+        list_id: string | null
         op: SyncChange['op']
         payload: string | null
     }> = await dataSource.query(
-        `SELECT seq, entity, entity_id, op, payload
+        `SELECT seq, entity, entity_id, list_id, op, payload
          FROM change_log
-         WHERE actor_id = ? AND seq > ?
+         WHERE seq > ? AND (
+             actor_id = ?
+             OR list_id IN (
+                 SELECT l.id FROM lists l WHERE l.owner_id = ?
+                 UNION
+                 SELECT m.list_id FROM list_members m
+                 WHERE m.principal_type = 'user' AND m.principal_id = ? AND m.deleted_at IS NULL
+             )
+         )
          ORDER BY seq ASC
          LIMIT ?`,
-        [ownerId, cursor, limit + 1],
+        [cursor, ownerId, ownerId, ownerId, limit + 1],
     )
     const hasMore = rows.length > limit
     const page = hasMore ? rows.slice(0, limit) : rows
-    return {
-        cursor: page.length ? Number(page[page.length - 1]?.seq) : cursor,
-        hasMore,
-        changes: page.map((row) => ({
+    const changes: SyncChange[] = []
+    for (const row of page) {
+        let payload: unknown = row.payload ? JSON.parse(row.payload) : null
+        // 批量 / 排序 / 标签等写路径只记实体 ID，pull 时补齐当前快照，避免成员端拉不到状态。
+        if (payload === null && row.entity === 'task' && row.op === 'update') {
+            try {
+                payload = await getTask(dataSource, ownerId, row.entity_id)
+            } catch {
+                payload = null
+            }
+        }
+        if (row.entity === 'list' && row.op !== 'delete' && row.list_id) {
+            // 列表载荷按接收者视角重算，避免下发 owner 的 role / groupId。
+            try {
+                payload = await getList(dataSource, ownerId, row.list_id)
+            } catch {
+                payload = null
+            }
+        }
+        changes.push({
             seq: Number(row.seq),
             entity: row.entity,
             entityId: row.entity_id,
             op: row.op,
-            payload: row.payload ? JSON.parse(row.payload) : null,
-        })),
+            payload,
+        })
+    }
+    return {
+        cursor: page.length ? Number(page[page.length - 1]?.seq) : cursor,
+        hasMore,
+        changes,
     }
 }
 
@@ -121,16 +152,8 @@ export async function pushOps(
                     result = { opId: op.opId, status: 'applied', result: task }
                 }
             } else {
-                const rows: Array<{ id: string, deleted_at: string | null }> = await dataSource.query(
-                    `SELECT t.id, t.deleted_at FROM tasks t
-                     JOIN lists l ON l.id = t.list_id
-                     WHERE t.id = ? AND l.owner_id = ?`,
-                    [op.entityId, ownerId],
-                )
-                if (!rows[0]) {
-                    throw new Error('任务不存在')
-                }
-                if (!rows[0].deleted_at) {
+                const { task } = await getTaskAccess(dataSource, ownerId, op.entityId, 'editor', { includeDeleted: true })
+                if (!task.deleted_at) {
                     await deleteTask(dataSource, ownerId, op.entityId)
                 }
                 result = { opId: op.opId, status: 'applied' }
@@ -152,8 +175,14 @@ export async function buildSnapshot(dataSource: DataSource, ownerId: string): Pr
         tasks.push(...await listTasks(dataSource, ownerId, list.id))
     }
     const cursorRows: Array<{ seq: number | null }> = await dataSource.query(
-        'SELECT MAX(seq) AS seq FROM change_log WHERE actor_id = ?',
-        [ownerId],
+        `SELECT MAX(seq) AS seq FROM change_log
+         WHERE actor_id = ? OR list_id IN (
+             SELECT l.id FROM lists l WHERE l.owner_id = ?
+             UNION
+             SELECT m.list_id FROM list_members m
+             WHERE m.principal_type = 'user' AND m.principal_id = ? AND m.deleted_at IS NULL
+         )`,
+        [ownerId, ownerId, ownerId],
     )
     return {
         cursor: Number(cursorRows[0]?.seq ?? 0),

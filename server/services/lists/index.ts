@@ -4,13 +4,17 @@ import type { CreateListGroupInput, CreateListInput, UpdateListGroupInput, Updat
 import type { ListSortMode, ListsResponse, TodoListGroup, TodoListSummary } from '../../../shared/types/lists'
 import { uuidv7 } from '../../utils/id'
 import { logChange } from '../sync/change-log'
-import { addListOwnerMember } from './permissions'
+import { addListOwnerMember, assertListRole, effectiveListRole } from './permissions'
+import { visibleListParams, visibleListSql } from './access'
 
 const DEFAULT_LIST_NAME = '任务'
 const SORT_STEP = 1024
 
 interface ListRow {
     id: string
+    owner_id: string
+    member_role: string | null
+    member_count: number
     name: string
     color: string | null
     icon: string | null
@@ -74,13 +78,19 @@ export async function ensureDefaultList(dataSource: DataSource, ownerId: string)
     })
 }
 
-function mapList(row: ListRow): TodoListSummary {
+function mapList(row: ListRow, viewerId?: string): TodoListSummary {
+    const role = viewerId === undefined
+        ? 'owner'
+        : effectiveListRole(row.owner_id, row.member_role, viewerId) ?? 'viewer'
     return {
         id: row.id,
         name: row.name,
+        role,
+        memberCount: Number(row.member_count ?? 0),
         color: row.color,
         icon: row.icon,
-        groupId: row.group_id ?? null,
+        // 共享列表沿用 owner 的分组名会泄露他人分组；非 owner 一律按未分组展示。
+        groupId: viewerId === undefined || row.owner_id === viewerId ? (row.group_id ?? null) : null,
         sortOrder: Number(row.sort_order),
         sortMode: (row.sort_mode as ListSortMode) ?? 'manual',
         version: Number(row.version),
@@ -97,18 +107,22 @@ function mapGroup(row: GroupRow): TodoListGroup {
     }
 }
 
-async function selectLists(dataSource: DataSource, ownerId: string): Promise<TodoListSummary[]> {
+async function selectLists(dataSource: DataSource, ownerId: string, ownedOnly = false): Promise<TodoListSummary[]> {
     const rows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
+        `SELECT l.id, l.owner_id, m.role AS member_role, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
+                (SELECT COUNT(*) FROM list_members lm
+                  WHERE lm.list_id = l.id AND lm.principal_type = 'user' AND lm.deleted_at IS NULL) AS member_count,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
                 (SELECT COUNT(*) FROM tasks t
                   WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status NOT IN ('done', 'cancelled')) AS incomplete_tasks
          FROM lists l
-         WHERE l.owner_id = ? AND l.deleted_at IS NULL
+         LEFT JOIN list_members m
+             ON m.list_id = l.id AND m.principal_type = 'user' AND m.principal_id = ? AND m.deleted_at IS NULL
+         WHERE ${ownedOnly ? 'l.owner_id = ?' : visibleListSql('l')} AND l.deleted_at IS NULL
          ORDER BY l.sort_order ASC, l.created_at ASC`,
-        [ownerId],
+        ownedOnly ? [ownerId, ownerId] : [ownerId, ...visibleListParams(ownerId)],
     )
-    return rows.map(mapList)
+    return rows.map((row) => mapList(row, ownerId))
 }
 
 async function selectGroups(dataSource: DataSource, ownerId: string): Promise<TodoListGroup[]> {
@@ -124,30 +138,37 @@ async function selectGroups(dataSource: DataSource, ownerId: string): Promise<To
 /**
  * 列表 + 分组快照；侧栏与列表页共用。
  */
-export async function listLists(dataSource: DataSource, ownerId: string): Promise<ListsResponse> {
+export async function listLists(
+    dataSource: DataSource,
+    ownerId: string,
+    options: { ownedOnly?: boolean } = {},
+): Promise<ListsResponse> {
     await ensureDefaultList(dataSource, ownerId)
     const [groups, lists] = await Promise.all([
         selectGroups(dataSource, ownerId),
-        selectLists(dataSource, ownerId),
+        selectLists(dataSource, ownerId, options.ownedOnly === true),
     ])
     return { groups, lists }
 }
 
-export async function getList(dataSource: DataSource, ownerId: string, listId: string): Promise<TodoListSummary> {
+export async function getList(dataSource: DataSource, userId: string, listId: string): Promise<TodoListSummary> {
+    const role = await assertListRole(dataSource, userId, listId, 'viewer')
     const rows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
+        `SELECT l.id, l.owner_id, ? AS member_role, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
+                (SELECT COUNT(*) FROM list_members lm
+                  WHERE lm.list_id = l.id AND lm.principal_type = 'user' AND lm.deleted_at IS NULL) AS member_count,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
                 (SELECT COUNT(*) FROM tasks t
                   WHERE t.list_id = l.id AND t.deleted_at IS NULL AND t.status NOT IN ('done', 'cancelled')) AS incomplete_tasks
          FROM lists l
-         WHERE l.id = ? AND l.owner_id = ? AND l.deleted_at IS NULL`,
-        [listId, ownerId],
+         WHERE l.id = ? AND l.deleted_at IS NULL`,
+        [role, listId],
     )
     const row = rows[0]
     if (!row) {
         notFound('列表不存在')
     }
-    return mapList(row)
+    return mapList(row, userId)
 }
 
 async function assertGroupOwned(manager: EntityManager | DataSource, ownerId: string, groupId: string): Promise<void> {
@@ -190,7 +211,7 @@ export async function updateList(
     listId: string,
     input: UpdateListInput,
 ): Promise<TodoListSummary> {
-    await getList(dataSource, ownerId, listId)
+    await assertListRole(dataSource, ownerId, listId, 'owner')
     if (input.groupId) {
         await assertGroupOwned(dataSource, ownerId, input.groupId)
     }
@@ -237,7 +258,7 @@ export async function updateList(
 }
 
 export async function deleteList(dataSource: DataSource, ownerId: string, listId: string): Promise<void> {
-    await getList(dataSource, ownerId, listId)
+    await assertListRole(dataSource, ownerId, listId, 'owner')
     const now = nowIso()
     await dataSource.query(
         `UPDATE lists SET deleted_at = ?, updated_at = ?, version = version + 1
@@ -253,6 +274,13 @@ export async function deleteList(dataSource: DataSource, ownerId: string, listId
 }
 
 export async function restoreList(dataSource: DataSource, ownerId: string, listId: string): Promise<TodoListSummary> {
+    const rows: Array<{ owner_id: string }> = await dataSource.query(
+        'SELECT owner_id FROM lists WHERE id = ? AND deleted_at IS NOT NULL',
+        [listId],
+    )
+    if (rows[0]?.owner_id !== ownerId) {
+        notFound('可恢复的列表不存在')
+    }
     const now = nowIso()
     const result: Array<{ id: string }> = await dataSource.query(
         `UPDATE lists SET deleted_at = NULL, updated_at = ?, version = version + 1

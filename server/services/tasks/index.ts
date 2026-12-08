@@ -6,6 +6,7 @@ import type { TagDto } from '../../../shared/types/tags'
 import { uuidv7 } from '../../utils/id'
 import { listTagsForTasks } from '../tags'
 import { logChange } from '../sync/change-log'
+import { assertListAccess, getStepAccess, getTaskAccess } from '../lists/access'
 import { materializeRemindersForTask } from '../reminders/materialize'
 import {
     firstOccurrence,
@@ -46,10 +47,6 @@ interface StepRow {
     title: string
     done: boolean | number
     sort_order: number
-}
-
-function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
 }
 
 function badRequest(message: string): never {
@@ -123,36 +120,6 @@ export async function listStepsForTasks(dataSource: DataSource, taskIds: string[
     return map
 }
 
-async function assertListOwned(dataSource: DataSource, ownerId: string, listId: string): Promise<void> {
-    const rows: Array<{ id: string }> = await dataSource.query(
-        'SELECT id FROM lists WHERE id = ? AND owner_id = ? AND deleted_at IS NULL',
-        [listId, ownerId],
-    )
-    if (!rows[0]) {
-        notFound('列表不存在')
-    }
-}
-
-async function selectOwnedTask(
-    dataSource: DataSource,
-    ownerId: string,
-    taskId: string,
-    options: { includeDeleted?: boolean } = {},
-): Promise<TaskRow> {
-    const deletedCondition = options.includeDeleted ? '' : 'AND t.deleted_at IS NULL'
-    const rows: TaskRow[] = await dataSource.query(
-        `SELECT t.* FROM tasks t
-         JOIN lists l ON l.id = t.list_id
-         WHERE t.id = ? AND l.owner_id = ? AND l.deleted_at IS NULL ${deletedCondition}`,
-        [taskId, ownerId],
-    )
-    const row = rows[0]
-    if (!row) {
-        notFound('任务不存在')
-    }
-    return row
-}
-
 function taskOrder(mode: string): string {
     switch (mode) {
         case 'due':
@@ -171,18 +138,17 @@ function taskOrder(mode: string): string {
 /**
  * 列表内任务（含未删除步骤）；已完成与未完成都由调用方按 status 分组。
  */
-export async function listTasks(dataSource: DataSource, ownerId: string, listId: string): Promise<TaskDto[]> {
-    await assertListOwned(dataSource, ownerId, listId)
+export async function listTasks(dataSource: DataSource, userId: string, listId: string): Promise<TaskDto[]> {
+    await assertListAccess(dataSource, userId, listId, 'viewer')
     const modeRows: Array<{ sort_mode: string }> = await dataSource.query(
-        'SELECT sort_mode FROM lists WHERE id = ? AND owner_id = ? AND deleted_at IS NULL',
-        [listId, ownerId],
+        'SELECT sort_mode FROM lists WHERE id = ? AND deleted_at IS NULL',
+        [listId],
     )
     const rows: TaskRow[] = await dataSource.query(
         `SELECT t.* FROM tasks t
-         JOIN lists l ON l.id = t.list_id
-         WHERE t.list_id = ? AND l.owner_id = ? AND t.deleted_at IS NULL
+         WHERE t.list_id = ? AND t.deleted_at IS NULL
          ORDER BY ${taskOrder(modeRows[0]?.sort_mode ?? 'manual')}`,
-        [listId, ownerId],
+        [listId],
     )
     const [steps, tags] = await Promise.all([
         listStepsForTasks(dataSource, rows.map((row) => row.id)),
@@ -191,8 +157,8 @@ export async function listTasks(dataSource: DataSource, ownerId: string, listId:
     return rows.map((row) => mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []))
 }
 
-export async function getTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskDto> {
-    const row = await selectOwnedTask(dataSource, ownerId, taskId)
+export async function getTask(dataSource: DataSource, userId: string, taskId: string): Promise<TaskDto> {
+    const { task: row } = await getTaskAccess(dataSource, userId, taskId, 'viewer')
     const [steps, tags] = await Promise.all([
         listStepsForTasks(dataSource, [row.id]),
         listTagsForTasks(dataSource, [row.id]),
@@ -202,12 +168,12 @@ export async function getTask(dataSource: DataSource, ownerId: string, taskId: s
 
 export async function createTask(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     listId: string,
     input: CreateTaskInput,
     options: { id?: string } = {},
 ): Promise<TaskDto> {
-    await assertListOwned(dataSource, ownerId, listId)
+    await assertListAccess(dataSource, userId, listId, 'editor')
     if (options.id) {
         const existing: Array<{ id: string }> = await dataSource.query('SELECT id FROM tasks WHERE id = ?', [options.id])
         if (existing[0]) {
@@ -264,12 +230,12 @@ export async function createTask(
             now,
         ],
     )
-    const created = await getTask(dataSource, ownerId, id)
+    const created = await getTask(dataSource, userId, id)
     await logChange(dataSource, {
         entity: 'task',
         entityId: id,
         op: 'create',
-        actorId: ownerId,
+        actorId: userId,
         payload: created,
     })
     await materializeRemindersForTask(dataSource, id)
@@ -316,10 +282,10 @@ async function recordOccurrence(
 
 export async function skipOccurrence(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
 ): Promise<TaskDto> {
-    const existing = await selectOwnedTask(dataSource, ownerId, taskId)
+    const { task: existing } = await getTaskAccess(dataSource, userId, taskId, 'editor')
     if (!existing.rrule || !existing.rrule_dtstart) {
         badRequest('任务不是重复任务')
     }
@@ -343,12 +309,12 @@ export async function skipOccurrence(
             )
         }
     })
-    const updated = await getTask(dataSource, ownerId, taskId)
+    const updated = await getTask(dataSource, userId, taskId)
     await logChange(dataSource, {
         entity: 'task',
         entityId: taskId,
         op: 'update',
-        actorId: ownerId,
+        actorId: userId,
         payload: updated,
     })
     await materializeRemindersForTask(dataSource, taskId)
@@ -357,13 +323,13 @@ export async function skipOccurrence(
 
 export async function updateTask(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
     input: UpdateTaskInput,
 ): Promise<TaskDto> {
-    const existing = await selectOwnedTask(dataSource, ownerId, taskId)
+    const { task: existing } = await getTaskAccess(dataSource, userId, taskId, 'editor')
     if (input.listId && input.listId !== existing.list_id) {
-        await assertListOwned(dataSource, ownerId, input.listId)
+        await assertListAccess(dataSource, userId, input.listId, 'editor')
     }
 
     const completion = input.status === 'done'
@@ -478,71 +444,60 @@ export async function updateTask(
             values,
         )
     }
-    const updated = await getTask(dataSource, ownerId, taskId)
+    const updated = await getTask(dataSource, userId, taskId)
+    if (input.listId !== undefined && input.listId !== existing.list_id) {
+        // 旧列表成员需要在离线镜像里移除该任务。
+        await logChange(dataSource, {
+            entity: 'task',
+            entityId: taskId,
+            op: 'delete',
+            actorId: userId,
+            listId: existing.list_id,
+        })
+    }
     await logChange(dataSource, {
         entity: 'task',
         entityId: taskId,
         op: 'update',
-        actorId: ownerId,
+        actorId: userId,
         payload: updated,
     })
     await materializeRemindersForTask(dataSource, taskId)
     return updated
 }
 
-export async function deleteTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<void> {
-    await selectOwnedTask(dataSource, ownerId, taskId)
+export async function deleteTask(dataSource: DataSource, userId: string, taskId: string): Promise<void> {
+    await getTaskAccess(dataSource, userId, taskId, 'editor')
     const now = nowIso()
     await dataSource.query(
         `UPDATE tasks SET deleted_at = ?, updated_at = ?, version = version + 1
          WHERE id = ? AND deleted_at IS NULL`,
         [now, now, taskId],
     )
-    await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'delete', actorId: ownerId })
+    await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'delete', actorId: userId })
     await materializeRemindersForTask(dataSource, taskId)
 }
 
-export async function restoreTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<TaskDto> {
-    const row = await selectOwnedTask(dataSource, ownerId, taskId, { includeDeleted: true })
+export async function restoreTask(dataSource: DataSource, userId: string, taskId: string): Promise<TaskDto> {
+    const { task: row } = await getTaskAccess(dataSource, userId, taskId, 'editor', { includeDeleted: true })
     if (row.deleted_at === null) {
         badRequest('任务未删除')
     }
-    await assertListOwned(dataSource, ownerId, row.list_id)
     const now = nowIso()
     await dataSource.query(
         `UPDATE tasks SET deleted_at = NULL, updated_at = ?, version = version + 1 WHERE id = ?`,
         [now, taskId],
     )
-    const restored = await getTask(dataSource, ownerId, taskId)
+    const restored = await getTask(dataSource, userId, taskId)
     await logChange(dataSource, {
         entity: 'task',
         entityId: taskId,
         op: 'restore',
-        actorId: ownerId,
+        actorId: userId,
         payload: restored,
     })
     await materializeRemindersForTask(dataSource, taskId)
     return restored
-}
-
-async function selectOwnedStep(
-    dataSource: DataSource,
-    ownerId: string,
-    stepId: string,
-): Promise<StepRow & { deleted_at: string | null }> {
-    const rows: Array<StepRow & { deleted_at: string | null }> = await dataSource.query(
-        `SELECT s.id, s.task_id, s.title, s.done, s.sort_order, s.deleted_at
-         FROM task_steps s
-         JOIN tasks t ON t.id = s.task_id
-         JOIN lists l ON l.id = t.list_id
-         WHERE s.id = ? AND l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [stepId, ownerId],
-    )
-    const row = rows[0]
-    if (!row || row.deleted_at !== null) {
-        notFound('步骤不存在')
-    }
-    return row
 }
 
 /**
@@ -550,17 +505,15 @@ async function selectOwnedStep(
  */
 export async function reorderTasks(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     listId: string,
     taskIds: string[],
 ): Promise<void> {
+    await assertListAccess(dataSource, userId, listId, 'editor')
     const listRows: Array<{ sort_mode: string }> = await dataSource.query(
-        'SELECT sort_mode FROM lists WHERE id = ? AND owner_id = ? AND deleted_at IS NULL',
-        [listId, ownerId],
+        'SELECT sort_mode FROM lists WHERE id = ? AND deleted_at IS NULL',
+        [listId],
     )
-    if (!listRows[0]) {
-        notFound('列表不存在')
-    }
     if ((listRows[0]?.sort_mode ?? 'manual') !== 'manual') {
         badRequest('仅手动排序模式支持拖拽排序')
     }
@@ -589,17 +542,17 @@ export async function reorderTasks(
         }
     })
     for (const taskId of taskIds) {
-        await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'update', actorId: ownerId })
+        await logChange(dataSource, { entity: 'task', entityId: taskId, op: 'update', actorId: userId })
     }
 }
 
 export async function createStep(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
     input: CreateStepInput,
 ): Promise<TaskStepDto> {
-    await selectOwnedTask(dataSource, ownerId, taskId)
+    await getTaskAccess(dataSource, userId, taskId, 'editor')
     const orderRows: Array<{ max_order: number | null }> = await dataSource.query(
         'SELECT MAX(sort_order) AS max_order FROM task_steps WHERE task_id = ? AND deleted_at IS NULL',
         [taskId],
@@ -617,7 +570,7 @@ export async function createStep(
         entity: 'step',
         entityId: id,
         op: 'create',
-        actorId: ownerId,
+        actorId: userId,
         payload: { ...created, taskId },
     })
     return created
@@ -625,11 +578,11 @@ export async function createStep(
 
 export async function updateStep(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     stepId: string,
     input: UpdateStepInput,
 ): Promise<TaskStepDto> {
-    const existing = await selectOwnedStep(dataSource, ownerId, stepId)
+    const existing = await getStepAccess(dataSource, userId, stepId, 'editor')
     const fields: string[] = []
     const values: unknown[] = []
     if (input.title !== undefined) {
@@ -654,24 +607,24 @@ export async function updateStep(
         id: stepId,
         title: input.title ?? existing.title,
         done: input.done ?? Boolean(existing.done),
-        sortOrder: input.sortOrder ?? Number(existing.sort_order),
+        sortOrder: input.sortOrder ?? existing.sortOrder,
     }
     await logChange(dataSource, {
         entity: 'step',
         entityId: stepId,
         op: 'update',
-        actorId: ownerId,
-        payload: { ...updated, taskId: existing.task_id },
+        actorId: userId,
+        payload: { ...updated, taskId: existing.taskId },
     })
     return updated
 }
 
-export async function deleteStep(dataSource: DataSource, ownerId: string, stepId: string): Promise<void> {
-    await selectOwnedStep(dataSource, ownerId, stepId)
+export async function deleteStep(dataSource: DataSource, userId: string, stepId: string): Promise<void> {
+    await getStepAccess(dataSource, userId, stepId, 'editor')
     const now = nowIso()
     await dataSource.query(
         'UPDATE task_steps SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
         [now, now, stepId],
     )
-    await logChange(dataSource, { entity: 'step', entityId: stepId, op: 'delete', actorId: ownerId })
+    await logChange(dataSource, { entity: 'step', entityId: stepId, op: 'delete', actorId: userId })
 }

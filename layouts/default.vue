@@ -86,6 +86,20 @@
                     知道了
                 </button>
             </div>
+            <div
+                v-if="rejections.length"
+                class="offline-banner offline-banner--conflict"
+                role="alert"
+            >
+                <span>{{ rejections.length }} 条离线改动被服务器拒绝（共享权限可能已变更），已丢弃。</span>
+                <button
+                    type="button"
+                    class="offline-banner__action"
+                    @click="dismissRejections"
+                >
+                    知道了
+                </button>
+            </div>
 
             <main
                 id="main-content"
@@ -133,8 +147,12 @@ const route = useRoute()
 const { user } = useAuth()
 const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
-const { online, conflicts, dismissConflicts, start: startOfflineSync, stop: stopOfflineSync } = useOfflineSync()
+const { online, conflicts, rejections, revision, dismissConflicts, dismissRejections, start: startOfflineSync, stop: stopOfflineSync } = useOfflineSync()
 const drawerOpen = ref(false)
+
+watch(revision, () => {
+    void refresh()
+})
 
 function onShortcut(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null

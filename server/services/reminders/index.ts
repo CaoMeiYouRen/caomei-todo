@@ -4,15 +4,9 @@ import type { ReminderDto } from '../../../shared/types/reminders'
 import type { CreateReminderInput, UpdateReminderInput } from '../../../shared/validation/reminders'
 import { uuidv7 } from '../../utils/id'
 import { logChange } from '../sync/change-log'
+import { editorListParams, editorListSql, getTaskAccess } from '../lists/access'
 import { parseReminderChannels, serializeReminderChannels } from './channels'
 import { materializeRemindersForTask, type ReminderRow } from './materialize'
-
-interface OwnedTaskRow {
-    id: string
-    owner_id: string
-    assignee_type: string | null
-    assignee_id: string | null
-}
 
 export interface ReminderReceiver {
     userId: string
@@ -71,21 +65,6 @@ export function mapReminder(row: ReminderRow): ReminderDto {
     }
 }
 
-async function selectOwnedTask(dataSource: DataSource, ownerId: string, taskId: string): Promise<OwnedTaskRow> {
-    const rows = await dataSource.query(
-        `SELECT t.id, l.owner_id, t.assignee_type, t.assignee_id
-         FROM tasks t
-         JOIN lists l ON l.id = t.list_id
-         WHERE t.id = ? AND l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [taskId, ownerId],
-    ) as OwnedTaskRow[]
-    const row = rows[0]
-    if (!row) {
-        notFound('任务不存在')
-    }
-    return row
-}
-
 async function selectReminder(dataSource: DataSource, reminderId: string): Promise<ReminderDto> {
     const rows = await dataSource.query(
         `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, escalate_after_seconds, enabled,
@@ -100,21 +79,12 @@ async function selectReminder(dataSource: DataSource, reminderId: string): Promi
     return mapReminder(row)
 }
 
-async function selectOwnedReminder(
-    dataSource: DataSource,
-    ownerId: string,
-    taskId: string,
-    reminderId: string,
-): Promise<ReminderRow> {
+async function selectReminderForTask(dataSource: DataSource, taskId: string, reminderId: string): Promise<ReminderRow> {
     const rows = await dataSource.query(
-        `SELECT r.id, r.task_id, r.anchor, r.offset_seconds, r.absolute_at, r.channels,
-                r.escalate_after_seconds, r.enabled, r.created_at, r.updated_at
-         FROM reminders r
-         JOIN tasks t ON t.id = r.task_id
-         JOIN lists l ON l.id = t.list_id
-         WHERE r.id = ? AND r.task_id = ? AND l.owner_id = ?
-           AND r.enabled = 1 AND t.deleted_at IS NULL AND l.deleted_at IS NULL`,
-        [reminderId, taskId, ownerId],
+        `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, escalate_after_seconds, enabled,
+                created_at, updated_at
+         FROM reminders WHERE id = ? AND task_id = ? AND enabled = 1`,
+        [reminderId, taskId],
     ) as ReminderRow[]
     const row = rows[0]
     if (!row) {
@@ -125,10 +95,10 @@ async function selectOwnedReminder(
 
 export async function listReminders(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
 ): Promise<ReminderDto[]> {
-    await selectOwnedTask(dataSource, ownerId, taskId)
+    await getTaskAccess(dataSource, userId, taskId, 'viewer')
     const rows = await dataSource.query(
         `SELECT id, task_id, anchor, offset_seconds, absolute_at, channels, escalate_after_seconds, enabled,
                 created_at, updated_at
@@ -141,11 +111,11 @@ export async function listReminders(
 
 export async function createReminder(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
     input: CreateReminderInput,
 ): Promise<ReminderDto> {
-    await selectOwnedTask(dataSource, ownerId, taskId)
+    await getTaskAccess(dataSource, userId, taskId, 'editor')
     const absoluteAt = normalizeNullableTimestamp(input.absoluteAt)
     assertAnchor(input.anchor, input.offsetSeconds ?? null, absoluteAt)
     const id = uuidv7()
@@ -172,7 +142,7 @@ export async function createReminder(
         entity: 'reminder',
         entityId: id,
         op: 'create',
-        actorId: ownerId,
+        actorId: userId,
         payload: created,
     })
     await materializeRemindersForTask(dataSource, taskId)
@@ -181,12 +151,13 @@ export async function createReminder(
 
 export async function updateReminder(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
     reminderId: string,
     input: UpdateReminderInput,
 ): Promise<ReminderDto> {
-    const existing = await selectOwnedReminder(dataSource, ownerId, taskId, reminderId)
+    await getTaskAccess(dataSource, userId, taskId, 'editor')
+    const existing = await selectReminderForTask(dataSource, taskId, reminderId)
     const anchor = input.anchor ?? existing.anchor
     const offsetSeconds = input.offsetSeconds === undefined
         ? existing.offset_seconds
@@ -220,7 +191,7 @@ export async function updateReminder(
         entity: 'reminder',
         entityId: reminderId,
         op: 'update',
-        actorId: ownerId,
+        actorId: userId,
         payload: updated,
     })
     await materializeRemindersForTask(dataSource, taskId)
@@ -232,11 +203,12 @@ export async function updateReminder(
  */
 export async function deleteReminder(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     taskId: string,
     reminderId: string,
 ): Promise<void> {
-    const existing = await selectOwnedReminder(dataSource, ownerId, taskId, reminderId)
+    await getTaskAccess(dataSource, userId, taskId, 'editor')
+    const existing = await selectReminderForTask(dataSource, taskId, reminderId)
     await dataSource.query(
         'UPDATE reminders SET enabled = 0, updated_at = ? WHERE id = ?',
         [nowIso(), existing.id],
@@ -245,7 +217,7 @@ export async function deleteReminder(
         entity: 'reminder',
         entityId: reminderId,
         op: 'delete',
-        actorId: ownerId,
+        actorId: userId,
     })
     await materializeRemindersForTask(dataSource, taskId)
 }
@@ -255,7 +227,7 @@ export async function deleteReminder(
  */
 export async function ackReminderFire(
     dataSource: DataSource,
-    ownerId: string,
+    userId: string,
     fireId: string,
 ): Promise<void> {
     const rows = await dataSource.query(
@@ -263,8 +235,8 @@ export async function ackReminderFire(
          FROM reminder_fires f
          JOIN tasks t ON t.id = f.task_id
          JOIN lists l ON l.id = t.list_id
-         WHERE f.id = ? AND l.owner_id = ?`,
-        [fireId, ownerId],
+         WHERE f.id = ? AND ${editorListSql('l')}`,
+        [fireId, ...editorListParams(userId)],
     ) as Array<{ id: string, reminder_id: string, occurrence_at: string, fire_at: string }>
     const fire = rows[0]
     if (!fire) {

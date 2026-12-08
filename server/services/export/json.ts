@@ -5,8 +5,16 @@ import { listLists } from '../lists'
 import { listTags } from '../tags'
 import { listTasks } from '../tasks'
 
-export async function buildJsonExport(dataSource: DataSource, ownerId: string): Promise<ExportPackage> {
-    const { lists, groups } = await listLists(dataSource, ownerId)
+/**
+ * JSON 整包导出。默认只导出本人拥有的列表，保证“导出 → 导入”可闭环；
+ * ICS 等只读副本可传 includeShared 以覆盖共享列表。
+ */
+export async function buildJsonExport(
+    dataSource: DataSource,
+    ownerId: string,
+    options: { includeShared?: boolean } = {},
+): Promise<ExportPackage> {
+    const { lists, groups } = await listLists(dataSource, ownerId, { ownedOnly: options.includeShared !== true })
     const tasks = []
     for (const list of lists) {
         tasks.push(...await listTasks(dataSource, ownerId, list.id))
@@ -53,6 +61,22 @@ export async function importJsonPackage(
     }
     if (listIds.size !== pkg.lists.length) {
         throw createError({ statusCode: 400, statusMessage: '列表 ID 重复' })
+    }
+
+    const incomingListIds = pkg.lists.map((list) => list.id)
+    if (incomingListIds.length > 0) {
+        const placeholders = incomingListIds.map(() => '?').join(', ')
+        const existing: Array<{ id: string, owner_id: string }> = await dataSource.query(
+            `SELECT id, owner_id FROM lists WHERE id IN (${placeholders})`,
+            incomingListIds,
+        )
+        if (existing.some((row) => row.owner_id !== ownerId)) {
+            throw createError({
+                statusCode: 409,
+                statusMessage: '导入包包含他人的共享列表，请重新导出仅含本人列表的备份',
+                data: { code: 'IMPORT_SHARED_LIST' },
+            })
+        }
     }
 
     return dataSource.transaction(async (manager) => {

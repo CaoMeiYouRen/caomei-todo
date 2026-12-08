@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm'
+import { visibleListParams, visibleListSql } from '../lists/access'
 import type { ReminderChannel, ReminderDeliveryDto } from '../../../shared/types/reminders'
 import { sendTestExternal } from '../push/external'
 import { sendTestWebPush } from '../push/webpush'
@@ -49,10 +50,10 @@ export async function listReminderDeliveries(
          FROM reminder_fires f
          JOIN tasks t ON t.id = f.task_id
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ?
+         WHERE ${visibleListSql('l')}
          ORDER BY at DESC
          LIMIT ?`,
-        [userId, limit],
+        [...visibleListParams(userId), limit],
     ) as Array<{
         id: string
         title: string

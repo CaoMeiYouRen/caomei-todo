@@ -3,6 +3,7 @@ import timezone from 'dayjs/plugin/timezone.js'
 import utc from 'dayjs/plugin/utc.js'
 import type { DataSource } from 'typeorm'
 import { addDaysKey } from '../../../shared/utils/dates'
+import { visibleListParams, visibleListSql } from '../lists/access'
 import type {
     MyDaySuggestionDto,
     MyDaySuggestionReason,
@@ -48,11 +49,11 @@ export async function listMyDaySuggestions(
         `SELECT t.id, t.title, t.due_at, t.due_tz, t.importance, t.my_day_on, l.name AS list_name
          FROM tasks t
          JOIN lists l ON l.id = t.list_id
-         WHERE l.owner_id = ? AND t.deleted_at IS NULL AND l.deleted_at IS NULL
+         WHERE ${visibleListSql('l')} AND t.deleted_at IS NULL AND l.deleted_at IS NULL
            AND t.status NOT IN ('done', 'cancelled')
            AND (t.my_day_on IS NULL OR t.my_day_on != ?)
          ORDER BY t.due_at IS NULL, t.due_at ASC, t.sort_order ASC`,
-        [ownerId, today],
+        [...visibleListParams(ownerId), today],
     )
     const yesterday = addDaysKey(today, -1)
     const suggestions: MyDaySuggestionDto[] = []
