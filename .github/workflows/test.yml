@@ -23,6 +23,7 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm run ai:check
+      - run: pnpm run audit:docs:check
       - run: pnpm run lint:check
       - run: pnpm run lint:css:check
       - run: pnpm run lint:md:check

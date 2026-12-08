@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+
+/**
+ * 校验 docs/audits 下的安全审计摘要是否具备最小内容。
+ *
+ * 依据 docs/audits/README.md：结论、audit-depth 与覆盖矩阵、findings（位置 / 期望 / 实际 / 证据 / 修复方向 / 状态）、未覆盖边界与残余风险、证据路径。
+ * 只校验 `YYYY-MM-DD-security-*.md`，历史 UI / 验收记录沿用各自格式。
+ *
+ * 用法：node scripts/check-audit-docs.mjs
+ */
+
+import { readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const SECURITY_DOC_PATTERN = /^\d{4}-\d{2}-\d{2}-security-.+\.md$/
+const FINDINGS_COLUMNS = ['位置', '期望', '实际', '证据', '修复方向', '状态']
+
+function section(content, title) {
+    const pattern = new RegExp(`^##\\s*(?:\\d+\\.\\s*)?${title}.*$`, 'm')
+    const match = pattern.exec(content)
+    if (!match) {
+        return ''
+    }
+    const rest = content.slice(match.index + match[0].length)
+    const end = rest.search(/^##\s/m)
+    return end === -1 ? rest : rest.slice(0, end)
+}
+
+function findingsHeader(content) {
+    const findings = section(content, 'Findings')
+    const header = findings.split('\n').find((line) => line.trim().startsWith('|'))
+    return header ? header.split('|').map((cell) => cell.trim()) : []
+}
+
+const REQUIRED_SECTIONS = [
+    {
+        key: '结论',
+        test: (content) => /\bPass\b|\bReject\b/.test(section(content, '结论')),
+    },
+    { key: 'audit-depth', test: (content) => /audit-depth/i.test(content) },
+    { key: '覆盖矩阵', test: (content) => /覆盖矩阵|检查项/.test(content) },
+    {
+        key: 'findings',
+        test: (content) => {
+            const header = findingsHeader(content)
+            return FINDINGS_COLUMNS.every((column) => header.includes(column))
+        },
+    },
+    { key: '未覆盖边界与残余风险', test: (content) => /未覆盖/.test(content) && /残余风险/.test(content) },
+    { key: '证据路径', test: (content) => /证据路径/.test(content) },
+]
+
+/**
+ * 返回缺失的小节名；空数组表示符合要求。
+ */
+export function checkAuditDoc(content) {
+    return REQUIRED_SECTIONS.filter((item) => !item.test(content)).map((item) => item.key)
+}
+
+/**
+ * 扫描目录并返回错误列表，便于单测复用。
+ */
+export function runAuditDocsCheck(root = projectRoot) {
+    const directory = join(root, 'docs/audits')
+    const errors = []
+    let checked = 0
+    for (const filename of readdirSync(directory).sort()) {
+        if (!SECURITY_DOC_PATTERN.test(filename)) {
+            continue
+        }
+        checked += 1
+        const missing = checkAuditDoc(readFileSync(join(directory, filename), 'utf8'))
+        if (missing.length > 0) {
+            errors.push(`${filename}: 缺少 ${missing.join(' / ')}`)
+        }
+    }
+    return { errors, checked }
+}
+
+function main() {
+    const { errors, checked } = runAuditDocsCheck()
+    if (errors.length > 0) {
+        console.error('审计摘要校验失败：')
+        for (const error of errors) {
+            console.error(`- ${error}`)
+        }
+        process.exitCode = 1
+        return
+    }
+    console.info(`审计摘要校验通过（安全摘要 ${checked} 个）`)
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main()
+}
