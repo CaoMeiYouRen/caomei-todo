@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDataSource } from '../../../server/database'
+import { CreateListSharingSchema1798500000000 } from '../../../server/database/migrations/create-list-sharing-schema'
 
 const tempDirs: string[] = []
 
@@ -27,7 +28,7 @@ describe('createDataSource 迁移', () => {
 
         const tables = (await first.query('SELECT name FROM sqlite_master WHERE type = \'table\''))
             .map((row: { name: string }) => row.name)
-        for (const table of ['list_groups', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires', 'push_subscriptions', 'notification_channels', 'reminder_test_logs', 'agents', 'task_assignments', 'ai_runs', 'task_artifacts', 'mcp_requests', 'audit_log']) {
+        for (const table of ['list_groups', 'lists', 'list_members', 'list_invites', 'tasks', 'task_steps', 'tags', 'task_tags', 'task_occurrences', 'reminders', 'reminder_fires', 'push_subscriptions', 'notification_channels', 'reminder_test_logs', 'agents', 'task_assignments', 'ai_runs', 'task_artifacts', 'mcp_requests', 'audit_log']) {
             expect(tables).toContain(table)
         }
         const firstRuns = await first.query('SELECT name FROM migrations ORDER BY id')
@@ -43,6 +44,74 @@ describe('createDataSource 迁移', () => {
         await second.destroy()
 
         expect(secondRuns).toEqual(firstRuns)
+    })
+
+    it('旧库升级：待执行迁移回填历史列表 owner，重复执行不新增', async () => {
+        const database = await createTempDatabase()
+        const dataSource = createDataSource(`sqlite://${database}`)
+        await dataSource.initialize()
+        await dataSource.query('CREATE TABLE "user" ("id" text PRIMARY KEY NOT NULL)')
+        await dataSource.runMigrations()
+
+        // 模拟“旧库”：共享表尚不存在，迁移记录缺失，但已有历史列表。
+        await dataSource.query('DROP TABLE "list_invites"')
+        await dataSource.query('DROP TABLE "list_members"')
+        await dataSource.query('DELETE FROM migrations WHERE name = ?', ['CreateListSharingSchema1798500000000'])
+        const now = new Date().toISOString()
+        await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-1'])
+        await dataSource.query(
+            'INSERT INTO lists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+            ['list-legacy', 'user-1', '历史列表', now, now],
+        )
+
+        await dataSource.runMigrations()
+        const members: Array<{ role: string }> = await dataSource.query(
+            'SELECT role FROM list_members WHERE list_id = ? AND principal_type = ? AND principal_id = ?',
+            ['list-legacy', 'user', 'user-1'],
+        )
+        expect(members).toHaveLength(1)
+        expect(members[0]?.role).toBe('owner')
+
+        await dataSource.runMigrations()
+        const again: Array<{ role: string }> = await dataSource.query(
+            'SELECT role FROM list_members WHERE list_id = ?',
+            ['list-legacy'],
+        )
+        expect(again).toHaveLength(1)
+        await dataSource.destroy()
+    })
+
+    it('共享迁移 down 后重建仍能回填 owner', async () => {
+        const database = await createTempDatabase()
+        const dataSource = createDataSource(`sqlite://${database}`)
+        await dataSource.initialize()
+        await dataSource.query('CREATE TABLE "user" ("id" text PRIMARY KEY NOT NULL)')
+        await dataSource.runMigrations()
+
+        const now = new Date().toISOString()
+        await dataSource.query('INSERT INTO "user" ("id") VALUES (?)', ['user-1'])
+        await dataSource.query(
+            'INSERT INTO lists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+            ['list-legacy', 'user-1', '历史列表', now, now],
+        )
+
+        const runner = dataSource.createQueryRunner()
+        await runner.connect()
+        const migration = new CreateListSharingSchema1798500000000()
+        await migration.down(runner)
+        const tablesAfterDown = (await runner.query('SELECT name FROM sqlite_master WHERE type = \'table\''))
+            .map((row: { name: string }) => row.name)
+        expect(tablesAfterDown).not.toContain('list_members')
+        expect(tablesAfterDown).not.toContain('list_invites')
+
+        await migration.up(runner)
+        const members: Array<{ role: string }> = await runner.query(
+            'SELECT role FROM list_members WHERE list_id = ?',
+            ['list-legacy'],
+        )
+        expect(members[0]?.role).toBe('owner')
+        await runner.release()
+        await dataSource.destroy()
     })
 
     it('agents 表 token_hash 唯一并提供 owner 索引', async () => {

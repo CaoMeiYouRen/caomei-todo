@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.9 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.10 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -146,7 +146,23 @@ CREATE TABLE list_members (
   principal_id   TEXT NOT NULL,
   role           TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
   created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT,
   PRIMARY KEY (list_id, principal_type, principal_id)
+);
+
+CREATE TABLE list_invites (
+  id         TEXT PRIMARY KEY,
+  list_id    TEXT NOT NULL REFERENCES lists(id),
+  code_hash  TEXT NOT NULL UNIQUE,      -- 邀请码 SHA-256，明文只在创建时返回一次
+  role       TEXT NOT NULL CHECK (role IN ('editor', 'viewer')),
+  created_by TEXT NOT NULL REFERENCES "user"(id),
+  expires_at TEXT,
+  revoked_at TEXT,
+  used_at    TEXT,
+  used_by    TEXT REFERENCES "user"(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE tasks (
@@ -236,6 +252,8 @@ CREATE TABLE attachments (
 - `task_occurrences` 记录"本次完成 / 跳过"，支持把重复任务按 occurrence 处理。
 - `context_snapshot` 与 `acceptance` 是 JSON 文本，由应用层 Zod 校验。
 - `list_members.principal_id` 是多态引用（user / agent），不建外键，由应用层保证一致性。
+- 列表成员软删除：`deleted_at` 保留退出记录，重新加入复用原行；owner 以 `lists.owner_id` 为权威，成员行里的 owner 记录用于展示与回填（见 ADR-029）。
+- 邀请码只授予 editor / viewer，一次性、可撤销、可过期；库内只存 `code_hash`，明文仅在创建响应中返回一次。
 - SQLite 没有原生布尔类型，DDL 中的 `INTEGER` 布尔字段由 TypeORM 统一映射。
 
 ### 5.3 提醒与推送

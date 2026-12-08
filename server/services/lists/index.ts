@@ -4,6 +4,7 @@ import type { CreateListGroupInput, CreateListInput, UpdateListGroupInput, Updat
 import type { ListSortMode, ListsResponse, TodoListGroup, TodoListSummary } from '../../../shared/types/lists'
 import { uuidv7 } from '../../utils/id'
 import { logChange } from '../sync/change-log'
+import { addListOwnerMember } from './permissions'
 
 const DEFAULT_LIST_NAME = '任务'
 const SORT_STEP = 1024
@@ -63,11 +64,13 @@ export async function ensureDefaultList(dataSource: DataSource, ownerId: string)
             return
         }
         const now = nowIso()
+        const listId = uuidv7()
         await manager.query(
             `INSERT INTO lists (id, owner_id, group_id, name, color, icon, sort_order, version, created_at, updated_at, deleted_at)
              VALUES (?, ?, NULL, ?, NULL, NULL, ?, 0, ?, ?, NULL)`,
-            [uuidv7(), ownerId, DEFAULT_LIST_NAME, SORT_STEP, now, now],
+            [listId, ownerId, DEFAULT_LIST_NAME, SORT_STEP, now, now],
         )
+        await addListOwnerMember(manager, listId, ownerId)
     })
 }
 
@@ -169,6 +172,7 @@ export async function createList(dataSource: DataSource, ownerId: string, input:
          VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 0, ?, ?, NULL)`,
         [id, ownerId, input.groupId ?? null, input.name, input.color ?? null, input.icon ?? null, sortOrder, now, now],
     )
+    await addListOwnerMember(dataSource, id, ownerId)
     const created = await getList(dataSource, ownerId, id)
     await logChange(dataSource, {
         entity: 'list',

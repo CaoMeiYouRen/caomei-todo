@@ -4,6 +4,22 @@
 
 export type ListSortMode = 'manual' | 'due' | 'importance' | 'alpha' | 'created'
 
+/** 列表级角色：owner 由 lists.owner_id 决定，不可转让；editor 可写，viewer 只读。 */
+export type ListRole = 'owner' | 'editor' | 'viewer'
+
+/** 可授予共享成员的角色；owner 只能由列表创建者持有。 */
+export type ListShareRole = Exclude<ListRole, 'owner'>
+
+export interface ListInviteDto {
+    id: string
+    role: ListShareRole
+    createdBy: string
+    expiresAt: string | null
+    revokedAt: string | null
+    usedAt: string | null
+    createdAt: string
+}
+
 export interface TodoListGroup {
     id: string
     name: string

@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v1.8 │ 日期：2026-12-07 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.9 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -35,6 +35,7 @@
 | ADR-026 | 任务指派记录独立成表，attempt 历史保留快照 | 已采纳 |
 | ADR-027 | MCP 写操作幂等以 `mcp_requests` 唯一键去重 | 已采纳 |
 | ADR-028 | 预算语义与参考单价表 | 已采纳（用户裁定） |
+| ADR-029 | 列表成员多态 + 软删除；邀请码只存哈希 | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -234,6 +235,13 @@
 - **后果**：默认表只作参考，生产应按实际账单覆盖；未知模型必须配置，不能静默按 0 计费。月度汇总按 `started_at` 的 UTC 自然月统计。
 - **复核点**：接入多 provider 或需要按模型路由时，再扩展单价表结构与计费规则。
 
+### ADR-029 列表成员多态 + 软删除；邀请码只存哈希
+
+- **背景**：M5 需要列表级三档权限与邀请码。架构 §5.2 已预留多态 `list_members`，但没有定义成员移除、邀请语义与凭据存储方式。
+- **决策**：`list_members` 沿用 `(list_id, principal_type, principal_id)` 复合主键，补 `updated_at` / `deleted_at`；owner 以 `lists.owner_id` 为权威，迁移回填 owner 成员行，新建列表同时写成员行。邀请只能授予 editor / viewer，一次性、可撤销、可过期；数据库只存邀请码 SHA-256，明文仅在创建时返回一次。
+- **后果**：成员移除保留记录、重新加入复用原行，便于审计；邀请码以 72 位随机熵 + 哈希存储，泄露风险可控。owner 转让与 agent 作为列表成员尚未实现。
+- **复核点**：需要成员变更历史、owner 转让，或 agent 直接加入列表成员时再扩展。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -312,3 +320,4 @@
 | 2026-12-07 | v1.6 | 新增 ADR-026 任务指派记录独立成表 |
 | 2026-12-07 | v1.7 | 新增 ADR-027 MCP 写操作幂等表 |
 | 2026-12-07 | v1.8 | 新增 ADR-028 预算语义与参考单价表 |
+| 2026-12-08 | v1.9 | 新增 ADR-029 列表成员多态 + 软删除、邀请码哈希存储 |

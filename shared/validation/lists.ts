@@ -53,3 +53,23 @@ export type CreateListInput = z.infer<typeof createListSchema>
 export type UpdateListInput = z.infer<typeof updateListSchema>
 export type CreateListGroupInput = z.infer<typeof createListGroupSchema>
 export type UpdateListGroupInput = z.infer<typeof updateListGroupSchema>
+
+/** 邀请有效期上限；与 service 校验共用一处。 */
+export const INVITE_TTL_MAX_HOURS = 720
+
+/** 邀请只能授予 editor / viewer；owner 固定为列表创建者。 */
+export const createListInviteSchema = z.object({
+    role: z.enum(['editor', 'viewer']),
+    ttlHours: z.number()
+        .int('有效期必须为整数小时')
+        .min(1, '有效期至少 1 小时')
+        .max(INVITE_TTL_MAX_HOURS, `有效期最多 ${INVITE_TTL_MAX_HOURS} 小时`)
+        .optional(),
+})
+
+export const redeemListInviteSchema = z.object({
+    code: z.string().trim().min(1, '邀请码不能为空').max(128, '邀请码过长'),
+})
+
+export type CreateListInviteInput = z.infer<typeof createListInviteSchema>
+export type RedeemListInviteInput = z.infer<typeof redeemListInviteSchema>

@@ -55,7 +55,7 @@ export async function recordAudit(
     )
 }
 
-async function safeRecord(
+export async function safeRecord(
     dataSource: DataSource,
     input: Parameters<typeof recordAudit>[1],
 ): Promise<void> {
