@@ -338,6 +338,8 @@
 
             <ReminderCard :task-id="taskId" />
 
+            <TaskAttachments :task-id="taskId" />
+
             <section class="task-detail__section">
                 <h3>计划</h3>
                 <dl class="task-detail__meta">

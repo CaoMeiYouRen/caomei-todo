@@ -128,8 +128,84 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await detailPage.getByText('共享任务').click()
     await expect(detailPage.getByText('指派给')).toBeVisible()
     await expect(detailPage.getByText('已指派').first()).toBeVisible()
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+    await detailPage.locator('.attachments__input').setInputFiles({ name: '界面证明.png', mimeType: 'image/png', buffer: png })
+    await expect(detailPage.getByText('界面证明.png')).toBeVisible()
+    await expect(detailPage.locator('.attachments__thumb img').first()).toBeVisible()
+
+    const previewButton = detailPage.getByRole('button', { name: '预览 界面证明.png' })
+    await previewButton.click()
+    await expect(detailPage.getByRole('dialog').locator('img')).toBeVisible()
+    await detailPage.keyboard.press('Escape')
+    await expect(detailPage.getByRole('dialog')).toBeHidden()
+    await expect(previewButton).toBeFocused()
+
+    const downloadPromise = detailPage.waitForEvent('download')
+    await detailPage.getByRole('link', { name: '下载 界面证明.png' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toBe('界面证明.png')
+
+    let uploadRequests = 0
+    detailPage.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().includes('/attachments')) {
+            uploadRequests += 1
+        }
+    })
+    await detailPage.locator('.attachments__input').setInputFiles({
+        name: '超大.png',
+        mimeType: 'image/png',
+        buffer: Buffer.alloc(21 * 1024 * 1024),
+    })
+    await expect(detailPage.getByText('单个附件不能超过 20MB')).toBeVisible()
+    expect(uploadRequests).toBe(0)
+
+    await detailPage.locator('.attachments__input').setInputFiles({
+        name: '脚本.html',
+        mimeType: 'text/html',
+        buffer: Buffer.from('<script>'),
+    })
+    await expect(detailPage.getByText('不支持的文件类型')).toBeVisible()
+    expect(uploadRequests).toBe(1)
+
+    await detailPage.route('**/api/tasks/*/attachments', async (route) => {
+        if (route.request().method() === 'POST') {
+            await new Promise((resolve) => setTimeout(resolve, 400))
+            await route.fulfill({
+                status: 500,
+                contentType: 'application/json',
+                body: JSON.stringify({ statusMessage: '上传失败' }),
+            })
+            return
+        }
+        await route.continue()
+    })
+    await detailPage.locator('.attachments__input').setInputFiles({ name: '失败.png', mimeType: 'image/png', buffer: png })
+    await expect(detailPage.getByText(/正在上传/)).toBeVisible()
+    await expect(detailPage.getByText('上传失败', { exact: true })).toBeVisible()
+    await detailPage.unroute('**/api/tasks/*/attachments')
+
     await detailPage.screenshot({ path: `${screenshotDir}/assignee-1440-light.png` })
     await detailPage.close()
+
+    const attachPage = await member.newPage()
+    await attachPage.goto(`/tasks/${task.id}`)
+    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const) {
+        await attachPage.setViewportSize({ width, height })
+        for (const scheme of ['light', 'dark'] as const) {
+            await attachPage.emulateMedia({ colorScheme: scheme })
+            await attachPage.getByRole('heading', { name: '附件' }).scrollIntoViewIfNeeded()
+            expect(await attachPage.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+                .toBeLessThanOrEqual(1)
+            await attachPage.screenshot({ path: `${screenshotDir}/attachments-${width}-${scheme}.png` })
+        }
+    }
+    await attachPage.setViewportSize({ width: 390, height: 844 })
+    await attachPage.emulateMedia({ colorScheme: 'light' })
+    await attachPage.locator('.attachments__item').filter({ hasText: '界面证明.png' }).getByRole('button', { name: '删除' }).click()
+    await attachPage.getByRole('dialog').getByRole('button', { name: '删除', exact: true }).click()
+    await expect(attachPage.getByText('界面证明.png')).toHaveCount(0)
+    await expect(attachPage.locator('.attachments__input')).toBeFocused()
+    await attachPage.close()
 
     // 真实离线队列：成员离线改任务 → owner 移除成员 → 恢复在线后推送被拒并提示。
     const memberPage = await member.newPage()
