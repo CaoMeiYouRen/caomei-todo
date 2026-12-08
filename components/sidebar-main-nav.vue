@@ -1,5 +1,5 @@
 <template>
-    <nav class="main-nav" aria-label="智能清单">
+    <nav class="main-nav" :aria-label="t('smart.aria')">
         <NuxtLink
             v-for="item in smartItems"
             :key="item.to"

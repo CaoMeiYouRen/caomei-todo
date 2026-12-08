@@ -216,7 +216,6 @@ import type { SmartListKey, SmartTaskDto } from '~~/shared/types/smart-lists'
 import type { MyDaySuggestionDto, MyDaySuggestionResponse } from '~~/shared/types/suggestions'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput } from '~~/shared/validation/tasks'
-import { MY_DAY_SUGGESTION_LABELS } from '~~/shared/types/suggestions'
 import {
     addDaysKey,
     currentTimeZone,
@@ -259,7 +258,12 @@ const isDesktop = ref(false)
 const addRow = ref<{ focus: () => void } | null>(null)
 
 const requestFetch = useRequestFetch()
-const suggestionLabels = MY_DAY_SUGGESTION_LABELS
+const suggestionLabels = computed<Record<string, string>>(() => ({
+    overdue: t('smart.overdue'),
+    'due-today': t('smart.today'),
+    important: t('smart.important.title'),
+    yesterday: t('smart.yesterday'),
+}))
 const suggestions = ref<MyDaySuggestionDto[]>([])
 const ignoredIds = ref<string[]>([])
 const suggestionsReady = ref(false)

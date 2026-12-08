@@ -1,6 +1,6 @@
 <template>
-    <section class="reminder-card" aria-label="提醒">
-        <h3>提醒</h3>
+    <section class="reminder-card" :aria-label="t('reminders.title')">
+        <h3>{{ t('reminders.title') }}</h3>
         <ul v-if="reminders.length" class="reminder-list">
             <li
                 v-for="reminder in reminders"
@@ -21,58 +21,58 @@
                         class="reminder-action"
                         @click="editReminder(reminder)"
                     >
-                        编辑
+                        {{ t('reminders.edit') }}
                     </button>
                     <button
                         type="button"
                         class="reminder-action reminder-action--danger"
                         @click="removeReminder(reminder.id)"
                     >
-                        删除
+                        {{ t('reminders.delete') }}
                     </button>
                 </div>
             </li>
         </ul>
         <p v-else class="reminder-empty">
-            还没有提醒
+            {{ t('reminders.empty') }}
         </p>
 
         <form class="reminder-form" @submit.prevent="saveReminder">
             <div class="reminder-form__grid">
                 <label class="reminder-field">
-                    <span>类型</span>
+                    <span>{{ t('reminders.type') }}</span>
                     <CaomeiSelect
                         v-model="anchor"
                         :options="anchorOptions"
-                        aria-label="提醒类型"
+                        :aria-label="t('reminders.typeAria')"
                     />
                 </label>
                 <label v-if="anchor !== 'absolute'" class="reminder-field">
-                    <span>提前（分钟）</span>
+                    <span>{{ t('reminders.offset') }}</span>
                     <CaomeiInputNumber
                         v-model="offsetMinutesValue"
                         :min="0"
                         :max="525600"
                         :step="1"
                         :use-grouping="false"
-                        aria-label="提前分钟数"
+                        :aria-label="t('reminders.offsetAria')"
                     />
                 </label>
                 <label v-else class="reminder-field">
-                    <span>时间</span>
+                    <span>{{ t('reminders.time') }}</span>
                     <CaomeiDatePicker
                         v-model="absoluteDate"
                         selection-mode="single"
                         show-time
                         hour-format="24"
-                        placeholder="选择提醒时间"
-                        aria-label="提醒时间"
+                        :placeholder="t('reminders.timePlaceholder')"
+                        :aria-label="t('reminders.timeAria')"
                     />
                 </label>
             </div>
 
             <fieldset class="reminder-channels">
-                <legend>通道</legend>
+                <legend>{{ t('reminders.channels') }}</legend>
                 <CaomeiCheckbox
                     v-for="channel in channelOptions"
                     :key="channel.value"
@@ -97,7 +97,7 @@
                     variant="primary"
                     :loading="saving"
                 >
-                    {{ editingId ? '保存修改' : '添加提醒' }}
+                    {{ editingId ? t('reminders.saveEdit') : t('reminders.add') }}
                 </CaomeiButton>
                 <CaomeiButton
                     v-if="editingId"
@@ -105,7 +105,7 @@
                     variant="ghost"
                     @click="resetForm"
                 >
-                    取消
+                    {{ t('reminders.cancel') }}
                 </CaomeiButton>
             </div>
         </form>
@@ -113,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { ReminderAnchor, ReminderChannel, ReminderDto } from '~~/shared/types/reminders'
 import { channelDefinitions } from '~~/shared/channels/registry'
 
@@ -137,42 +138,60 @@ const offsetMinutesValue = computed({
     },
 })
 
-const anchorOptions: Array<{ label: string, value: ReminderAnchor }> = [
-    { label: '到期前', value: 'due' },
-    { label: '计划开始前', value: 'scheduled_start' },
-    { label: '绝对时间', value: 'absolute' },
-]
+const anchorOptions = computed<Array<{ label: string, value: ReminderAnchor }>>(() => [
+    { label: t('reminders.anchorDue'), value: 'due' },
+    { label: t('reminders.anchorScheduled'), value: 'scheduled_start' },
+    { label: t('reminders.anchorAbsolute'), value: 'absolute' },
+])
 
-const channelOptions: Array<{ label: string, value: ReminderChannel }> = [
-    { label: '浏览器推送', value: 'webpush' },
+const CHANNEL_LABEL_KEYS: Partial<Record<ReminderChannel, string>> = {
+    webpush: 'reminders.webpush',
+    feishu: 'notify.channel.feishu',
+    dingtalk: 'notify.channel.dingtalk',
+    'wechat-app': 'notify.channel.wechatApp',
+    'wechat-robot': 'notify.channel.wechatRobot',
+    serverchan: 'notify.channel.serverchan',
+    'serverchan-turbo': 'notify.channel.serverchanTurbo',
+    email: 'notify.channel.email',
+    qmsg: 'notify.channel.qmsg',
+    xizhi: 'notify.channel.xizhi',
+}
+
+const baseChannelOptions: Array<{ label: string, value: ReminderChannel }> = [
+    { label: t('reminders.webpush'), value: 'webpush' },
     ...channelDefinitions.map((definition) => ({
         label: definition.label,
         value: definition.kind,
     })),
 ]
 
-const channelLabels = new Map<ReminderChannel, string>(channelOptions.map((channel) => [channel.value, channel.label]))
+const channelOptions = computed(() => baseChannelOptions.map((channel) => ({
+    ...channel,
+    label: CHANNEL_LABEL_KEYS[channel.value] ? t(CHANNEL_LABEL_KEYS[channel.value]!) : channel.label,
+})))
+const channelLabels = computed(() => new Map<ReminderChannel, string>(channelOptions.value.map((channel) => [channel.value, channel.label])))
 
 function reminderLabel(reminder: ReminderDto): string {
     if (reminder.anchor === 'absolute') {
         return reminder.absoluteAt
-            ? `绝对时间 ${formatDateTime(reminder.absoluteAt)}`
-            : '绝对时间'
+            ? t('reminders.absoluteAt', { time: formatDateTime(reminder.absoluteAt) })
+            : t('reminders.absolute')
     }
     const minutes = Math.round(Math.abs(reminder.offsetSeconds ?? 0) / 60)
-    const prefix = reminder.anchor === 'due' ? '到期前' : '计划开始前'
-    return minutes === 0 ? (reminder.anchor === 'due' ? '到期时' : '计划开始时') : `${prefix} ${minutes} 分钟`
+    const prefix = reminder.anchor === 'due' ? t('reminders.anchorDue') : t('reminders.anchorScheduled')
+    return minutes === 0
+        ? (reminder.anchor === 'due' ? t('reminders.dueAt') : t('reminders.startAt'))
+        : t('reminders.minutes', { prefix, minutes })
 }
 
 function channelsLabel(channels: ReminderDto['channels']): string {
-    return channels.map((channel) => channelLabels.get(channel) ?? channel).join(' → ')
+    return channels.map((channel) => channelLabels.value.get(channel) ?? channel).join(' → ')
 }
 
+const { dateTime } = useAppDate()
+
 function formatDateTime(value: string): string {
-    return new Intl.DateTimeFormat('zh-CN', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    }).format(new Date(value))
+    return dateTime(value)
 }
 
 async function load(): Promise<void> {
@@ -206,11 +225,11 @@ async function saveReminder(): Promise<void> {
         return
     }
     if (selectedChannels.value.length === 0) {
-        error.value = '至少选择一个通道'
+        error.value = t('reminders.noChannel')
         return
     }
     if (anchor.value === 'absolute' && !absoluteDate.value) {
-        error.value = '请选择提醒时间'
+        error.value = t('reminders.chooseTime')
         return
     }
     saving.value = true

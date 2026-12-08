@@ -12,7 +12,7 @@
             v-if="selectable"
             type="button"
             class="task-item__select"
-            :aria-label="selected ? '取消选择任务' : '选择任务'"
+            :aria-label="selected ? t('tasks.unselectTask') : t('tasks.selectTask')"
             :aria-pressed="selected"
             @click="emit('select')"
         >
@@ -40,7 +40,7 @@
             v-if="draggable && !selectable"
             type="button"
             class="drag-handle task-item__drag"
-            aria-label="拖动排序"
+            :aria-label="t('tasks.dragSort')"
             tabindex="-1"
         >
             <svg
@@ -63,7 +63,7 @@
             v-if="!selectable && !readonly"
             type="button"
             class="task-item__check"
-            :aria-label="completed ? '标记为未完成' : '完成任务'"
+            :aria-label="completed ? t('tasks.markIncomplete') : t('tasks.complete')"
             :aria-pressed="completed"
             @click="emit('toggle')"
         >
@@ -96,7 +96,7 @@
             <span class="task-item__title">{{ task.title }}</span>
             <span v-if="stepsLabel || dueLabel || hasNotes || listName || task.tags.length || task.rrule || task.assigneeType === 'user'" class="task-item__meta">
                 <span v-if="listName" class="task-item__list">{{ listName }}</span>
-                <span v-if="task.assigneeType === 'user'" class="task-item__assignee">已指派</span>
+                <span v-if="task.assigneeType === 'user'" class="task-item__assignee">{{ t('tasks.assigned') }}</span>
                 <span
                     v-for="tag in task.tags.slice(0, 2)"
                     :key="tag.id"
@@ -129,12 +129,12 @@
                 <span
                     v-if="task.rrule"
                     class="task-item__repeat"
-                    aria-label="重复任务"
+                    :aria-label="t('tasks.repeatBadge')"
                 >↻</span>
                 <span
                     v-if="hasNotes"
                     class="task-item__note"
-                    aria-label="有备注"
+                    :aria-label="t('tasks.hasNotes')"
                 >
                     <svg
                         viewBox="0 0 24 24"
@@ -159,7 +159,7 @@
             type="button"
             class="task-item__star"
             :class="{'task-item__star--active': task.importance > 0}"
-            :aria-label="task.importance > 0 ? '取消重要' : '标为重要'"
+            :aria-label="task.importance > 0 ? t('tasks.unstar') : t('tasks.star')"
             :aria-pressed="task.importance > 0"
             @click="emit('toggle-important')"
         >
@@ -182,8 +182,10 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { TaskDto } from '~~/shared/types/tasks'
-import { formatDueLabel, isOverdue } from '~~/shared/utils/dates'
+import { isOverdue } from '~~/shared/utils/dates'
+import { useAppDate } from '~/composables/use-app-date'
 
 const props = defineProps<{
     task: TaskDto
@@ -204,7 +206,8 @@ const emit = defineEmits<{
 const completed = computed(() => props.task.status === 'done')
 const stepsDone = computed(() => props.task.steps.filter((step) => step.done).length)
 const stepsLabel = computed(() => props.task.steps.length ? `${stepsDone.value}/${props.task.steps.length}` : '')
-const dueLabel = computed(() => formatDueLabel(props.task.dueAt))
+const { dueLabel: formatDue } = useAppDate()
+const dueLabel = computed(() => formatDue(props.task.dueAt))
 const overdue = computed(() => isOverdue(props.task.dueAt) && !completed.value)
 const hasNotes = computed(() => Boolean(props.task.notes?.trim()))
 </script>

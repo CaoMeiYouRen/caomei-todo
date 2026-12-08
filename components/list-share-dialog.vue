@@ -1,7 +1,7 @@
 <template>
     <CaomeiDialog
         :open="open"
-        title="共享列表"
+        :title="t('share.title')"
         size="md"
         @update:open="emit('update:open', $event)"
     >
@@ -16,10 +16,10 @@
 
             <section class="list-share__section" aria-labelledby="list-share-members">
                 <h2 id="list-share-members" class="list-share__title">
-                    成员
+                    {{ t('share.members') }}
                 </h2>
                 <p v-if="loadingMembers" class="list-share__hint">
-                    正在加载成员…
+                    {{ t('share.loadingMembers') }}
                 </p>
                 <ul v-else class="list-share__members">
                     <li
@@ -29,9 +29,9 @@
                     >
                         <div class="list-share__member-text">
                             <strong>{{ member.name || member.email || member.userId }}</strong>
-                            <span>{{ member.email || '未提供邮箱' }}</span>
+                            <span>{{ member.email || t('share.noEmail') }}</span>
                         </div>
-                        <span v-if="member.role === 'owner'" class="list-share__role">拥有者</span>
+                        <span v-if="member.role === 'owner'" class="list-share__role">{{ t('share.roleOwner') }}</span>
                         <template v-else>
                             <CaomeiSelect
                                 v-if="isOwner"
@@ -48,7 +48,7 @@
                                 tone="danger"
                                 @click="removeMember(member)"
                             >
-                                移除
+                                {{ t('share.remove') }}
                             </CaomeiButton>
                         </template>
                     </li>
@@ -60,13 +60,13 @@
                 aria-labelledby="list-share-activity"
             >
                 <h2 id="list-share-activity" class="list-share__title">
-                    最近活动
+                    {{ t('share.activity') }}
                 </h2>
                 <p v-if="activityLoading && activities.length === 0" class="list-share__hint">
-                    正在加载活动…
+                    {{ t('share.loadingActivity') }}
                 </p>
                 <p v-else-if="activities.length === 0" class="list-share__hint">
-                    还没有共享活动。
+                    {{ t('share.noActivity') }}
                 </p>
                 <ul v-else class="list-share__activities">
                     <li
@@ -75,7 +75,7 @@
                         class="list-share__activity"
                     >
                         <span class="list-share__activity-text">
-                            <strong>{{ item.actorName || '成员' }}</strong>
+                            <strong>{{ item.actorName || t('share.memberFallback') }}</strong>
                             {{ activityLabel(item.action) }}
                         </span>
                         <time class="list-share__activity-time" :datetime="item.at">{{ activityTime(item.at) }}</time>
@@ -88,7 +88,7 @@
                     :loading="activityLoading"
                     @click="loadMoreActivity"
                 >
-                    加载更多
+                    {{ t('share.loadMore') }}
                 </CaomeiButton>
             </section>
 
@@ -98,11 +98,11 @@
                 aria-labelledby="list-share-invites"
             >
                 <h2 id="list-share-invites" class="list-share__title">
-                    邀请码
+                    {{ t('share.invites') }}
                 </h2>
                 <div class="list-share__invite-form">
                     <label class="list-share__field">
-                        <span>角色</span>
+                        <span>{{ t('share.role') }}</span>
                         <CaomeiSelect v-model="inviteRole" :options="roleOptions" />
                     </label>
                     <CaomeiButton
@@ -110,7 +110,7 @@
                         :loading="creating"
                         @click="createInvite"
                     >
-                        生成邀请码
+                        {{ t('share.createInvite') }}
                     </CaomeiButton>
                 </div>
                 <p
@@ -118,17 +118,17 @@
                     class="list-share__code"
                     role="status"
                 >
-                    邀请码：<code>{{ createdCode }}</code>
+                    {{ t('share.inviteCode') }}<code>{{ createdCode }}</code>
                     <CaomeiButton
                         size="sm"
                         variant="ghost"
                         @click="copyCode"
                     >
-                        复制
+                        {{ t('share.copy') }}
                     </CaomeiButton>
                 </p>
                 <p class="list-share__hint">
-                    邀请码一次性使用，可撤销；明文只在生成时显示一次。
+                    {{ t('share.inviteHint') }}
                 </p>
 
                 <ul v-if="invites.length" class="list-share__invites">
@@ -145,7 +145,7 @@
                             variant="ghost"
                             @click="revokeInvite(invite)"
                         >
-                            撤销
+                            {{ t('share.revoke') }}
                         </CaomeiButton>
                     </li>
                 </ul>
@@ -155,6 +155,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { ListActivityDto, ListInviteDto, ListMemberDto, ListRole, ListShareRole, TodoListSummary } from '~~/shared/types/lists'
 
 const props = defineProps<{
@@ -180,35 +181,37 @@ const createdCode = ref('')
 
 const isOwner = computed(() => props.list.role === 'owner')
 const roleOptions = [
-    { label: '可编辑', value: 'editor' },
-    { label: '只读', value: 'viewer' },
+    { label: t('share.roleEditor'), value: 'editor' },
+    { label: t('share.roleViewer'), value: 'viewer' },
 ]
 
 function roleLabel(role: ListRole): string {
     if (role === 'owner') {
-        return '拥有者'
+        return t('share.roleOwner')
     }
-    return role === 'editor' ? '可编辑' : '只读'
+    return role === 'editor' ? t('share.roleEditor') : t('share.roleViewer')
 }
 
 const ACTIVITY_PAGE = 20
 
 function activityLabel(action: string): string {
     const labels: Record<string, string> = {
-        task_create: '创建了任务',
-        task_complete: '完成了任务',
-        task_delete: '删除了任务',
-        list_member_update: '调整了成员角色',
-        list_member_remove: '移除了成员',
-        list_invite_create: '生成了邀请码',
-        list_invite_revoke: '撤销了邀请码',
-        list_invite_redeem: '加入了列表',
+        task_create: t('share.actionCreate'),
+        task_complete: t('share.actionComplete'),
+        task_delete: t('share.actionDelete'),
+        list_member_update: t('share.actionRole'),
+        list_member_remove: t('share.actionRemove'),
+        list_invite_create: t('share.actionInviteCreate'),
+        list_invite_revoke: t('share.actionInviteRevoke'),
+        list_invite_redeem: t('share.actionJoin'),
     }
     return labels[action] ?? action
 }
 
+const { dateTime } = useAppDate()
+
 function activityTime(at: string): string {
-    return new Date(at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+    return dateTime(at)
 }
 
 async function loadActivity(offset = 0): Promise<void> {
@@ -223,7 +226,7 @@ async function loadActivity(offset = 0): Promise<void> {
         activityOffset.value = offset + page.length
         activityHasMore.value = page.length === ACTIVITY_PAGE
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '加载活动失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.loadActivityFailed')
     } finally {
         activityLoading.value = false
     }
@@ -235,15 +238,15 @@ function loadMoreActivity(): void {
 
 function inviteStatus(invite: ListInviteDto): string {
     if (invite.usedAt) {
-        return '已使用'
+        return t('share.used')
     }
     if (invite.revokedAt) {
-        return '已撤销'
+        return t('share.revoked')
     }
     if (invite.expiresAt && invite.expiresAt <= new Date().toISOString()) {
-        return '已过期'
+        return t('share.expired')
     }
-    return '未使用'
+    return t('share.unused')
 }
 
 async function load(): Promise<void> {
@@ -259,7 +262,7 @@ async function load(): Promise<void> {
             : []
         await loadActivity(0)
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '加载共享信息失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.loadFailed')
     } finally {
         loadingMembers.value = false
     }
@@ -277,7 +280,7 @@ async function changeRole(member: ListMemberDto, role: string): Promise<void> {
         })
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '更新角色失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.updateFailed')
     }
 }
 
@@ -287,7 +290,7 @@ async function removeMember(member: ListMemberDto): Promise<void> {
         await $fetch(`/api/lists/${props.list.id}/members/${member.userId}`, { method: 'DELETE' })
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '移除成员失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.removeFailed')
     }
 }
 
@@ -302,7 +305,7 @@ async function createInvite(): Promise<void> {
         createdCode.value = result.code
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '创建邀请码失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.createInviteFailed')
     } finally {
         creating.value = false
     }
@@ -314,7 +317,7 @@ async function revokeInvite(invite: ListInviteDto): Promise<void> {
         await $fetch(`/api/lists/${props.list.id}/invites/${invite.id}`, { method: 'DELETE' })
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '撤销邀请码失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.revokeFailed')
     }
 }
 

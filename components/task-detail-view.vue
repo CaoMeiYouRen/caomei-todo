@@ -1,14 +1,14 @@
 <template>
-    <aside class="task-detail" aria-label="任务详情">
+    <aside class="task-detail" :aria-label="t('tasks.detail')">
         <div v-if="!standalone" class="task-detail__head">
             <h2 class="task-detail__head-title">
-                {{ task?.title || '任务详情' }}
+                {{ task?.title || t('tasks.detail') }}
             </h2>
             <button
                 v-if="!standalone"
                 type="button"
                 class="task-detail__icon-button"
-                aria-label="关闭详情"
+                :aria-label="t('tasks.closeAria')"
                 @click="emit('close')"
             >
                 <svg
@@ -29,7 +29,7 @@
         </div>
 
         <p v-if="loading && !task" class="task-detail__state">
-            正在加载任务…
+            {{ t('tasks.loading') }}
         </p>
         <div
             v-else-if="error"
@@ -42,7 +42,7 @@
                 variant="secondary"
                 @click="load"
             >
-                重试
+                {{ t('tasks.retry') }}
             </CaomeiButton>
         </div>
 
@@ -52,7 +52,7 @@
                     type="button"
                     class="task-detail__check"
                     :class="{'task-detail__check--done': task.status === 'done'}"
-                    :aria-label="task.status === 'done' ? '标记为未完成' : '完成任务'"
+                    :aria-label="task.status === 'done' ? t('tasks.markIncomplete') : t('tasks.complete')"
                     :aria-pressed="task.status === 'done'"
                     @click="toggleDone"
                 >
@@ -79,7 +79,7 @@
                     class="task-detail__title-input"
                     type="text"
                     maxlength="500"
-                    aria-label="任务标题"
+                    :aria-label="t('tasks.titleAria')"
                     @blur="saveTitle"
                     @keydown.enter.prevent="saveTitle"
                 >
@@ -88,7 +88,7 @@
                     type="button"
                     class="task-detail__star"
                     :class="{'task-detail__star--active': task.importance > 0}"
-                    :aria-label="task.importance > 0 ? '取消重要' : '标为重要'"
+                    :aria-label="task.importance > 0 ? t('tasks.unstar') : t('tasks.star')"
                     :aria-pressed="task.importance > 0"
                     @click="toggleStar"
                 >
@@ -112,7 +112,7 @@
             <div
                 class="task-detail__quick"
                 role="group"
-                aria-label="快捷操作"
+                :aria-label="t('tasks.quickActions')"
             >
                 <button
                     type="button"
@@ -120,7 +120,7 @@
                     @click="toggleMyDay"
                 >
                     <span aria-hidden="true">☀</span>
-                    {{ task.myDayOn ? '移出我的一天' : '加入我的一天' }}
+                    {{ task.myDayOn ? t('tasks.removeMyDay') : t('tasks.addMyDay') }}
                 </button>
                 <button
                     type="button"
@@ -128,7 +128,7 @@
                     @click="setDueToday"
                 >
                     <span aria-hidden="true">📅</span>
-                    今天到期
+                    {{ t('tasks.dueToday') }}
                 </button>
                 <button
                     type="button"
@@ -136,7 +136,7 @@
                     @click="setDueTomorrow"
                 >
                     <span aria-hidden="true">📅</span>
-                    明天到期
+                    {{ t('tasks.dueTomorrow') }}
                 </button>
                 <button
                     v-if="task.dueAt"
@@ -145,7 +145,7 @@
                     @click="clearDue"
                 >
                     <span aria-hidden="true">✕</span>
-                    清除到期
+                    {{ t('tasks.clearDue') }}
                 </button>
                 <button
                     type="button"
@@ -153,7 +153,7 @@
                     @click="focusNotes"
                 >
                     <span aria-hidden="true">📝</span>
-                    备注
+                    {{ t('tasks.notes') }}
                 </button>
                 <label class="quick-repeat">
                     <span aria-hidden="true">↻</span>
@@ -169,7 +169,7 @@
                     class="quick-action"
                     @click="skipCurrent"
                 >
-                    跳过本次
+                    {{ t('tasks.skipOccurrence') }}
                 </button>
             </div>
 
@@ -182,7 +182,7 @@
             </p>
 
             <section class="task-detail__section">
-                <h3>步骤 <span>{{ stepProgress }}</span></h3>
+                <h3>{{ t('tasks.steps') }} <span>{{ stepProgress }}</span></h3>
                 <ul v-if="task.steps.length" class="step-list">
                     <li
                         v-for="step in task.steps"
@@ -193,7 +193,7 @@
                             type="button"
                             class="step-item__check"
                             :class="{'step-item__check--done': step.done}"
-                            :aria-label="step.done ? '标记步骤未完成' : '完成步骤'"
+                            :aria-label="step.done ? t('tasks.markStepUndone') : t('tasks.completeStep')"
                             :aria-pressed="step.done"
                             @click="toggleStep(step.id, !step.done)"
                         >
@@ -219,13 +219,13 @@
                             :class="{'step-item__title--done': step.done}"
                             :value="step.title"
                             maxlength="500"
-                            aria-label="步骤内容"
+                            :aria-label="t('tasks.stepContent')"
                             @change="renameStep(step.id, $event)"
                         >
                         <button
                             type="button"
                             class="step-item__delete"
-                            aria-label="删除步骤"
+                            :aria-label="t('tasks.deleteStep')"
                             @click="removeTaskStep(step.id)"
                         >
                             ×
@@ -238,8 +238,8 @@
                         class="step-add__input"
                         type="text"
                         maxlength="500"
-                        placeholder="添加步骤"
-                        aria-label="新步骤"
+                        :placeholder="t('tasks.addStepPlaceholder')"
+                        :aria-label="t('tasks.newStep')"
                     >
                     <CaomeiButton
                         type="submit"
@@ -248,13 +248,13 @@
                         :disabled="!stepDraft.trim()"
                         :loading="addingStep"
                     >
-                        添加
+                        {{ t('tasks.add') }}
                     </CaomeiButton>
                 </form>
             </section>
 
             <section class="task-detail__section">
-                <h3>标签</h3>
+                <h3>{{ t('tasks.tags') }}</h3>
                 <div class="tag-list">
                     <span
                         v-for="tag in task.tags"
@@ -270,13 +270,13 @@
                         <button
                             type="button"
                             class="tag-chip__remove"
-                            :aria-label="`移除标签 ${tag.name}`"
+                            :aria-label="t('tasks.removeTag', {name: tag.name})"
                             @click="removeTag(tag.id)"
                         >
                             ×
                         </button>
                     </span>
-                    <span v-if="!task.tags.length" class="tag-list__empty">还没有标签</span>
+                    <span v-if="!task.tags.length" class="tag-list__empty">{{ t('tasks.noTags') }}</span>
                 </div>
                 <form class="tag-add" @submit.prevent="submitTag">
                     <input
@@ -284,8 +284,8 @@
                         class="tag-add__input"
                         type="text"
                         maxlength="40"
-                        placeholder="添加标签，回车保存"
-                        aria-label="新标签"
+                        :placeholder="t('tasks.addTagPlaceholder')"
+                        :aria-label="t('tasks.newTag')"
                     >
                     <CaomeiButton
                         type="submit"
@@ -294,7 +294,7 @@
                         :disabled="!tagDraft.trim()"
                         :loading="tagSaving"
                     >
-                        添加
+                        {{ t('tasks.add') }}
                     </CaomeiButton>
                 </form>
                 <p
@@ -307,7 +307,7 @@
             </section>
 
             <label class="task-detail__field">
-                <span>指派给</span>
+                <span>{{ t('tasks.assignTo') }}</span>
                 <CaomeiSelect
                     :model-value="task.assigneeType === 'user' ? (task.assigneeId ?? '') : ''"
                     :options="assigneeOptions"
@@ -324,14 +324,14 @@
             </p>
 
             <label class="task-detail__field">
-                <span>备注</span>
+                <span>{{ t('tasks.notes') }}</span>
                 <textarea
                     ref="notesRef"
                     v-model="notesDraft"
                     class="task-detail__notes"
                     rows="4"
                     maxlength="20000"
-                    placeholder="添加备注"
+                    :placeholder="t('tasks.notesPlaceholder')"
                     @blur="saveNotes"
                 />
             </label>
@@ -341,27 +341,27 @@
             <TaskAttachments :task-id="taskId" />
 
             <section class="task-detail__section">
-                <h3>计划</h3>
+                <h3>{{ t('tasks.plan') }}</h3>
                 <dl class="task-detail__meta">
                     <div>
-                        <dt>到期</dt>
-                        <dd>{{ task.dueAt ? `${formatDueLabel(task.dueAt)}（${formatDateTime(task.dueAt)}）` : '未设置' }}</dd>
+                        <dt>{{ t('tasks.due') }}</dt>
+                        <dd>{{ task.dueAt ? t('tasks.dueValue', {label: dueLabel(task.dueAt), time: dateTime(task.dueAt)}) : t('dates.notSet') }}</dd>
                     </div>
                     <div>
-                        <dt>我的一天</dt>
-                        <dd>{{ task.myDayOn ?? '未加入' }}</dd>
+                        <dt>{{ t('tasks.myDay') }}</dt>
+                        <dd>{{ task.myDayOn ?? t('tasks.notAdded') }}</dd>
                     </div>
                     <div v-if="task.rrule">
-                        <dt>重复</dt>
+                        <dt>{{ t('tasks.repeat') }}</dt>
                         <dd>{{ repeatLabel }}</dd>
                     </div>
                     <div v-if="task.nextOccurrenceAt">
-                        <dt>下一次</dt>
-                        <dd>{{ formatDateTime(task.nextOccurrenceAt) }}</dd>
+                        <dt>{{ t('tasks.next') }}</dt>
+                        <dd>{{ dateTime(task.nextOccurrenceAt) }}</dd>
                     </div>
                     <div>
-                        <dt>创建时间</dt>
-                        <dd>{{ formatDateTime(task.createdAt) }}</dd>
+                        <dt>{{ t('tasks.created') }}</dt>
+                        <dd>{{ dateTime(task.createdAt) }}</dd>
                     </div>
                 </dl>
             </section>
@@ -372,14 +372,14 @@
                     tone="danger"
                     @click="deleteOpen = true"
                 >
-                    删除任务
+                    {{ t('tasks.deleteTask') }}
                 </CaomeiButton>
             </div>
         </template>
 
         <CaomeiDialog
             :open="customRepeatOpen"
-            title="自定义重复"
+            :title="t('tasks.customRepeat')"
             size="sm"
             @update:open="customRepeatOpen = $event"
         >
@@ -387,7 +387,7 @@
                 <span>RRULE</span>
                 <CaomeiInput
                     v-model="customRule"
-                    placeholder="例如：FREQ=WEEKLY;BYDAY=MO,WE"
+                    :placeholder="t('tasks.repeatRulePlaceholder')"
                 />
             </label>
             <p
@@ -400,14 +400,14 @@
             <template #footer>
                 <div class="task-detail__dialog-actions">
                     <CaomeiButton variant="ghost" @click="customRepeatOpen = false">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         variant="primary"
                         :loading="repeatSaving"
                         @click="saveCustomRepeat"
                     >
-                        保存
+                        {{ t('common.save') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -415,12 +415,12 @@
 
         <CaomeiDialog
             :open="deleteOpen"
-            title="删除任务"
+            :title="t('tasks.deleteTask')"
             size="sm"
             @update:open="deleteOpen = $event"
         >
             <p class="task-detail__state">
-                删除后任务进入回收站，可在此后恢复。
+                {{ t('tasks.deleteConfirm') }}
             </p>
             <p
                 v-if="deleteError"
@@ -432,14 +432,14 @@
             <template #footer>
                 <div class="task-detail__dialog-actions">
                     <CaomeiButton variant="ghost" @click="deleteOpen = false">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         tone="danger"
                         :loading="deleting"
                         @click="confirmDelete"
                     >
-                        删除
+                        {{ t('tasks.delete') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -448,12 +448,13 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
+const { dueLabel, dateTime } = useAppDate()
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { ListMemberDto } from '~~/shared/types/lists'
 import {
     addDaysKey,
     currentTimeZone,
-    formatDueLabel,
     localDateKey,
     localDayStartIso,
 } from '~~/shared/utils/dates'
@@ -493,7 +494,7 @@ const assigneeSaving = ref(false)
 const assigneeError = ref('')
 
 const assigneeOptions = computed(() => [
-    { label: '未指派', value: '' },
+    { label: t('tasks.unassigned'), value: '' },
     ...members.value.map((member) => ({
         label: member.name || member.email || member.userId,
         value: member.userId,
@@ -528,35 +529,35 @@ async function changeAssignee(value: string | number | null | undefined): Promis
         await load()
     } catch (reason) {
         assigneeError.value = !import.meta.client || navigator.onLine
-            ? (reason as { statusMessage?: string }).statusMessage ?? '指派失败'
-            : '离线时暂不支持指派，请联网后重试'
+            ? (reason as { statusMessage?: string }).statusMessage ?? t('tasks.assignFailed')
+            : t('tasks.offlineAssign')
     } finally {
         assigneeSaving.value = false
     }
 }
 
-const repeatOptions = [
-    { label: '不重复', value: 'none' },
-    { label: '每天', value: 'FREQ=DAILY' },
-    { label: '工作日', value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' },
-    { label: '每周', value: 'FREQ=WEEKLY' },
-    { label: '每月', value: 'FREQ=MONTHLY' },
-    { label: '每年', value: 'FREQ=YEARLY' },
-    { label: '自定义', value: 'custom' },
-]
+const repeatOptions = computed(() => [
+    { label: t('tasks.repeatNone'), value: 'none' },
+    { label: t('tasks.repeatDaily'), value: 'FREQ=DAILY' },
+    { label: t('tasks.repeatWeekdays'), value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR' },
+    { label: t('tasks.repeatWeekly'), value: 'FREQ=WEEKLY' },
+    { label: t('tasks.repeatMonthly'), value: 'FREQ=MONTHLY' },
+    { label: t('tasks.repeatYearly'), value: 'FREQ=YEARLY' },
+    { label: t('tasks.repeatCustom'), value: 'custom' },
+])
 
 const repeatValue = computed(() => {
     const rule = task.value?.rrule
     if (!rule) {
         return 'none'
     }
-    return repeatOptions.some((option) => option.value === rule && option.value !== 'custom')
+    return repeatOptions.value.some((option) => option.value === rule && option.value !== 'custom')
         ? rule
         : 'custom'
 })
 
 const repeatLabel = computed(() => {
-    const option = repeatOptions.find((item) => item.value === task.value?.rrule)
+    const option = repeatOptions.value.find((item) => item.value === task.value?.rrule)
     return option && option.value !== 'custom' ? option.label : (task.value?.rrule ?? '')
 })
 
@@ -756,7 +757,7 @@ async function saveCustomRepeat(): Promise<void> {
     }
     const rule = customRule.value.trim()
     if (!rule) {
-        repeatError.value = 'RRULE 不能为空'
+        repeatError.value = t('tasks.rruleEmpty')
         return
     }
     repeatSaving.value = true
@@ -849,12 +850,6 @@ async function confirmDelete(): Promise<void> {
     }
 }
 
-function formatDateTime(value: string): string {
-    return new Intl.DateTimeFormat('zh-CN', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    }).format(new Date(value))
-}
 </script>
 
 <style scoped lang="scss">

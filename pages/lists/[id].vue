@@ -1,6 +1,6 @@
 <template>
     <div class="task-list-page" :class="{'task-list-page--detail': showDetail}">
-        <section class="task-list-pane" aria-label="列表任务">
+        <section class="task-list-pane" :aria-label="t('tasks.listAria')">
             <template v-if="list">
                 <TaskListHeader
                     :title="list.name"
@@ -22,7 +22,7 @@
 
                 <div class="list-toolbar">
                     <label class="list-toolbar__sort">
-                        <span>排序</span>
+                        <span>{{ t('tasks.sort') }}</span>
                         <CaomeiSelect
                             :model-value="sortMode"
                             :options="sortOptions"
@@ -30,7 +30,7 @@
                         />
                     </label>
                     <label class="list-toolbar__sort">
-                        <span>标签</span>
+                        <span>{{ t('tasks.tagsFilter') }}</span>
                         <CaomeiSelect
                             :model-value="selectedTagId || 'all'"
                             :options="tagOptions"
@@ -38,14 +38,14 @@
                         />
                     </label>
                     <span class="list-toolbar__hint">
-                        {{ sortMode === 'manual' && !selectedTagId ? '拖动左侧手柄调整顺序' : '切换为手动排序后可拖拽' }}
+                        {{ sortMode === 'manual' && !selectedTagId ? t('tasks.dragHintManual') : t('tasks.dragHintSort') }}
                     </span>
                     <CaomeiButton
                         size="sm"
                         variant="ghost"
                         @click="shareOpen = true"
                     >
-                        共享
+                        {{ t('tasks.share') }}
                     </CaomeiButton>
                     <CaomeiButton
                         v-if="!isViewer"
@@ -53,7 +53,7 @@
                         variant="ghost"
                         @click="toggleSelection"
                     >
-                        {{ selectionMode ? '取消选择' : '选择' }}
+                        {{ selectionMode ? t('tasks.unselect') : t('tasks.select') }}
                     </CaomeiButton>
                 </div>
 
@@ -65,14 +65,14 @@
                 />
 
                 <div v-if="selectionMode" class="batch-bar">
-                    <span class="batch-bar__count">已选 {{ selectedIds.length }}</span>
+                    <span class="batch-bar__count">{{ t('tasks.selectedCount', {count: selectedIds.length}) }}</span>
                     <div class="batch-bar__actions">
                         <CaomeiButton
                             size="sm"
                             variant="ghost"
                             @click="toggleSelectAll"
                         >
-                            {{ allSelected ? '取消全选' : '全选' }}
+                            {{ allSelected ? t('tasks.unselectAll') : t('tasks.selectAll') }}
                         </CaomeiButton>
                         <CaomeiButton
                             size="sm"
@@ -80,7 +80,7 @@
                             :disabled="!selectedIds.length"
                             @click="completeSelected"
                         >
-                            完成
+                            {{ t('tasks.complete') }}
                         </CaomeiButton>
                         <CaomeiButton
                             size="sm"
@@ -88,7 +88,7 @@
                             :disabled="!selectedIds.length"
                             @click="openMoveDialog"
                         >
-                            移动
+                            {{ t('tasks.move') }}
                         </CaomeiButton>
                         <CaomeiButton
                             size="sm"
@@ -96,7 +96,7 @@
                             :disabled="!selectedIds.length"
                             @click="openTagDialog"
                         >
-                            加标签
+                            {{ t('tasks.addTags') }}
                         </CaomeiButton>
                         <CaomeiButton
                             size="sm"
@@ -104,13 +104,13 @@
                             :disabled="!selectedIds.length"
                             @click="batchDeleteOpen = true"
                         >
-                            删除
+                            {{ t('tasks.delete') }}
                         </CaomeiButton>
                     </div>
                 </div>
 
                 <p v-if="loading && tasks.length === 0" class="task-list-pane__state">
-                    正在加载任务…
+                    {{ t('tasks.loading') }}
                 </p>
 
                 <div
@@ -154,7 +154,7 @@
                         />
                     </template>
                     <p v-if="incompleteTasks.length === 0" class="task-list-pane__empty">
-                        还没有未完成的任务。在上方输入框添加一条。
+                        {{ t('tasks.emptyIncomplete') }}
                     </p>
                 </div>
 
@@ -165,7 +165,7 @@
                         :aria-expanded="!completedCollapsed"
                         @click="completedCollapsed = !completedCollapsed"
                     >
-                        <span>已完成 {{ completedTasks.length }}</span>
+                        <span>{{ t('tasks.completedCount', {count: completedTasks.length}) }}</span>
                         <span
                             class="completed-toggle__chevron"
                             :class="{'completed-toggle__chevron--collapsed': completedCollapsed}"
@@ -194,7 +194,7 @@
             </template>
 
             <p v-else-if="!refreshing" class="task-list-pane__state">
-                列表不存在或已删除。<NuxtLink to="/lists">返回列表</NuxtLink>
+                {{ t('lists.notFound') + ' ' }}<NuxtLink to="/lists">{{ t('lists.backToLists') }}</NuxtLink>
             </p>
         </section>
 
@@ -211,7 +211,7 @@
         <button
             type="button"
             class="task-fab"
-            aria-label="添加任务"
+            :aria-label="t('tasks.addAria')"
             @click="addRow?.focus()"
         >
             <svg
@@ -232,21 +232,21 @@
 
         <CaomeiDialog
             :open="moveOpen"
-            title="移动任务"
+            :title="t('tasks.moveTitle')"
             size="sm"
             @update:open="moveOpen = $event"
         >
             <label class="batch-dialog__field">
-                <span>目标列表</span>
+                <span>{{ t('tasks.targetList') }}</span>
                 <CaomeiSelect v-model="moveTargetId" :options="moveOptions" />
             </label>
             <p class="batch-dialog__empty">
-                移动后会清除这些任务的人类指派；AI 指派保留。
+                {{ t('tasks.moveHint') }}
             </p>
             <template #footer>
                 <div class="batch-dialog__actions">
                     <CaomeiButton variant="ghost" @click="moveOpen = false">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         variant="primary"
@@ -254,7 +254,7 @@
                         :loading="batchBusy"
                         @click="moveSelected"
                     >
-                        移动
+                        {{ t('tasks.move') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -262,21 +262,21 @@
 
         <CaomeiDialog
             :open="tagOpen"
-            title="添加标签"
+            :title="t('tasks.addTagTitle')"
             size="sm"
             @update:open="tagOpen = $event"
         >
             <p v-if="!allTags.length" class="batch-dialog__empty">
-                还没有标签，可先在任务详情里创建。
+                {{ t('tasks.noTagsCreate') }}
             </p>
             <label v-else class="batch-dialog__field">
-                <span>标签</span>
+                <span>{{ t('tasks.tagsFilter') }}</span>
                 <CaomeiSelect v-model="batchTagId" :options="batchTagOptions" />
             </label>
             <template #footer>
                 <div class="batch-dialog__actions">
                     <CaomeiButton variant="ghost" @click="tagOpen = false">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         variant="primary"
@@ -284,7 +284,7 @@
                         :loading="batchBusy"
                         @click="tagSelected"
                     >
-                        添加
+                        {{ t('tasks.add') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -292,24 +292,24 @@
 
         <CaomeiDialog
             :open="batchDeleteOpen"
-            title="删除任务"
+            :title="t('tasks.deleteTitle')"
             size="sm"
             @update:open="batchDeleteOpen = $event"
         >
             <p class="batch-dialog__empty">
-                将删除已选的 {{ selectedIds.length }} 个任务，可在回收站恢复。
+                {{ t('tasks.deleteSelected', {count: selectedIds.length}) }}
             </p>
             <template #footer>
                 <div class="batch-dialog__actions">
                     <CaomeiButton variant="ghost" @click="batchDeleteOpen = false">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         tone="danger"
                         :loading="batchBusy"
                         @click="deleteSelected"
                     >
-                        删除
+                        {{ t('tasks.delete') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -324,6 +324,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { ListSortMode } from '~~/shared/types/lists'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { BatchTasksInput } from '~~/shared/validation/batch'
@@ -373,7 +374,7 @@ const incompleteTasks = computed(() => allIncompleteTasks.value.filter(matchesTa
 const completedTasks = computed(() => allCompletedTasks.value.filter(matchesTag))
 const sortMode = computed<ListSortMode>(() => list.value?.sortMode ?? 'manual')
 const tagOptions = computed(() => [
-    { label: '全部标签', value: 'all' },
+    { label: t('tasks.allTags'), value: 'all' },
     ...allTags.value.map((tag) => ({ label: tag.name, value: tag.id })),
 ])
 const batchTagOptions = computed(() => allTags.value.map((tag) => ({ label: tag.name, value: tag.id })))
@@ -383,13 +384,13 @@ const moveOptions = computed(() => lists.value
 const selectableTasks = computed(() => [...incompleteTasks.value, ...completedTasks.value])
 const allSelected = computed(() => selectableTasks.value.length > 0
     && selectableTasks.value.every((task) => selectedIds.value.includes(task.id)))
-const sortOptions = [
-    { label: '手动', value: 'manual' },
-    { label: '到期', value: 'due' },
-    { label: '重要', value: 'importance' },
-    { label: '字母', value: 'alpha' },
-    { label: '创建时间', value: 'created' },
-]
+const sortOptions = computed(() => [
+    { label: t('tasks.sortManual'), value: 'manual' },
+    { label: t('tasks.sortDue'), value: 'due' },
+    { label: t('tasks.sortImportance'), value: 'importance' },
+    { label: t('tasks.sortAlpha'), value: 'alpha' },
+    { label: t('tasks.sortCreated'), value: 'created' },
+])
 
 const isViewer = computed(() => list.value?.role === 'viewer')
 const showDetail = computed(() => isDesktop.value && Boolean(selectedTaskId.value))

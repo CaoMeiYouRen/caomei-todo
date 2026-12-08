@@ -62,7 +62,7 @@
                     >
                         <span class="sidebar-list-link__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
                         <span class="sidebar-list-link__name">{{ list.name }}</span>
-                        <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">共享</span>
+                        <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">{{ t('nav.shared') }}</span>
                         <span v-if="list.incompleteTasks > 0" class="sidebar-list-link__count">
                             {{ list.incompleteTasks }}
                         </span>
@@ -80,7 +80,7 @@
             >
                 <span class="sidebar-list-link__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
                 <span class="sidebar-list-link__name">{{ list.name }}</span>
-                <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">共享</span>
+                <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">{{ t('nav.shared') }}</span>
                 <span v-if="list.incompleteTasks > 0" class="sidebar-list-link__count">
                     {{ list.incompleteTasks }}
                 </span>

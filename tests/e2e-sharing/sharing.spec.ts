@@ -268,6 +268,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'en-US')
     await expect(ownerPage.getByText('Data export, import and account.')).toBeVisible()
     await expect(ownerPage.getByRole('link', { name: 'My Day' }).first()).toBeVisible()
+    await expect(ownerPage.getByText('System', { exact: true })).toBeVisible()
     await expect(ownerPage).toHaveTitle('Settings · caomei-todo')
     const englishSsr = await owner.request.get('/settings')
     const englishSettings = await englishSsr.text()

@@ -32,24 +32,6 @@ export function dueDateKey(dueAt: string | null): string {
     return dueAt ? localDateKey(new Date(dueAt)) : ''
 }
 
-export function formatDueLabel(dueAt: string | null): string {
-    if (!dueAt) {
-        return ''
-    }
-    const key = dueDateKey(dueAt)
-    const today = localDateKey()
-    if (key === today) {
-        return '今天'
-    }
-    if (key === addDaysKey(today, 1)) {
-        return '明天'
-    }
-    if (key === addDaysKey(today, -1)) {
-        return '昨天'
-    }
-    const date = new Date(dueAt)
-    return `${date.getMonth() + 1}月${date.getDate()}日`
-}
 
 export function isOverdue(dueAt: string | null): boolean {
     if (!dueAt) {

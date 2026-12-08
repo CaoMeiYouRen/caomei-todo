@@ -1,33 +1,33 @@
 <template>
     <div class="notify-settings">
-        <section class="notify-block" aria-label="浏览器推送">
-            <h3>浏览器推送</h3>
+        <section class="notify-block" :aria-label="t('notify.push')">
+            <h3>{{ t('notify.push') }}</h3>
             <p>
-                桌面推送不承诺必达：浏览器退出、系统休眠或离线时会延迟，恢复后补发。
-                重要提醒请配置外部通道作为兜底。浏览器推送需要 HTTPS，锁屏默认只显示脱敏计数，不显示任务标题。
+                {{ t('notify.pushDesc') }}
+                {{ t('notify.pushDesc2') }}
             </p>
             <dl class="notify-status">
                 <div>
-                    <dt>能力</dt>
-                    <dd>{{ detected ? (capability.pushSupported ? '支持 Web Push' : '不支持 Web Push') : '检测中…' }}</dd>
+                    <dt>{{ t('notify.capability') }}</dt>
+                    <dd>{{ detected ? (capability.pushSupported ? t('notify.supported') : t('notify.unsupported')) : t('notify.detecting') }}</dd>
                 </div>
                 <div>
-                    <dt>权限</dt>
-                    <dd>{{ detected ? statusLabel : '检测中…' }}</dd>
+                    <dt>{{ t('notify.permission') }}</dt>
+                    <dd>{{ detected ? modeLabel : t('notify.detecting') }}</dd>
                 </div>
                 <div>
-                    <dt>安装</dt>
-                    <dd>{{ detected ? (standalone ? '已安装到桌面' : '浏览器标签页') : '检测中…' }}</dd>
+                    <dt>{{ t('notify.install') }}</dt>
+                    <dd>{{ detected ? (standalone ? t('notify.installed') : t('notify.tab')) : t('notify.detecting') }}</dd>
                 </div>
             </dl>
             <p v-if="detected && capability.mode === 'unsupported'" class="notify-hint">
-                当前浏览器不支持 Web Push，可改用外部通道接收提醒。
+                {{ t('notify.noPush') }}
             </p>
             <p v-else-if="detected && capability.needsBrowserSettings" class="notify-hint">
-                请在浏览器站点设置中恢复通知权限，然后刷新本页。
+                {{ t('notify.permissionHint') }}
             </p>
             <p v-else-if="detected && capability.suggestInstall" class="notify-hint">
-                安装到桌面后，后台与锁屏提醒更稳定；未安装时仍可正常使用。
+                {{ t('notify.installHint') }}
             </p>
             <div class="notify-actions">
                 <CaomeiButton
@@ -36,7 +36,7 @@
                     :loading="pushState.busy"
                     @click="onSubscribe"
                 >
-                    {{ pushState.subscribed ? '重新订阅' : '启用通知' }}
+                    {{ pushState.subscribed ? t('notify.resubscribe') : t('notify.enable') }}
                 </CaomeiButton>
                 <CaomeiButton
                     v-if="pushState.subscribed"
@@ -44,14 +44,14 @@
                     :disabled="pushState.busy"
                     @click="unsubscribePush"
                 >
-                    关闭通知
+                    {{ t('notify.disable') }}
                 </CaomeiButton>
                 <CaomeiButton
                     v-if="detected && capability.suggestInstall && installPrompt"
                     variant="secondary"
                     @click="installApp"
                 >
-                    安装到桌面
+                    {{ t('notify.installAction') }}
                 </CaomeiButton>
             </div>
             <p
@@ -70,9 +70,9 @@
             </p>
         </section>
 
-        <section class="notify-block" aria-label="外部通道">
-            <h3>外部通道</h3>
-            <p>Web Push 失败或未确认时，按提醒里配置的顺序升级到外部通道。</p>
+        <section class="notify-block" :aria-label="t('notify.external')">
+            <h3>{{ t('notify.external') }}</h3>
+            <p>{{ t('notify.externalDesc') }}</p>
             <ul v-if="channels.length" class="notify-channel-list">
                 <li
                     v-for="channel in channels"
@@ -80,27 +80,27 @@
                     class="notify-channel"
                 >
                     <span>{{ channelKindLabel(channel.kind) }}</span>
-                    <span class="notify-channel__meta">{{ channel.enabled ? '启用' : '停用' }}</span>
+                    <span class="notify-channel__meta">{{ channel.enabled ? t('notify.enabled') : t('notify.disabled') }}</span>
                     <button
                         type="button"
                         class="notify-link-button"
                         @click="removeChannel(channel.id)"
                     >
-                        删除
+                        {{ t('common.delete') }}
                     </button>
                 </li>
             </ul>
             <p v-else class="notify-hint">
-                还没有外部通道。
+                {{ t('notify.emptyChannels') }}
             </p>
 
             <form class="notify-form" @submit.prevent="addChannel">
                 <label class="notify-field">
-                    <span>类型</span>
+                    <span>{{ t('notify.type') }}</span>
                     <CaomeiSelect
                         v-model="channelKind"
                         :options="channelKindOptions"
-                        aria-label="外部通道类型"
+                        :aria-label="t('notify.type')"
                     />
                 </label>
                 <div class="notify-grid">
@@ -109,7 +109,7 @@
                         :key="field.key"
                         class="notify-field"
                     >
-                        <span>{{ field.label }}</span>
+                        <span>{{ fieldLabel(field) }}</span>
                         <CaomeiInput
                             v-if="field.type === 'text' || field.type === 'password' || field.type === 'url' || field.type === 'email'"
                             :model-value="stringValue(field.key)"
@@ -128,7 +128,7 @@
                         <CaomeiSelect
                             v-else-if="field.type === 'select'"
                             :model-value="stringValue(field.key)"
-                            :options="field.options"
+                            :options="field.options?.map((option) => ({...option, label: localizeText(option.label)}))"
                             @update:model-value="setConfigValue(field.key, $event)"
                         />
                         <CaomeiSwitch
@@ -151,26 +151,26 @@
                         variant="primary"
                         :loading="savingChannel"
                     >
-                        添加通道
+                        {{ t('notify.addChannel') }}
                     </CaomeiButton>
                 </div>
             </form>
         </section>
 
-        <section class="notify-block" aria-label="测试与投递记录">
-            <h3>测试与投递记录</h3>
+        <section class="notify-block" :aria-label="t('notify.records')">
+            <h3>{{ t('notify.records') }}</h3>
             <div class="notify-inline">
                 <CaomeiSelect
                     v-model="testChannel"
                     class="notify-select--inline"
                     :options="testChannelOptions"
-                    aria-label="测试通道"
+                    :aria-label="t('notify.records')"
                 />
                 <CaomeiButton
                     :loading="testing"
                     @click="sendTest"
                 >
-                    发送测试提醒
+                    {{ t('notify.sendTest') }}
                 </CaomeiButton>
             </div>
             <p
@@ -184,7 +184,7 @@
             <ul
                 v-if="deliveries.length"
                 class="notify-delivery-list"
-                aria-label="投递记录"
+                :aria-label="t('notify.records')"
                 tabindex="0"
             >
                 <li
@@ -194,10 +194,10 @@
                 >
                     <div class="notify-delivery__main">
                         <span class="notify-delivery__title">
-                            {{ delivery.source === 'test' ? '测试' : '任务' }} · {{ delivery.title }}
+                            {{ delivery.source === 'test' ? t('notify.test') : t('notify.task') }} · {{ delivery.title }}
                         </span>
                         <span class="notify-delivery__meta">
-                            {{ delivery.channel }} · {{ delivery.state }} · 尝试 {{ delivery.attempts }} 次
+                            {{ delivery.channel }} · {{ delivery.state }} · {{ t('notify.attempts', {count: delivery.attempts}) }}
                         </span>
                         <span v-if="delivery.lastError" class="notify-delivery__error">
                             {{ delivery.lastError }}
@@ -209,13 +209,14 @@
                 </li>
             </ul>
             <p v-else class="notify-hint">
-                暂无投递记录。
+                {{ t('notify.emptyDeliveries') }}
             </p>
         </section>
     </div>
 </template>
 
 <script setup lang="ts">
+const { t, locale } = useI18n({ useScope: 'global' })
 import type { NotificationChannelDto, NotificationChannelKind } from '~~/shared/types/channels'
 import type { ReminderChannel, ReminderDeliveryDto } from '~~/shared/types/reminders'
 import { channelDefinitions, getChannelDefinition, type ChannelDefinition, type ChannelField } from '~~/shared/channels/registry'
@@ -229,13 +230,70 @@ const {
 } = usePushSubscription()
 const {
     capability,
-    statusLabel,
     detected,
     standalone,
     installPrompt,
     promptInstall,
     refresh: refreshCapability,
 } = usePushCapability()
+
+const TEXT_EN: Record<string, string> = {
+    '加签密钥（可选）': 'Signing secret (optional)',
+    'AccessToken（可选）': 'AccessToken (optional)',
+    'HTTP 基础地址': 'HTTP base URL',
+    'QQ 号': 'QQ number',
+    'QQ 号 / 群号': 'QQ / group number',
+    'SMTP 主机': 'SMTP host',
+    主题: 'Topic',
+    '企业 ID': 'Corp ID',
+    '使用 SSL': 'Use SSL',
+    发件账号: 'Sender account',
+    '密码 / 授权码': 'Password / auth code',
+    '应用 AgentID': 'Agent ID',
+    '应用 Secret': 'App secret',
+    '接收 ID': 'Recipient ID',
+    接收成员: 'Recipient member',
+    接收类型: 'Recipient type',
+    '推送 Key': 'Push key',
+    推送地址: 'Push URL',
+    收件地址: 'Recipient address',
+    '机器人 QQ（可选）': 'Bot QQ (optional)',
+    '机器人 Token': 'Bot token',
+    '机器人 key': 'Bot key',
+    消息类型: 'Message type',
+    私聊: 'Direct',
+    端口: 'Port',
+    群号: 'Group number',
+    群聊: 'Group',
+    '自架地址（可选）': 'Self-hosted URL (optional)',
+    '认证（可选）': 'Auth (optional)',
+    '@all 或成员账号': '@all or a member account',
+}
+
+function localizeText(value: string): string {
+    return locale.value === 'en-US' ? (TEXT_EN[value] ?? value) : value
+}
+
+const FIELD_LABEL_KEYS: Record<string, string> = {
+    receive_id_type: 'notify.recipientType',
+    receive_id: 'notify.recipientId',
+}
+
+function fieldLabel(field: { key: string, label: string }): string {
+    const key = FIELD_LABEL_KEYS[field.key]
+    return key ? t(key) : localizeText(field.label)
+}
+
+const modeLabel = computed(() => {
+    const mode = capability.value.mode
+    const labels = {
+        unsupported: t('notify.mode.unsupported'),
+        denied: t('notify.mode.denied'),
+        granted: t('notify.mode.granted'),
+        prompt: t('notify.mode.prompt'),
+    }
+    return labels[mode]
+})
 
 const installMessage = ref('')
 
@@ -251,13 +309,13 @@ const testOk = ref(false)
 const deliveries = ref<ReminderDeliveryDto[]>([])
 
 const channelKindOptions = computed(() => channelDefinitions.map((definition) => ({
-    label: definition.label,
+    label: channelKindLabel(definition.kind),
     value: definition.kind,
 })))
 
 const testChannelOptions = computed<Array<{ label: string, value: ReminderChannel }>>(() => [
-    { label: '浏览器推送', value: 'webpush' },
-    ...channelDefinitions.map((definition) => ({ label: definition.label, value: definition.kind })),
+    { label: t('notify.push'), value: 'webpush' },
+    ...channelDefinitions.map((definition) => ({ label: channelKindLabel(definition.kind), value: definition.kind })),
 ])
 
 const currentDefinition = computed<ChannelDefinition>(() => getChannelDefinition(channelKind.value) ?? channelDefinitions[0] as ChannelDefinition)
@@ -306,15 +364,27 @@ function inputType(field: ChannelField): 'text' | 'password' | 'url' | 'email' {
     return 'text'
 }
 
-function channelKindLabel(kind: NotificationChannelKind): string {
-    return getChannelDefinition(kind)?.label ?? kind
+const CHANNEL_LABEL_KEYS: Partial<Record<NotificationChannelKind, string>> = {
+    feishu: 'notify.channel.feishu',
+    dingtalk: 'notify.channel.dingtalk',
+    'wechat-app': 'notify.channel.wechatApp',
+    'wechat-robot': 'notify.channel.wechatRobot',
+    serverchan: 'notify.channel.serverchan',
+    'serverchan-turbo': 'notify.channel.serverchanTurbo',
+    email: 'notify.channel.email',
+    qmsg: 'notify.channel.qmsg',
+    xizhi: 'notify.channel.xizhi',
 }
 
+function channelKindLabel(kind: NotificationChannelKind): string {
+    const key = CHANNEL_LABEL_KEYS[kind]
+    return key ? t(key) : (getChannelDefinition(kind)?.label ?? kind)
+}
+
+const { dateTime } = useAppDate()
+
 function formatDateTime(value: string): string {
-    return new Intl.DateTimeFormat('zh-CN', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-    }).format(new Date(value))
+    return dateTime(value)
 }
 
 async function loadChannels(): Promise<void> {
@@ -380,7 +450,7 @@ async function installApp(): Promise<void> {
     installMessage.value = ''
     const accepted = await promptInstall()
     standalone.value = accepted || standalone.value
-    installMessage.value = accepted ? '已发起安装，请按浏览器提示完成。' : '已取消安装。'
+    installMessage.value = accepted ? t('notify.installStarted') : t('notify.installCancelled')
     refreshCapability()
 }
 
@@ -396,7 +466,7 @@ async function sendTest(): Promise<void> {
             body: { channel: testChannel.value },
         })
         testOk.value = result.ok
-        testMessage.value = result.ok ? '测试提醒已发送' : `测试失败：${result.error}`
+        testMessage.value = result.ok ? t('notify.testSent') : t('notify.testFailed', { error: result.error })
         await loadDeliveries()
     } catch (cause) {
         testOk.value = false

@@ -1,17 +1,17 @@
 <template>
     <CaomeiDialog
         :open="open"
-        :title="group ? '重命名分组' : '新建分组'"
+        :title="group ? t('lists.groupRenameTitle') : t('lists.groupNewTitle')"
         size="sm"
         @update:open="close"
     >
         <form class="group-form" @submit.prevent="submit">
             <label class="group-form__field">
-                <span>分组名称</span>
+                <span>{{ t('lists.groupName') }}</span>
                 <CaomeiInput
                     v-model="name"
                     maxlength="120"
-                    placeholder="例如：项目"
+                    :placeholder="t('lists.groupNamePlaceholder')"
                     autofocus
                 />
             </label>
@@ -27,14 +27,14 @@
         <template #footer>
             <div class="group-form__actions">
                 <CaomeiButton variant="ghost" @click="close(false)">
-                    取消
+                    {{ t('common.cancel') }}
                 </CaomeiButton>
                 <CaomeiButton
                     variant="primary"
                     :loading="saving"
                     @click="submit"
                 >
-                    保存
+                    {{ t('common.save') }}
                 </CaomeiButton>
             </div>
         </template>
@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { TodoListGroup } from '~~/shared/types/lists'
 
 const props = defineProps<{
@@ -78,7 +79,7 @@ async function submit(): Promise<void> {
     }
     const trimmed = name.value.trim()
     if (!trimmed) {
-        error.value = '分组名称不能为空'
+        error.value = t('lists.groupNameRequired')
         return
     }
     saving.value = true

@@ -2,7 +2,7 @@
     <div class="task-page">
         <NuxtLink to="/lists" class="task-page__back">
             <span aria-hidden="true">←</span>
-            返回列表
+            {{ t('tasks.backToList') }}
         </NuxtLink>
         <TaskDetailView
             v-if="taskId"
@@ -11,12 +11,13 @@
             @deleted="onDeleted"
         />
         <p v-else class="task-page__state">
-            任务不存在。<NuxtLink to="/lists">返回列表</NuxtLink>
+            {{ t('tasks.notFound') + ' ' }}<NuxtLink to="/lists">{{ t('tasks.backToList') }}</NuxtLink>
         </p>
     </div>
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 
 const taskId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')

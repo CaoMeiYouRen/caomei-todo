@@ -1,32 +1,32 @@
 <template>
     <CaomeiDialog
         :open="open"
-        :title="list ? '编辑列表' : '新建列表'"
+        :title="list ? t('lists.editTitle') : t('lists.newTitle')"
         size="sm"
         @update:open="close"
     >
         <form class="list-form" @submit.prevent="submit">
             <label class="list-form__field">
-                <span>名称</span>
+                <span>{{ t('lists.name') }}</span>
                 <CaomeiInput
                     v-model="name"
                     maxlength="120"
-                    placeholder="例如：工作"
+                    :placeholder="t('lists.namePlaceholder')"
                     autofocus
                 />
             </label>
 
             <label class="list-form__field">
-                <span>图标</span>
+                <span>{{ t('lists.icon') }}</span>
                 <CaomeiInput
                     v-model="icon"
                     maxlength="8"
-                    placeholder="可选，例如 📋"
+                    :placeholder="t('lists.iconPlaceholder')"
                 />
             </label>
 
             <label class="list-form__field">
-                <span>分组</span>
+                <span>{{ t('lists.group') }}</span>
                 <CaomeiSelect
                     v-model="groupId"
                     :options="groupOptions"
@@ -45,14 +45,14 @@
         <template #footer>
             <div class="list-form__actions">
                 <CaomeiButton variant="ghost" @click="close(false)">
-                    取消
+                    {{ t('common.cancel') }}
                 </CaomeiButton>
                 <CaomeiButton
                     variant="primary"
                     :loading="saving"
                     @click="submit"
                 >
-                    保存
+                    {{ t('common.save') }}
                 </CaomeiButton>
             </div>
         </template>
@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { TodoListGroup, TodoListSummary } from '~~/shared/types/lists'
 
 const props = defineProps<{
@@ -84,7 +85,7 @@ const saving = ref(false)
 const error = ref('')
 
 const groupOptions = computed(() => [
-    { label: '未分组', value: 'none' },
+    { label: t('lists.none'), value: 'none' },
     ...props.groups.map((group) => ({ label: group.name, value: group.id })),
 ])
 
@@ -109,7 +110,7 @@ async function submit(): Promise<void> {
     }
     const trimmed = name.value.trim()
     if (!trimmed) {
-        error.value = '列表名称不能为空'
+        error.value = t('lists.nameRequired')
         return
     }
     saving.value = true

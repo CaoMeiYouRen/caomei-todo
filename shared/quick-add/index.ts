@@ -254,22 +254,29 @@ export function parseQuickAdd(input: string, options: ParseOptions = {}): Parsed
 /**
  * 供 UI 展示解析结果摘要。
  */
-export function describeQuickAdd(parsed: ParsedQuickAdd): string[] {
+export interface DescribeQuickAddOptions {
+    dateFormatter?: (date: Date) => string
+    importantLabel?: string
+}
+
+export function describeQuickAdd(parsed: ParsedQuickAdd, options: DescribeQuickAddOptions = {}): string[] {
     const parts: string[] = []
     if (parsed.dueAt) {
         const date = new Date(parsed.dueAt)
-        parts.push(new Intl.DateTimeFormat('zh-CN', {
-            month: 'numeric',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-        }).format(date))
+        parts.push(options.dateFormatter
+            ? options.dateFormatter(date)
+            : new Intl.DateTimeFormat('zh-CN', {
+                month: 'numeric',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+            }).format(date))
     }
     for (const tag of parsed.tagNames) {
         parts.push(`#${tag}`)
     }
     if (parsed.importance) {
-        parts.push('重要')
+        parts.push(options.importantLabel ?? '重要')
     }
     return parts
 }

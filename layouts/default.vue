@@ -1,11 +1,11 @@
 <template>
     <div class="app-shell">
-        <a class="skip-link" href="#main-content">跳到主内容</a>
-        <aside class="app-sidebar" aria-label="侧边栏">
+        <a class="skip-link" href="#main-content">{{ t('common.skipToContent') }}</a>
+        <aside class="app-sidebar" :aria-label="t('nav.sidebarAria')">
             <NuxtLink
                 to="/"
                 class="app-brand"
-                aria-label="caomei-todo 首页"
+                :aria-label="t('nav.homeAria')"
             >
                 <img
                     src="/brand/mark-96.png"
@@ -28,7 +28,7 @@
                     :class="{'sidebar-settings--active': route.path.startsWith('/settings')}"
                 >
                     <span aria-hidden="true">⚙</span>
-                    <span>设置</span>
+                    <span>{{ t('nav.settings') }}</span>
                 </NuxtLink>
             </div>
         </aside>
@@ -44,7 +44,7 @@
                     <button
                         type="button"
                         class="mobile-menu-button"
-                        aria-label="打开导航"
+                        :aria-label="t('nav.openNav')"
                         @click="drawerOpen = true"
                     >
                         <svg
@@ -70,20 +70,20 @@
                 class="offline-banner"
                 role="status"
             >
-                离线模式：改动会先保存在本机，联网后自动同步。
+                {{ t('offline.mode') }}
             </div>
             <div
                 v-if="conflicts.length"
                 class="offline-banner offline-banner--conflict"
                 role="alert"
             >
-                <span>{{ conflicts.length }} 条离线改动因版本冲突未应用，已采用服务端版本。</span>
+                <span>{{ t('offline.conflicts', {count: conflicts.length}) }}</span>
                 <button
                     type="button"
                     class="offline-banner__action"
                     @click="dismissConflicts"
                 >
-                    知道了
+                    {{ t('common.knowIt') }}
                 </button>
             </div>
             <div
@@ -91,13 +91,13 @@
                 class="offline-banner offline-banner--conflict"
                 role="alert"
             >
-                <span>{{ rejections.length }} 条离线改动被服务器拒绝（共享权限可能已变更），已丢弃。</span>
+                <span>{{ t('offline.rejections', {count: rejections.length}) }}</span>
                 <button
                     type="button"
                     class="offline-banner__action"
                     @click="dismissRejections"
                 >
-                    知道了
+                    {{ t('common.knowIt') }}
                 </button>
             </div>
 
@@ -114,7 +114,7 @@
                 :model-value="activeTab"
                 :items="tabItems"
                 fixed
-                label="主导航"
+                :label="t('nav.mainNav')"
                 @update:model-value="onTabChange"
             />
         </div>
@@ -123,7 +123,7 @@
             v-model:open="drawerOpen"
             position="left"
             size="sm"
-            title="导航"
+            :title="t('nav.navigation')"
         >
             <SidebarMainNav @navigate="drawerOpen = false" />
             <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
@@ -135,7 +135,7 @@
                     @click="drawerOpen = false"
                 >
                     <span aria-hidden="true">⚙</span>
-                    <span>设置</span>
+                    <span>{{ t('nav.settings') }}</span>
                 </NuxtLink>
             </div>
         </CaomeiDrawer>

@@ -5,7 +5,7 @@
             <div class="task-list-header__text">
                 <h1>{{ title }}</h1>
                 <p>
-                    {{ count }} 个任务
+                    {{ t('tasks.count', {count}) }}
                     <span v-if="sharedLabel" class="task-list-header__shared">{{ sharedLabel }}</span>
                 </p>
             </div>
@@ -16,13 +16,13 @@
                 class="header-action"
                 @click="emit('share')"
             >
-                共享
+                {{ t('tasks.share') }}
                 <span v-if="memberCount > 1" class="task-list-header__count">{{ memberCount }}</span>
             </button>
             <button
                 type="button"
                 class="header-action"
-                aria-label="列表更多操作"
+                :aria-label="t('tasks.moreAria')"
             >
                 ⋯
             </button>
@@ -31,6 +31,7 @@
 </template>
 
 <script setup lang="ts">
+const { t } = useI18n({ useScope: 'global' })
 import type { ListRole } from '~~/shared/types/lists'
 
 const props = withDefaults(defineProps<{
@@ -58,8 +59,12 @@ const sharedLabel = computed(() => {
     if (props.role === 'owner' && props.memberCount <= 1) {
         return ''
     }
-    const role = props.role === 'owner' ? '拥有者' : props.role === 'editor' ? '可编辑' : '只读'
-    return `· 共享 · ${role}`
+    const role = props.role === 'owner'
+        ? t('tasks.roleOwner')
+        : props.role === 'editor'
+            ? t('tasks.roleEditor')
+            : t('tasks.roleViewer')
+    return t('tasks.sharedLabel', { role })
 })
 </script>
 

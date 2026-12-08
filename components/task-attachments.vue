@@ -2,10 +2,10 @@
     <section class="attachments" aria-labelledby="attachments-title">
         <div class="attachments__head">
             <h3 id="attachments-title" class="attachments__title">
-                附件
+                {{ t('attachments.title') }}
             </h3>
             <label class="attachments__upload">
-                <span>添加附件</span>
+                <span>{{ t('attachments.add') }}</span>
                 <input
                     ref="uploadInput"
                     type="file"
@@ -17,7 +17,7 @@
             </label>
         </div>
         <p class="attachments__hint">
-            单个文件不超过 20MB；图片可预览。
+            {{ t('attachments.hint') }}
         </p>
 
         <div
@@ -25,7 +25,7 @@
             class="attachments__progress"
             role="status"
         >
-            正在上传 {{ Math.round(progress) }}%
+            {{ t('attachments.uploading', {percent: Math.round(progress)}) }}
         </div>
         <p
             v-if="error"
@@ -35,10 +35,10 @@
             {{ error }}
         </p>
         <p v-if="loading && attachments.length === 0" class="attachments__hint">
-            正在加载附件…
+            {{ t('attachments.loading') }}
         </p>
         <p v-else-if="attachments.length === 0" class="attachments__hint">
-            还没有附件。
+            {{ t('attachments.empty') }}
         </p>
 
         <ul v-else class="attachments__list">
@@ -51,7 +51,7 @@
                     v-if="thumbs[item.id]"
                     type="button"
                     class="attachments__thumb"
-                    :aria-label="`预览 ${item.filename}`"
+                    :aria-label="t('attachments.preview', {name: item.filename})"
                     @click="openPreview(item)"
                 >
                     <img
@@ -74,17 +74,17 @@
                         class="attachments__action"
                         :href="`/api/tasks/${taskId}/attachments/${item.id}`"
                         :download="item.filename"
-                        :aria-label="`下载 ${item.filename}`"
+                        :aria-label="t('attachments.downloadAria', {name: item.filename})"
                     >
-                        下载
+                        {{ t('attachments.download') }}
                     </a>
                     <button
                         type="button"
                         class="attachments__action attachments__action--danger"
-                        :aria-label="`删除 ${item.filename}`"
+                        :aria-label="t('attachments.deleteAria', {name: item.filename})"
                         @click="openDelete(item)"
                     >
-                        删除
+                        {{ t('attachments.delete') }}
                     </button>
                 </div>
             </li>
@@ -92,7 +92,7 @@
 
         <CaomeiDialog
             :open="Boolean(preview)"
-            title="附件预览"
+            :title="t('attachments.previewTitle')"
             size="md"
             @update:open="closePreview"
         >
@@ -106,11 +106,11 @@
 
         <CaomeiDialog
             :open="Boolean(deleteTarget)"
-            title="删除附件"
+            :title="t('attachments.deleteTitle')"
             size="sm"
             @update:open="closeDelete"
         >
-            <p>确定删除附件“{{ deleteTarget?.filename }}”？删除后不可见，文件由后台清理。</p>
+            <p>{{ t('attachments.deleteConfirm', {name: deleteTarget?.filename ?? ''}) }}</p>
             <p
                 v-if="deleteError"
                 class="attachments__error"
@@ -121,14 +121,14 @@
             <template #footer>
                 <div class="attachments__dialog-actions">
                     <CaomeiButton variant="ghost" @click="closeDelete">
-                        取消
+                        {{ t('common.cancel') }}
                     </CaomeiButton>
                     <CaomeiButton
                         tone="danger"
                         :loading="deleting"
                         @click="confirmDelete"
                     >
-                        删除
+                        {{ t('attachments.delete') }}
                     </CaomeiButton>
                 </div>
             </template>
@@ -137,6 +137,7 @@
 </template>
 
 <script setup lang="ts">
+const { t, n } = useI18n({ useScope: 'global' })
 import type { AttachmentDto } from '~~/shared/types/attachments'
 
 const props = defineProps<{
@@ -159,12 +160,12 @@ const uploadInput = ref<HTMLInputElement | null>(null)
 
 function formatSize(size: number): string {
     if (size < 1024) {
-        return `${size} B`
+        return `${n(size, 'decimal')} B`
     }
     if (size < 1024 * 1024) {
-        return `${(size / 1024).toFixed(1)} KB`
+        return `${n(size / 1024, 'decimal')} KB`
     }
-    return `${(size / 1024 / 1024).toFixed(1)} MB`
+    return `${n(size / 1024 / 1024, 'decimal')} MB`
 }
 
 function releaseUrls(): void {
@@ -199,7 +200,7 @@ async function load(): Promise<void> {
         attachments.value = await $fetch<AttachmentDto[]>(`/api/tasks/${props.taskId}/attachments`)
         await loadThumbs(attachments.value)
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? '加载附件失败'
+        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('attachments.loadFailed')
     } finally {
         loading.value = false
     }
@@ -213,7 +214,7 @@ function onFileSelected(event: Event): void {
         return
     }
     if (file.size > 20 * 1024 * 1024) {
-        error.value = '单个附件不能超过 20MB'
+        error.value = t('attachments.tooLarge')
         return
     }
     void upload(file)
@@ -244,22 +245,22 @@ function upload(file: File): Promise<void> {
             }
             try {
                 const body = JSON.parse(request.responseText) as { statusMessage?: string, message?: string }
-                error.value = body.statusMessage ?? body.message ?? '上传失败'
+                error.value = body.statusMessage ?? body.message ?? t('attachments.uploadFailed')
             } catch {
-                error.value = '上传失败'
+                error.value = t('attachments.uploadFailed')
             }
             resolve()
         })
         request.addEventListener('error', () => {
             activeRequest = null
             uploading.value = false
-            error.value = '上传失败，请检查网络'
+            error.value = t('attachments.networkFailed')
             resolve()
         })
         request.addEventListener('timeout', () => {
             activeRequest = null
             uploading.value = false
-            error.value = '上传超时，请重试'
+            error.value = t('attachments.timeout')
             resolve()
         })
         request.addEventListener('abort', () => {
@@ -294,7 +295,7 @@ async function confirmDelete(): Promise<void> {
         await load()
         uploadInput.value?.focus()
     } catch (reason) {
-        deleteError.value = (reason as { statusMessage?: string }).statusMessage ?? '删除失败'
+        deleteError.value = (reason as { statusMessage?: string }).statusMessage ?? t('attachments.deleteFailed')
     } finally {
         deleting.value = false
     }

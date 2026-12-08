@@ -21,10 +21,10 @@
                 v-model="title"
                 class="add-task-row__input"
                 type="text"
-                :placeholder="placeholder"
+                :placeholder="placeholder || t('tasks.addPlaceholder')"
                 :disabled="saving"
                 maxlength="500"
-                aria-label="新任务标题"
+                :aria-label="t('tasks.newTitleAria')"
                 @keydown="onKeydown"
                 @scroll="onScroll"
             >
@@ -35,7 +35,7 @@
             variant="primary"
             :loading="saving"
         >
-            添加
+            {{ t('tasks.add') }}
         </CaomeiButton>
         <p
             v-if="error"
@@ -52,12 +52,14 @@ import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput } from '~~/shared/validation/tasks'
 import { describeQuickAdd, parseQuickAdd } from '~~/shared/quick-add'
 
+const { t, d } = useI18n({ useScope: 'global' })
+
 const props = withDefaults(defineProps<{
     listId: string
     placeholder?: string
     defaults?: Partial<CreateTaskInput>
 }>(), {
-    placeholder: '添加任务，回车保存',
+    placeholder: '',
 })
 
 const emit = defineEmits<{
@@ -98,7 +100,10 @@ const preview = computed(() => {
     if (!title.value.trim() || !parsed.value) {
         return []
     }
-    return describeQuickAdd(parsed.value)
+    return describeQuickAdd(parsed.value, {
+        dateFormatter: (date) => d(date, 'short'),
+        importantLabel: t('nav.important'),
+    })
 })
 const saving = ref(false)
 const error = ref('')
