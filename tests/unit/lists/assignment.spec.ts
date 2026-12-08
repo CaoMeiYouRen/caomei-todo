@@ -5,6 +5,7 @@ import { batchTasks } from '../../../server/services/batch'
 import { createList } from '../../../server/services/lists'
 import { createListInvite, redeemListInvite } from '../../../server/services/lists/invites'
 import { removeListMember } from '../../../server/services/lists/members'
+import { resolveReminderReceiver } from '../../../server/services/reminders'
 import { getSmartListCounts, listSmartTasks } from '../../../server/services/smart-lists'
 import { createTask, getTask, setTaskAssignee, updateTask } from '../../../server/services/tasks'
 import { buildJsonExport, importJsonPackage } from '../../../server/services/export/json'
@@ -141,6 +142,16 @@ describe('共享指派', () => {
         const restored = await getTask(dataSource, 'owner', task.id)
         expect(restored.assigneeType).toBe('user')
         expect(restored.assigneeId).toBe('owner')
+    })
+
+    it('共享清单的提醒发给责任人（被指派成员）', async () => {
+        const list = await createList(dataSource, 'owner', { name: '提醒责任' })
+        await share(list.id, 'editor', 'editor')
+        const task = await createTask(dataSource, 'owner', list.id, { title: '共享提醒' })
+
+        await expect(resolveReminderReceiver(dataSource, task.id)).resolves.toEqual({ userId: 'owner', source: 'owner' })
+        await setTaskAssignee(dataSource, 'owner', task.id, 'editor')
+        await expect(resolveReminderReceiver(dataSource, task.id)).resolves.toEqual({ userId: 'editor', source: 'assignee' })
     })
 
     it('移除成员时清理其在该列表的指派', async () => {
