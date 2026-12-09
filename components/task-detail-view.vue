@@ -473,6 +473,7 @@ const emit = defineEmits<{
 const { task, loading, error, load, update, addStep, updateStep, removeStep, skip, setTags, remove } = useTaskDetail(() => props.taskId)
 const { tags: allTags, refresh: refreshTags, create: createTag } = useTags()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
+const { play: playCompletionSound } = useCompletionSound()
 
 // 独立详情路由可能直接深链进入，这里兜底拉取偏好（重复调用会按 ready 幂等跳过）。
 void refreshPreferences()
@@ -633,7 +634,11 @@ async function toggleDone(): Promise<void> {
     if (!task.value) {
         return
     }
+    const completing = task.value.status !== 'done'
     await runAction(() => update({ status: task.value?.status === 'done' ? 'todo' : 'done' }))
+    if (completing && !actionError.value) {
+        playCompletionSound()
+    }
 }
 
 async function toggleStar(): Promise<void> {

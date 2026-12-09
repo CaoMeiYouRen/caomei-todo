@@ -336,6 +336,7 @@ const { lists, refreshing, refresh, updateList } = useLists()
 const { tags: allTags, refresh: refreshTags } = useTags()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
+const { play: playCompletionSound } = useCompletionSound()
 
 await Promise.all([refresh(), refreshTags(), refreshPreferences()])
 
@@ -475,7 +476,10 @@ async function runBatch(input: Omit<BatchTasksInput, 'taskIds'>): Promise<boolea
 }
 
 async function completeSelected(): Promise<void> {
-    await runBatch({ action: 'complete' })
+    const completing = incompleteTasks.value.some((task) => selectedIds.value.includes(task.id))
+    if (await runBatch({ action: 'complete' }) && completing) {
+        playCompletionSound()
+    }
 }
 
 function openMoveDialog(): void {
@@ -575,10 +579,16 @@ function onTaskDeleted(): void {
 
 async function toggleTask(task: TaskDto): Promise<void> {
     actionError.value = ''
+    const completing = task.status !== 'done'
     try {
         await toggle(task)
     } catch (cause) {
         actionError.value = apiErrorMessage(cause)
+        return
+    }
+    // 重复任务完成一次 occurrence 后状态仍可能是 todo，按动作前状态判定一次完成。
+    if (completing) {
+        playCompletionSound()
     }
 }
 

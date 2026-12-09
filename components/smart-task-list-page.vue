@@ -243,6 +243,7 @@ const meta = computed(() => metaMap.value[props.view])
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
+const { play: playCompletionSound } = useCompletionSound()
 const {
     tasks,
     loading,
@@ -442,6 +443,7 @@ async function refreshAll(): Promise<void> {
 
 async function toggleTask(task: SmartTaskDto): Promise<void> {
     actionError.value = ''
+    const completing = task.status !== 'done'
     try {
         await toggle(task)
         if (props.view === 'completed') {
@@ -449,6 +451,10 @@ async function toggleTask(task: SmartTaskDto): Promise<void> {
         }
     } catch (cause) {
         actionError.value = apiErrorMessage(cause)
+        return
+    }
+    if (completing) {
+        playCompletionSound()
     }
 }
 

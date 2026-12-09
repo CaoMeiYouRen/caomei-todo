@@ -122,6 +122,7 @@ const requestFetch = useRequestFetch()
 const { refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { refresh: refreshPreferences } = useUserPreferences()
+const { play: playCompletionSound } = useCompletionSound()
 
 await refreshPreferences()
 
@@ -198,18 +199,23 @@ async function refreshAfterChange(): Promise<void> {
     await Promise.all([runSearch(), refreshLists(true), refreshCounts()])
 }
 
-async function patchTask(taskId: string, patch: Record<string, unknown>): Promise<void> {
+async function patchTask(taskId: string, patch: Record<string, unknown>): Promise<boolean> {
     error.value = ''
     try {
         await requestFetch(`/api/tasks/${taskId}`, { method: 'PUT', body: patch })
         await refreshAfterChange()
+        return true
     } catch (cause) {
         error.value = apiErrorMessage(cause)
+        return false
     }
 }
 
 async function toggleTask(task: SmartTaskDto): Promise<void> {
-    await patchTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
+    const completing = task.status !== 'done'
+    if (await patchTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' }) && completing) {
+        playCompletionSound()
+    }
 }
 
 async function toggleImportant(task: SmartTaskDto): Promise<void> {

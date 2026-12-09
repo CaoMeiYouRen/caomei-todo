@@ -96,8 +96,8 @@ export function useSmartTasks(view: MaybeRefOrGetter<SmartListKey>) {
         return enriched
     }
 
-    async function toggle(task: SmartTaskDto): Promise<void> {
-        await patch(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
+    async function toggle(task: SmartTaskDto): Promise<SmartTaskDto> {
+        return patch(task.id, { status: task.status === 'done' ? 'todo' : 'done' })
     }
 
     async function remove(taskId: string): Promise<void> {

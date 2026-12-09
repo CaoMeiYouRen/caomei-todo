@@ -62,6 +62,9 @@
                 />
                 <span>{{ t('settings.shortcutsEnabled') }}</span>
             </div>
+            <p class="settings-hint">
+                {{ t('settings.shortcutsEnabledHint') }}
+            </p>
             <label class="settings-field">
                 <span>{{ t('settings.weekStart') }}</span>
                 <CaomeiSelect

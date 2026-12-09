@@ -149,6 +149,7 @@ const { user } = useAuth()
 const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
 const { online, conflicts, rejections, revision, dismissConflicts, dismissRejections, start: startOfflineSync, stop: stopOfflineSync } = useOfflineSync()
+const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 const drawerOpen = ref(false)
 
 watch(revision, () => {
@@ -156,6 +157,9 @@ watch(revision, () => {
 })
 
 function onShortcut(event: KeyboardEvent): void {
+    if (!userSettings.value.shortcutsEnabled) {
+        return
+    }
     const target = event.target as HTMLElement | null
     const typing = target?.tagName === 'INPUT'
         || target?.tagName === 'TEXTAREA'
@@ -201,7 +205,7 @@ onBeforeUnmount(() => {
 })
 
 if (user.value) {
-    await Promise.all([refresh(), refreshSmartCounts()])
+    await Promise.all([refresh(), refreshSmartCounts(), refreshPreferences()])
 }
 
 const tabItems = computed(() => [
