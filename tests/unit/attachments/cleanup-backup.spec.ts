@@ -163,4 +163,54 @@ describe('附件清理与备份', () => {
         expect(() => backupDatabase({ root, source: join(root, 'app.sqlite'), target: `${target}-shm` }))
             .toThrow('WAL / SHM')
     })
+
+    it('备份包含列表背景目录并在失败注入时回滚', async () => {
+        const backgroundsDir = join(root, 'list-backgrounds')
+        await mkdir(backgroundsDir, { recursive: true })
+        await writeFile(join(backgroundsDir, 'b1.png'), 'one')
+        await writeFile(join(backgroundsDir, 'b2.jpg'), 'two')
+
+        const target = join(root, 'bg-backup.sqlite')
+        const result = backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target,
+            backgroundsDir,
+        })
+        expect(result.backgrounds).toBe(2)
+        expect(result.backgroundsDir).toBe(`${target}.backgrounds`)
+        const manifest = JSON.parse(await readFile(`${target}.manifest.json`, 'utf8')) as {
+            backgrounds: number
+            backgroundsDir: string
+            backgroundsDirExists: boolean
+        }
+        expect(manifest.backgrounds).toBe(2)
+        expect(manifest.backgroundsDir).toBe(`${target}.backgrounds`)
+        expect(manifest.backgroundsDirExists).toBe(true)
+        expect(await readFile(join(result.backgroundsDir!, 'b1.png'), 'utf8')).toBe('one')
+
+        // 失败注入：背景目录 rename 失败时，已提交的数据库与清单也要回滚。
+        const faultTarget = join(root, 'bg-fault.sqlite')
+        expect(() => backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target: faultTarget,
+            backgroundsDir,
+            faults: { failRename: 'backgrounds' },
+        })).toThrow('测试注入')
+        expect(() => statSync(faultTarget)).toThrow()
+        expect(() => statSync(`${faultTarget}.backgrounds`)).toThrow()
+        expect(() => statSync(`${faultTarget}.manifest.json`)).toThrow()
+
+        // 缺少背景目录时 manifest 记录为不存在，不阻塞备份。
+        const emptyTarget = join(root, 'bg-empty.sqlite')
+        const empty = backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target: emptyTarget,
+            backgroundsDir: join(root, 'missing-backgrounds'),
+        })
+        expect(empty.backgrounds).toBe(0)
+        expect(empty.backgroundsDir).toBeNull()
+    })
 })

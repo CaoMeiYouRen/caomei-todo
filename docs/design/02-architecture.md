@@ -905,7 +905,7 @@ packages/
 
 - 多阶段构建：`node:24-bookworm-slim` + pnpm；构建产物 `.output`。
 - 一期必须保留 better-sqlite3 原生依赖；若镜像裁剪导致无法加载，先修镜像（预编译、保留原生模块），不能靠切数据库绕过——一期没有 Postgres / MySQL 实现。
-- 非 root 用户运行；`/data` 可写；附件与原始证据目录必须位于 `/data` 挂载卷内（`ATTACHMENTS_DIR` / `ARTIFACTS_DIR`）；健康检查 `GET /api/health`。
+- 非 root 用户运行；`/data` 可写；附件、列表背景与原始证据目录必须位于 `/data` 挂载卷内（`ATTACHMENTS_DIR` / `LIST_BACKGROUNDS_DIR` / `ARTIFACTS_DIR`）；健康检查 `GET /api/health`。
 
 ### 14.1.1 内部维护端点
 
@@ -929,6 +929,7 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
       MARKDOWN_MIRROR_PATH: /data/tasks.md
       ATTACHMENTS_DIR: /data/attachments
+      LIST_BACKGROUNDS_DIR: /data/list-backgrounds
       ARTIFACTS_DIR: /data/artifacts
       ATTACHMENT_RETENTION_DAYS: 30
       TRASH_RETENTION_DAYS: 30

@@ -37,6 +37,7 @@ ENV PORT=3000
 ENV DATABASE_URL=sqlite:///data/caomei-todo.sqlite
 ENV ATTACHMENTS_DIR=/data/attachments
 ENV ARTIFACTS_DIR=/data/artifacts
+ENV LIST_BACKGROUNDS_DIR=/data/list-backgrounds
 
 WORKDIR /app
 

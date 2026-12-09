@@ -72,6 +72,7 @@ export function backupDatabase({
     source,
     target,
     attachmentsDir,
+    backgroundsDir,
     now = new Date(),
     faults = {},
 } = {}) {
@@ -80,8 +81,9 @@ export function backupDatabase({
     }
     assertSafeTargets(source, target)
     const targetAttachments = `${target}.attachments`
+    const targetBackgrounds = `${target}.backgrounds`
     const targetManifest = `${target}.manifest.json`
-    if (existsSync(target) || existsSync(targetManifest) || existsSync(targetAttachments)) {
+    if (existsSync(target) || existsSync(targetManifest) || existsSync(targetAttachments) || existsSync(targetBackgrounds)) {
         throw new Error(`备份集已存在：${target}`)
     }
 
@@ -89,6 +91,7 @@ export function backupDatabase({
     const suffix = `${process.pid}-${now.getTime()}`
     const tempTarget = `${target}.tmp-${suffix}`
     const tempAttachments = `${targetAttachments}.tmp-${suffix}`
+    const tempBackgrounds = `${targetBackgrounds}.tmp-${suffix}`
     const tempManifest = `${targetManifest}.tmp-${suffix}`
     try {
         const db = new Database(source, { readonly: true })
@@ -117,12 +120,23 @@ export function backupDatabase({
             attachments = countFiles(tempAttachments)
         }
 
+        const sourceBackgrounds = resolve(root, backgroundsDir ?? ((process.env.LIST_BACKGROUNDS_DIR ?? '').trim() || './data/list-backgrounds'))
+        const backgroundsDirExists = existsSync(sourceBackgrounds)
+        let backgrounds = 0
+        if (backgroundsDirExists) {
+            cpSync(sourceBackgrounds, tempBackgrounds, { recursive: true })
+            backgrounds = countFiles(tempBackgrounds)
+        }
+
         const manifest = {
             database: target,
             source,
             attachmentsDir: attachmentsDirExists ? targetAttachments : null,
             attachments,
             attachmentsDirExists,
+            backgroundsDir: backgroundsDirExists ? targetBackgrounds : null,
+            backgrounds,
+            backgroundsDirExists,
             dbRows: { attachments: dbRows },
             integrity,
             createdAt: now.toISOString(),
@@ -140,6 +154,13 @@ export function backupDatabase({
                 renameSync(tempAttachments, targetAttachments)
                 committed.push(targetAttachments)
             }
+            if (faults.failRename === 'backgrounds') {
+                throw new Error('测试注入：背景目录 rename 失败')
+            }
+            if (backgroundsDirExists) {
+                renameSync(tempBackgrounds, targetBackgrounds)
+                committed.push(targetBackgrounds)
+            }
             if (faults.failRename === 'manifest') {
                 throw new Error('测试注入：manifest rename 失败')
             }
@@ -147,7 +168,7 @@ export function backupDatabase({
             committed.push(targetManifest)
         } catch (error) {
             for (const path of committed) {
-                if (path === targetAttachments) {
+                if (path === targetAttachments || path === targetBackgrounds) {
                     rmSync(path, { recursive: true, force: true })
                 } else {
                     rmSync(path, { force: true })
@@ -155,12 +176,15 @@ export function backupDatabase({
             }
             throw error
         }
-        return { target, attachmentsDir: attachmentsDirExists ? targetAttachments : null, attachments, dbRows, manifest }
+        return { target, attachmentsDir: attachmentsDirExists ? targetAttachments : null, attachments, backgroundsDir: backgroundsDirExists ? targetBackgrounds : null, backgrounds, dbRows, manifest }
     } catch (error) {
         rmSync(tempTarget, { force: true })
         rmSync(tempManifest, { force: true })
         if (existsSync(tempAttachments)) {
             rmSync(tempAttachments, { recursive: true, force: true })
+        }
+        if (existsSync(tempBackgrounds)) {
+            rmSync(tempBackgrounds, { recursive: true, force: true })
         }
         throw error
     }
@@ -177,7 +201,7 @@ function main() {
     const target = resolve(projectRoot, targetArg)
     const result = backupDatabase({ root: projectRoot, source, target })
     console.info(`备份完成：${result.target}`)
-    console.info(`数据库附件索引：${result.dbRows} 条；附件：${result.attachments} 个文件`)
+    console.info(`数据库附件索引：${result.dbRows} 条；附件：${result.attachments} 个文件；背景：${result.backgrounds} 个文件`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

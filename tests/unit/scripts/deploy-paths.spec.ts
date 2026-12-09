@@ -3,11 +3,16 @@ import { checkComposePaths } from '../../../scripts/check-deploy-paths.mjs'
 
 describe('部署路径校验', () => {
     it('绝对路径通过', () => {
-        expect(checkComposePaths('ATTACHMENTS_DIR: /data/attachments\nARTIFACTS_DIR: /data/artifacts')).toEqual([])
+        expect(checkComposePaths('ATTACHMENTS_DIR: /data/attachments\nARTIFACTS_DIR: /data/artifacts\nLIST_BACKGROUNDS_DIR: /data/list-backgrounds')).toEqual([])
+    })
+
+    it('缺少背景目录时失败', () => {
+        const errors = checkComposePaths('ATTACHMENTS_DIR: /data/attachments\nARTIFACTS_DIR: /data/artifacts')
+        expect(errors).toEqual(['缺少 LIST_BACKGROUNDS_DIR 字面量配置'])
     })
 
     it('相对路径与插值被拦截', () => {
-        const errors = checkComposePaths('ATTACHMENTS_DIR: ./data/attachments\nARTIFACTS_DIR: ${ARTIFACTS_DIR:-/data/artifacts}')
-        expect(errors).toHaveLength(2)
+        const errors = checkComposePaths('ATTACHMENTS_DIR: ./data/attachments\nARTIFACTS_DIR: ${ARTIFACTS_DIR:-/data/artifacts}\nLIST_BACKGROUNDS_DIR: ./data/list-backgrounds')
+        expect(errors).toHaveLength(3)
     })
 })

@@ -2,6 +2,8 @@ export interface BackupResult {
     target: string
     attachmentsDir: string | null
     attachments: number
+    backgroundsDir: string | null
+    backgrounds: number
     dbRows: number
     manifest: {
         database: string
@@ -9,6 +11,9 @@ export interface BackupResult {
         attachmentsDir: string | null
         attachments: number
         attachmentsDirExists: boolean
+        backgroundsDir: string | null
+        backgrounds: number
+        backgroundsDirExists: boolean
         dbRows: { attachments: number }
         integrity: string
         createdAt: string
@@ -20,6 +25,7 @@ export function backupDatabase(options?: {
     source?: string
     target?: string
     attachmentsDir?: string
+    backgroundsDir?: string
     now?: Date
-    faults?: { failRename?: 'attachments' | 'manifest' }
+    faults?: { failRename?: 'attachments' | 'backgrounds' | 'manifest' }
 }): BackupResult

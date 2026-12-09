@@ -16,6 +16,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REQUIRED = [
     { key: 'ATTACHMENTS_DIR', value: '/data/attachments' },
     { key: 'ARTIFACTS_DIR', value: '/data/artifacts' },
+    { key: 'LIST_BACKGROUNDS_DIR', value: '/data/list-backgrounds' },
 ]
 
 export function checkComposePaths(content) {
