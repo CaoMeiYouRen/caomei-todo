@@ -65,6 +65,9 @@
             <p class="settings-hint">
                 {{ t('settings.shortcutsEnabledHint') }}
             </p>
+            <p v-if="!generalSettings.shortcutsEnabled" class="settings-hint">
+                {{ t('settings.shortcutsOffHint') }}
+            </p>
             <label class="settings-field">
                 <span>{{ t('settings.weekStart') }}</span>
                 <CaomeiSelect

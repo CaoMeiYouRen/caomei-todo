@@ -191,8 +191,36 @@ watch(revision, () => {
     void refresh(true)
 })
 
+function focusableElements(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => element.offsetParent !== null)
+}
+
+function resolveFocusTarget(backwards = false): HTMLElement | null {
+    const sidebar = document.querySelector<HTMLElement>('.app-sidebar')
+    const main = document.querySelector<HTMLElement>('#main-content')
+    if (!main) {
+        return null
+    }
+    const sidebarVisible = Boolean(sidebar && sidebar.offsetParent !== null)
+    const inSidebar = Boolean(sidebar?.contains(document.activeElement))
+    // 侧栏在 ≤1023px 隐藏时回落到主区，避免 F6 变成无事发生的死键。
+    const root = sidebar && sidebarVisible ? (inSidebar ? main : sidebar) : main
+    const targets = focusableElements(root)
+    return (backwards ? targets.at(-1) : targets[0]) ?? root
+}
+
 function onShortcut(event: KeyboardEvent): void {
     if (!userSettings.value.shortcutsEnabled) {
+        return
+    }
+    if (event.key === 'F6' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.repeat) {
+        const target = resolveFocusTarget(event.shiftKey)
+        if (!target) {
+            return
+        }
+        event.preventDefault()
+        target.focus()
         return
     }
     const target = event.target as HTMLElement | null
@@ -404,6 +432,11 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
 .app-main {
     min-width: 0;
     flex: 1;
+}
+
+.app-main:focus {
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: -2px;
 }
 
 .app-mobile-nav,

@@ -32,6 +32,7 @@ jobs:
           path: |
             artifacts/ui/2026-12-08-sharing
             artifacts/ui/2026-12-09-i18n
+            artifacts/ui/2026-12-10-a11y-zoom
           if-no-files-found: ignore
 
   test:
