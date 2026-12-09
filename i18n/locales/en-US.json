@@ -117,7 +117,8 @@
     "invalidJson": "The file is not valid JSON",
     "pinImportantHint": "When on, starred tasks come before other open tasks.",
     "confirmDeleteHint": "When off, deleting moves the item straight to Trash; it can still be restored.",
-    "shortcutsEnabledHint": "When off, Alt+N / L / M / S and / no longer capture browser keys."
+    "shortcutsEnabledHint": "When off, Alt+N / L / M / S and / no longer capture browser keys.",
+    "weekStartHint": "Applies to the calendar grid, week titles and date ranges."
   },
   "lists": {
     "title": "Lists",

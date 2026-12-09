@@ -54,3 +54,45 @@ test('日历视图渲染、切换与任务跳转', async ({ page }) => {
         }
     }
 })
+
+test('周开始偏好影响周标题与月网格', async ({ page }) => {
+    await page.request.put('/api/settings/preferences', { data: { weekStartsOn: 'sunday' } })
+    try {
+        await page.goto('/calendar?date=2026-12-09&view=week')
+        await expect(page.locator('.week-day__weekday').first()).toHaveText('周日')
+        await expect(page.locator('.week-day__weekday').last()).toHaveText('周六')
+        await expect(page.locator('.calendar-toolbar__heading h1')).toHaveText('12月6日 – 12月12日')
+
+        await page.reload()
+        await expect(page.locator('.week-day__weekday').first()).toHaveText('周日')
+
+        await page.getByRole('button', { name: '月', exact: true }).click()
+        await expect(page.locator('.month-day')).toHaveCount(42)
+        await expect(page.locator('.month-day__number').first()).toHaveText('29')
+        await expect(page.locator('.month-day__number').last()).toHaveText('9')
+        // 周日开始：11 月 29/30 与 1 月 1–9 共 11 格跨月灰显。
+        await expect(page.locator('.month-day--outside')).toHaveCount(11)
+    } finally {
+        await page.request.put('/api/settings/preferences', { data: { weekStartsOn: 'monday' } })
+    }
+})
+
+test('设置页切换周开始后日历立即生效', async ({ page }) => {
+    await page.request.put('/api/settings/preferences', { data: { weekStartsOn: 'monday' } })
+    try {
+        await page.goto('/settings')
+        await page.waitForLoadState('networkidle')
+        await page.waitForTimeout(400)
+        await page.getByLabel('每周开始于').click()
+        await Promise.all([
+            page.waitForResponse((response) => response.url().includes('/api/settings/preferences') && response.request().method() === 'PUT'),
+            page.locator('[role="listbox"]:visible').getByRole('option', { name: '周日' }).click(),
+        ])
+
+        await page.locator('.app-sidebar').getByRole('link', { name: '日历' }).click()
+        await page.waitForURL(/\/calendar/)
+        await expect(page.locator('.week-day__weekday').first()).toHaveText('周日')
+    } finally {
+        await page.request.put('/api/settings/preferences', { data: { weekStartsOn: 'monday' } })
+    }
+})

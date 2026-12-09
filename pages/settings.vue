@@ -73,6 +73,9 @@
                     @update:model-value="updateWeekStart"
                 />
             </label>
+            <p class="settings-hint">
+                {{ t('settings.weekStartHint') }}
+            </p>
             <p
                 v-if="preferencesError"
                 class="settings-error"

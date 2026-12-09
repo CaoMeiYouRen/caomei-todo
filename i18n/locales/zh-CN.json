@@ -117,7 +117,8 @@
     "invalidJson": "文件不是有效的 JSON",
     "pinImportantHint": "开启后已加星的任务排在未完成任务前面。",
     "confirmDeleteHint": "关闭后删除直接进入回收站，仍可恢复。",
-    "shortcutsEnabledHint": "关闭后 Alt+N / L / M / S 与 / 不再拦截浏览器按键。"
+    "shortcutsEnabledHint": "关闭后 Alt+N / L / M / S 与 / 不再拦截浏览器按键。",
+    "weekStartHint": "影响日历网格、周标题与日期范围。"
   },
   "lists": {
     "title": "列表",

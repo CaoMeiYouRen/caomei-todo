@@ -167,6 +167,7 @@ import { dateFromKey } from '~~/shared/calendar/grid'
 import { weekTitleRange, weekdayIndex } from '~~/shared/calendar/labels'
 
 const requestFetch = useRequestFetch()
+const { settings: userSettings } = useUserPreferences()
 const route = useRoute()
 const router = useRouter()
 const todayKey = localDateKey()
@@ -179,15 +180,20 @@ const events = ref<CalendarEventDto[]>([])
 const loading = ref(false)
 const error = ref('')
 
-const days = computed(() => mode.value === 'week' ? weekDays(anchorKey.value) : monthGridDays(anchorKey.value))
-const range = computed(() => mode.value === 'week' ? weekRange(anchorKey.value) : monthRange(anchorKey.value))
+const weekStart = computed(() => userSettings.value.weekStartsOn)
+const days = computed(() => mode.value === 'week'
+    ? weekDays(anchorKey.value, weekStart.value)
+    : monthGridDays(anchorKey.value, weekStart.value))
+const range = computed(() => mode.value === 'week'
+    ? weekRange(anchorKey.value, weekStart.value)
+    : monthRange(anchorKey.value, weekStart.value))
 const { t, d } = useI18n({ useScope: 'global' })
 
 const title = computed(() => {
     if (mode.value === 'month') {
         return d(dateFromKey(anchorKey.value), 'monthTitle')
     }
-    const range = weekTitleRange(anchorKey.value)
+    const range = weekTitleRange(anchorKey.value, weekStart.value)
     return `${d(dateFromKey(range.from), 'dayMonth')} – ${d(dateFromKey(range.to), 'dayMonth')}`
 })
 
@@ -256,7 +262,7 @@ function goToday(): void {
 }
 
 await load()
-watch([anchorKey, mode], load)
+watch([anchorKey, mode, weekStart], load)
 watch([mode, anchorKey], () => {
     void router.replace({ query: { ...route.query, view: mode.value, date: anchorKey.value } })
 })

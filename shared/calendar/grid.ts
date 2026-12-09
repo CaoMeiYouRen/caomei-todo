@@ -1,3 +1,5 @@
+import type { WeekStart } from '../types/preferences'
+
 /**
  * 日历网格的纯日期计算；全部按本地日期键处理，避免 UTC 与用户时区错位。
  */
@@ -30,24 +32,24 @@ export function addMonthsKey(key: string, months: number): string {
     return dateKeyOf(date)
 }
 
-/** 周一为一周起点。 */
-export function startOfWeekKey(key: string): string {
+/** 默认周一为一周起点；周日开始时按 getDay() 回退。 */
+export function startOfWeekKey(key: string, weekStart: WeekStart = 'monday'): string {
     const date = dateFromKey(key)
-    const offset = (date.getDay() + 6) % 7
+    const offset = weekStart === 'sunday' ? date.getDay() : (date.getDay() + 6) % 7
     date.setDate(date.getDate() - offset)
     return dateKeyOf(date)
 }
 
-export function weekDays(key: string): string[] {
-    const start = startOfWeekKey(key)
+export function weekDays(key: string, weekStart: WeekStart = 'monday'): string[] {
+    const start = startOfWeekKey(key, weekStart)
     return Array.from({ length: 7 }, (_, index) => addDaysKey(start, index))
 }
 
-/** 月视图固定 6 行 × 7 列，从包含 1 号的周一开到 42 天。 */
-export function monthGridDays(key: string): string[] {
+/** 月视图固定 6 行 × 7 列，从包含 1 号的周首日（按 weekStart）开到 42 天。 */
+export function monthGridDays(key: string, weekStart: WeekStart = 'monday'): string[] {
     const date = dateFromKey(key)
     const first = new Date(date.getFullYear(), date.getMonth(), 1, 12)
-    const start = startOfWeekKey(dateKeyOf(first))
+    const start = startOfWeekKey(dateKeyOf(first), weekStart)
     return Array.from({ length: 42 }, (_, index) => addDaysKey(start, index))
 }
 
@@ -61,13 +63,13 @@ function startIso(key: string): string {
     return date.toISOString()
 }
 
-export function weekRange(key: string): { from: string, to: string } {
-    const start = startOfWeekKey(key)
+export function weekRange(key: string, weekStart: WeekStart = 'monday'): { from: string, to: string } {
+    const start = startOfWeekKey(key, weekStart)
     return { from: startIso(start), to: startIso(addDaysKey(start, 7)) }
 }
 
-export function monthRange(key: string): { from: string, to: string } {
-    const days = monthGridDays(key)
+export function monthRange(key: string, weekStart: WeekStart = 'monday'): { from: string, to: string } {
+    const days = monthGridDays(key, weekStart)
     const start = days[0] ?? key
     return { from: startIso(start), to: startIso(addDaysKey(start, 42)) }
 }
@@ -77,8 +79,8 @@ export function formatMonthTitle(key: string): string {
     return `${date.getFullYear()}年${date.getMonth() + 1}月`
 }
 
-export function formatWeekTitle(key: string): string {
-    const days = weekDays(key)
+export function formatWeekTitle(key: string, weekStart: WeekStart = 'monday'): string {
+    const days = weekDays(key, weekStart)
     const start = dateFromKey(days[0] ?? key)
     const end = dateFromKey(days[6] ?? key)
     const startLabel = `${start.getMonth() + 1}月${start.getDate()}日`

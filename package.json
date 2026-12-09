@@ -36,7 +36,8 @@
     "reminder:soak": "node scripts/reminder-soak.mjs",
     "bench:tasks": "vitest run tests/perf/tasks-benchmark.spec.ts --reporter=verbose",
     "bench:shared": "vitest run tests/perf/shared-benchmark.spec.ts --reporter=verbose",
-    "test:e2e:sharing": "pnpm build && playwright test --config playwright.sharing.config.ts"
+    "test:e2e:sharing": "pnpm build && playwright test --config playwright.sharing.config.ts",
+    "test:calendar:tz": "cross-env TZ=UTC vitest run tests/unit/calendar && cross-env TZ=America/Los_Angeles vitest run tests/unit/calendar"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",

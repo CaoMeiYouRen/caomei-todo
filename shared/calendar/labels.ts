@@ -1,10 +1,11 @@
+import type { WeekStart } from '../types/preferences'
 import { dateFromKey, weekDays } from './grid'
 
 /**
  * 周视图标题使用闭区间：返回首日与末日 key（不依赖 UTC 解析）。
  */
-export function weekTitleRange(anchorKey: string): { from: string, to: string } {
-    const days = weekDays(anchorKey)
+export function weekTitleRange(anchorKey: string, weekStart: WeekStart = 'monday'): { from: string, to: string } {
+    const days = weekDays(anchorKey, weekStart)
     return { from: days[0]!, to: days[6]! }
 }
 
