@@ -1,4 +1,4 @@
-import type { SyncChange, SyncOpResult, SyncPullResponse, SyncSnapshot, SyncOp } from '~~/shared/types/sync'
+import type { SyncChange, SyncOpResult, SyncPullResponse, SyncSnapshot, SyncOp, SyncRejectionCode } from '~~/shared/types/sync'
 import type { TodoListSummary } from '~~/shared/types/lists'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput, UpdateTaskInput } from '~~/shared/validation/tasks'
@@ -8,6 +8,8 @@ import { offlineDb, readMeta, writeMeta, type OfflineConflict, type OutboxEntry 
 export interface OfflineRejection {
     opId: string
     taskId: string
+    listId: string | null
+    code: SyncRejectionCode
     message: string
     at: string
 }
@@ -149,6 +151,8 @@ export function useOfflineSync() {
                 nextRejections.push({
                     opId: result.opId,
                     taskId: entry.entityId,
+                    listId: entry.listId ?? null,
+                    code: result.code ?? 'other',
                     message: result.message ?? '离线改动被服务器拒绝',
                     at: nowIso(),
                 })
@@ -249,6 +253,7 @@ export function useOfflineSync() {
             entity: 'task',
             action: 'create',
             entityId: task.id,
+            listId,
             payload: { listId, ...input },
             createdAt: now,
         })
@@ -284,6 +289,7 @@ export function useOfflineSync() {
             entity: 'task',
             action: 'update',
             entityId: taskId,
+            listId: existing.listId,
             baseVersion: existing.version,
             payload: patch as Record<string, unknown>,
             createdAt: nowIso(),
@@ -299,6 +305,7 @@ export function useOfflineSync() {
             entity: 'task',
             action: 'delete',
             entityId: taskId,
+            listId: existing?.listId,
             baseVersion: existing?.version,
             createdAt: nowIso(),
         })
@@ -331,6 +338,24 @@ export function useOfflineSync() {
         }
         await offlineDb.outbox.delete(same.opId)
         await offlineDb.outbox.add({ ...entry, opId: same.opId })
+    }
+
+    /**
+     * 丢弃指定列表仍待同步的 outbox 条目（如成员被移除后无法再写入），其他列表保留。
+     */
+    async function discardOutboxForLists(listIds: string[]): Promise<number> {
+        const targets = new Set(listIds.filter(Boolean))
+        if (!targets.size) {
+            return 0
+        }
+        const entries = await offlineDb.outbox.toArray()
+        const opIds = entries.filter((entry) => entry.listId && targets.has(entry.listId)).map((entry) => entry.opId)
+        if (opIds.length) {
+            await offlineDb.outbox.bulkDelete(opIds)
+        }
+        rejections.value = rejections.value.filter((item) => !item.listId || !targets.has(item.listId))
+        await writeMeta('rejections', rejections.value)
+        return opIds.length
     }
 
     async function dismissRejections(): Promise<void> {
@@ -405,6 +430,7 @@ export function useOfflineSync() {
         queueTaskUpdate,
         queueTaskDelete,
         applySnapshot,
+        discardOutboxForLists,
         dismissConflicts,
         dismissRejections,
     }

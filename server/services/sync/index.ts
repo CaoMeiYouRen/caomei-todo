@@ -1,3 +1,4 @@
+import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
 import type { SyncChange, SyncOpResult, SyncPullResponse, SyncSnapshot } from '../../../shared/types/sync'
 import { createTaskSchema, updateTaskSchema } from '../../../shared/validation/tasks'
@@ -10,6 +11,20 @@ import type { SyncOpInput } from '../../../shared/validation/sync'
 interface ClientOpRow {
     user_id: string
     result: string | null
+}
+
+function rejectionCodeOf(error: unknown): 'forbidden' | 'not_found' | 'invalid' | 'other' {
+    const statusCode = (error as { statusCode?: number }).statusCode
+    if (statusCode === 403) {
+        return 'forbidden'
+    }
+    if (statusCode === 404) {
+        return 'not_found'
+    }
+    if (statusCode === 400) {
+        return 'invalid'
+    }
+    return 'other'
 }
 
 function messageOf(error: unknown): string {
@@ -130,7 +145,7 @@ export async function pushOps(
                 delete rest.listId
                 const parsed = createTaskSchema.safeParse(rest)
                 if (!parsed.success) {
-                    throw new Error(parsed.error.issues[0]?.message ?? '任务参数无效')
+                    throw createError({ statusCode: 400, statusMessage: parsed.error.issues[0]?.message ?? '任务参数无效' })
                 }
                 const task = await createTask(dataSource, ownerId, listId, parsed.data, { id: op.entityId })
                 result = { opId: op.opId, status: 'applied', result: task }
@@ -146,7 +161,7 @@ export async function pushOps(
                 } else {
                     const parsed = updateTaskSchema.safeParse(op.payload ?? {})
                     if (!parsed.success) {
-                        throw new Error(parsed.error.issues[0]?.message ?? '任务参数无效')
+                        throw createError({ statusCode: 400, statusMessage: parsed.error.issues[0]?.message ?? '任务参数无效' })
                     }
                     const task = await updateTask(dataSource, ownerId, op.entityId, parsed.data)
                     result = { opId: op.opId, status: 'applied', result: task }
@@ -159,7 +174,7 @@ export async function pushOps(
                 result = { opId: op.opId, status: 'applied' }
             }
         } catch (error) {
-            result = { opId: op.opId, status: 'rejected', message: messageOf(error) }
+            result = { opId: op.opId, status: 'rejected', message: messageOf(error), code: rejectionCodeOf(error) }
         }
 
         await saveOp(dataSource, ownerId, op, result)

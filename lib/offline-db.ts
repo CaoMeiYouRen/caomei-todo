@@ -10,6 +10,8 @@ export interface OutboxEntry {
     entityId: string
     baseVersion?: number
     payload?: Record<string, unknown>
+    /** 任务所属列表，用于按列表清理被拒队列。 */
+    listId?: string
     createdAt: string
 }
 

@@ -5,6 +5,7 @@ import { createList, listLists } from '../../../server/services/lists'
 import { createTask, getTask } from '../../../server/services/tasks'
 import { createTag, setTaskTags } from '../../../server/services/tags'
 import { buildSnapshot, pullChanges, pushOps } from '../../../server/services/sync'
+import { createListInvite, redeemListInvite } from '../../../server/services/lists/invites'
 import { copyList } from '../../../server/services/lists/copy'
 import { uuidv7 } from '../../../server/utils/id'
 import type { SyncOpInput } from '../../../shared/validation/sync'
@@ -77,6 +78,35 @@ describe('增量同步', () => {
         const [duplicate] = await pushOps(dataSource, 'user-1', [updateOp])
         expect(duplicate?.status).toBe('duplicate')
         expect((await getTask(dataSource, 'user-1', task.id)).version).toBe(updated.version)
+    })
+
+    it('拒绝结果区分权限 / 不存在 / 参数无效', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, { title: '拒绝分类' })
+        const [notFound] = await pushOps(dataSource, 'user-1', [op({
+            action: 'update',
+            entityId: 'missing-task',
+            baseVersion: 0,
+            payload: { title: '不存在' },
+        })])
+        expect(notFound?.code).toBe('not_found')
+
+        const [invalid] = await pushOps(dataSource, 'user-1', [op({
+            action: 'update',
+            entityId: task.id,
+            baseVersion: task.version,
+            payload: { title: '' },
+        })])
+        expect(invalid?.code).toBe('invalid')
+
+        const invite = await createListInvite(dataSource, 'user-1', defaultListId, { role: 'viewer' })
+        await redeemListInvite(dataSource, 'user-2', invite.code)
+        const [forbidden] = await pushOps(dataSource, 'user-2', [op({
+            action: 'update',
+            entityId: task.id,
+            baseVersion: task.version,
+            payload: { title: 'viewer 写入' },
+        })])
+        expect(forbidden?.code).toBe('forbidden')
     })
 
     it('版本落后返回 conflict 并给出服务端记录', async () => {

@@ -39,11 +39,15 @@ export interface SyncOp {
 
 export type SyncStatus = 'applied' | 'duplicate' | 'conflict' | 'rejected'
 
+export type SyncRejectionCode = 'forbidden' | 'not_found' | 'invalid' | 'other'
+
 export interface SyncOpResult {
     opId: string
     status: SyncStatus
     result?: TaskDto
     message?: string
+    /** 拒绝原因分类：权限 / 不存在 / 参数无效 / 其他。 */
+    code?: SyncRejectionCode
 }
 
 export interface SyncPushResponse {

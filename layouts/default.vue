@@ -93,6 +93,14 @@
             >
                 <span>{{ t('offline.rejections', {count: rejections.length}) }}</span>
                 <button
+                    v-if="recoverableListIds.length"
+                    type="button"
+                    class="offline-banner__action"
+                    @click="returnFromRejectedList"
+                >
+                    {{ t('offline.backToList') }}
+                </button>
+                <button
                     type="button"
                     class="offline-banner__action"
                     @click="dismissRejections"
@@ -143,17 +151,44 @@
 </template>
 
 <script setup lang="ts">
+import { recoverableListIds as collectRecoverableListIds } from '~/lib/offline-rejection'
+
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
 const { user } = useAuth()
 const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
-const { online, conflicts, rejections, revision, dismissConflicts, dismissRejections, start: startOfflineSync, stop: stopOfflineSync } = useOfflineSync()
+const {
+    online,
+    conflicts,
+    rejections,
+    revision,
+    dismissConflicts,
+    dismissRejections,
+    discardOutboxForLists,
+    start: startOfflineSync,
+    stop: stopOfflineSync,
+} = useOfflineSync()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 const drawerOpen = ref(false)
 
+const recoverableListIds = computed(() => collectRecoverableListIds(
+    rejections.value,
+    new Set(lists.value.map((item) => item.id)),
+))
+
+async function returnFromRejectedList(): Promise<void> {
+    try {
+        await discardOutboxForLists(recoverableListIds.value)
+        await refresh(true)
+    } finally {
+        await navigateTo('/lists')
+    }
+}
+
 watch(revision, () => {
-    void refresh()
+    // 拒绝后的快照会移除已不可见的列表，必须强制刷新缓存。
+    void refresh(true)
 })
 
 function onShortcut(event: KeyboardEvent): void {
