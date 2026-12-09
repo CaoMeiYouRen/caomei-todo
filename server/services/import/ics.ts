@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/types/ics-import'
 import { parseIcs, type ParsedIcsTask } from '../../../shared/ics/parse'
 import { getList } from '../lists'
+import { ensureTag as ensureTagRecord } from '../tags'
 
 interface ExistingTaskRow {
     id: string
@@ -110,23 +111,13 @@ export async function previewIcsImport(
 }
 
 async function ensureTag(manager: EntityManager, ownerId: string, name: string): Promise<{ id: string, created: boolean }> {
-    const rows: Array<{ id: string, deleted_at: string | null }> = await manager.query(
-        'SELECT id, deleted_at FROM tags WHERE owner_id = ? AND name = ?',
+    const rows: Array<{ id: string }> = await manager.query(
+        'SELECT id FROM tags WHERE owner_id = ? AND name = ?',
         [ownerId, name],
     )
-    const existing = rows[0]
-    if (existing) {
-        if (existing.deleted_at !== null) {
-            await manager.query('UPDATE tags SET deleted_at = NULL, updated_at = ? WHERE id = ?', [new Date().toISOString(), existing.id])
-        }
-        return { id: existing.id, created: false }
-    }
-    const id = uuidv7()
-    await manager.query(
-        'INSERT INTO tags (id, owner_id, name, color, deleted_at) VALUES (?, ?, ?, NULL, NULL)',
-        [id, ownerId, name],
-    )
-    return { id, created: true }
+    const existed = Boolean(rows[0])
+    const tag = await ensureTagRecord(manager, ownerId, name)
+    return { id: tag.id, created: !existed }
 }
 
 function statusOf(task: ParsedIcsTask): string {

@@ -52,7 +52,7 @@ export async function pullChanges(
     for (const row of page) {
         let payload: unknown = row.payload ? JSON.parse(row.payload) : null
         // 批量 / 排序 / 标签等写路径只记实体 ID，pull 时补齐当前快照，避免成员端拉不到状态。
-        if (payload === null && row.entity === 'task' && row.op === 'update') {
+        if (payload === null && row.entity === 'task' && (row.op === 'update' || row.op === 'create')) {
             try {
                 payload = await getTask(dataSource, ownerId, row.entity_id)
             } catch {

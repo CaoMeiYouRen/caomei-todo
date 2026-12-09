@@ -31,6 +31,10 @@ export const createListSchema = z.object({
     groupId: listGroupIdSchema.optional(),
 })
 
+export const copyListSchema = z.strictObject({
+    name: nameSchema,
+})
+
 export const updateListSchema = z.object({
     name: nameSchema.optional(),
     color: colorSchema.optional(),

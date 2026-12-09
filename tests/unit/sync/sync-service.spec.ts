@@ -5,6 +5,7 @@ import { createList, listLists } from '../../../server/services/lists'
 import { createTask, getTask } from '../../../server/services/tasks'
 import { createTag, setTaskTags } from '../../../server/services/tags'
 import { buildSnapshot, pullChanges, pushOps } from '../../../server/services/sync'
+import { copyList } from '../../../server/services/lists/copy'
 import { uuidv7 } from '../../../server/utils/id'
 import type { SyncOpInput } from '../../../shared/validation/sync'
 
@@ -46,6 +47,18 @@ describe('增量同步', () => {
         const second = await pullChanges(dataSource, 'user-1', first.cursor, 500)
         expect(second.changes).toEqual([])
         expect(second.cursor).toBe(first.cursor)
+    })
+
+    it('复制列表后 pull 的任务 create 变更带可物化 payload', async () => {
+        const task = await createTask(dataSource, 'user-1', defaultListId, { title: '复制模板任务' })
+        const copied = await copyList(dataSource, 'user-1', defaultListId, '同步副本')
+        const changes = (await pullChanges(dataSource, 'user-1', 0, 500)).changes
+        const taskCreate = changes.find((change) => change.entity === 'task'
+            && change.op === 'create'
+            && change.payload
+            && (change.payload as { listId?: string }).listId === copied.list.id)
+        expect(taskCreate).toBeTruthy()
+        expect((taskCreate?.payload as { title?: string }).title).toBe(task.title)
     })
 
     it('按 opId 幂等，重复提交返回 duplicate', async () => {

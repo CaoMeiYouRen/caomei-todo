@@ -1,5 +1,5 @@
 import { createError } from 'h3'
-import type { DataSource } from 'typeorm'
+import type { DataSource, EntityManager } from 'typeorm'
 import type { TagDto } from '../../../shared/types/tags'
 import type { CreateTagInput, UpdateTagInput } from '../../../shared/validation/tags'
 import { uuidv7 } from '../../utils/id'
@@ -89,6 +89,57 @@ export async function createTag(dataSource: DataSource, ownerId: string, input: 
         payload: created,
     })
     return created
+}
+
+/**
+ * 在指定用户命名空间内按名称查找或创建标签；软删除标签会被恢复。
+ * 供列表复制等批量场景使用，接受事务管理器以保持原子性。
+ */
+export async function ensureTag(
+    manager: DataSource | EntityManager,
+    ownerId: string,
+    name: string,
+    color: string | null = null,
+): Promise<{ id: string, name: string, color: string | null }> {
+    const rows: Array<{ id: string, name: string, color: string | null, deleted_at: string | null }> = await manager.query(
+        'SELECT id, name, color, deleted_at FROM tags WHERE owner_id = ? AND name = ?',
+        [ownerId, name],
+    )
+    const row = rows[0]
+    if (row) {
+        if (row.deleted_at === null) {
+            return { id: row.id, name: row.name, color: row.color }
+        }
+        const restoredColor = color ?? row.color
+        await manager.query('UPDATE tags SET deleted_at = NULL, color = ? WHERE id = ?', [restoredColor, row.id])
+        await logChange(manager, {
+            entity: 'tag',
+            entityId: row.id,
+            op: 'restore',
+            actorId: ownerId,
+            payload: { id: row.id, name: row.name, color: restoredColor, taskCount: 0 },
+        })
+        return { id: row.id, name: row.name, color: restoredColor }
+    }
+    const id = uuidv7()
+    try {
+        await manager.query(
+            'INSERT INTO tags (id, owner_id, name, color, deleted_at) VALUES (?, ?, ?, ?, NULL)',
+            [id, ownerId, name, color],
+        )
+    } catch (error) {
+        // 并发复制可能同时创建同名标签：唯一约束冲突时回退到已存在行。
+        const existing: Array<{ id: string, name: string, color: string | null }> = await manager.query(
+            'SELECT id, name, color FROM tags WHERE owner_id = ? AND name = ?',
+            [ownerId, name],
+        )
+        if (!existing[0]) {
+            throw error
+        }
+        return existing[0]
+    }
+    await logChange(manager, { entity: 'tag', entityId: id, op: 'create', actorId: ownerId, payload: { id, name, color, taskCount: 0 } })
+    return { id, name, color }
 }
 
 export async function updateTag(
