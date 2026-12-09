@@ -1,4 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm'
+import { removeListBackgroundFile } from '../list-backgrounds'
 
 export interface TrashCleanupResult {
     tasks: number
@@ -35,7 +36,7 @@ export async function purgeExpiredTrash(
     dataSource: DataSource,
     now = new Date(),
     keepDays = retentionDays(),
-    options: { dryRun?: boolean } = {},
+    options: { dryRun?: boolean, backgroundDir?: string } = {},
 ): Promise<TrashCleanupResult> {
     const days = Number.isFinite(keepDays) && keepDays >= 1 ? Math.floor(keepDays) : 30
     const cutoff = cutoffOf(now, days)
@@ -73,7 +74,8 @@ export async function purgeExpiredTrash(
         }
     }
 
-    return dataSource.transaction(async (manager) => {
+    const removedBackgrounds: string[] = []
+    const result = await dataSource.transaction(async (manager) => {
         const direct = await count(manager, 'SELECT COUNT(*) AS count FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', [cutoff])
         await manager.query('DELETE FROM tasks WHERE deleted_at IS NOT NULL AND deleted_at <= ?', [cutoff])
         const cascaded = await count(
@@ -81,6 +83,11 @@ export async function purgeExpiredTrash(
             'SELECT COUNT(*) AS count FROM tasks WHERE list_id IN (SELECT id FROM lists WHERE deleted_at IS NOT NULL AND deleted_at <= ?)',
             [cutoff],
         )
+        const expiredLists = await manager.query(
+            'SELECT background_key FROM lists WHERE deleted_at IS NOT NULL AND deleted_at <= ? AND background_key IS NOT NULL',
+            [cutoff],
+        ) as Array<{ background_key: string }>
+        removedBackgrounds.push(...expiredLists.map((row) => row.background_key))
         const lists = await manager.query('DELETE FROM lists WHERE deleted_at IS NOT NULL AND deleted_at <= ? RETURNING id', [cutoff]) as Array<{ id: string }>
         const groups = await manager.query('DELETE FROM list_groups WHERE deleted_at IS NOT NULL AND deleted_at <= ? RETURNING id', [cutoff]) as Array<{ id: string }>
         const tags = await manager.query('DELETE FROM tags WHERE deleted_at IS NOT NULL AND deleted_at <= ? RETURNING id', [cutoff]) as Array<{ id: string }>
@@ -97,4 +104,10 @@ export async function purgeExpiredTrash(
             dryRun: false,
         }
     })
+
+    // 文件删除放在事务提交后，避免回滚后文件已丢失。
+    for (const key of removedBackgrounds) {
+        await removeListBackgroundFile(key, { dir: options.backgroundDir })
+    }
+    return result
 }

@@ -7,6 +7,7 @@ import { CreateListSharingSchema1798500000000 } from './migrations/create-list-s
 import { AddChangeLogListId1798600000000 } from './migrations/add-change-log-list-id'
 import { CreateShareNotificationSchema1798700000000 } from './migrations/create-share-notification-schema'
 import { CreateAttachmentTable1798800000000 } from './migrations/create-attachment-schema'
+import { AddListBackgroundKey1798900000000 } from './migrations/add-list-background-key'
 import { AddListSortMode1796900000000 } from './migrations/add-list-sort-mode'
 import { CreateAgentSchema1797800000000 } from './migrations/create-agent-schema'
 import { CreateAiRunSchema1798000000000 } from './migrations/create-ai-run-schema'
@@ -54,7 +55,7 @@ export function createDataSource(databaseUrl: string): DataSource {
         type: 'better-sqlite3',
         database,
         entities: [AgentSchema, TaskAssignmentSchema, AiRunSchema, TaskArtifactSchema, McpRequestSchema, AuditLogSchema, ListGroupSchema, TodoListSchema, AttachmentSchema, ListMemberSchema, ListInviteSchema, TaskSchema, TaskStepSchema, TagSchema, TaskTagSchema, TaskOccurrenceSchema, ReminderSchema, ReminderFireSchema, PushSubscriptionSchema, NotificationChannelSchema, ReminderTestLogSchema, UserPreferenceSchema, ShareNotificationEventSchema],
-        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000, RebuildNotificationChannels1797700000000, CreateAgentSchema1797800000000, CreateAssignmentSchema1797900000000, CreateAiRunSchema1798000000000, CreateArtifactSchema1798100000000, CreateMcpRequestSchema1798200000000, CreateAuditLogSchema1798300000000, AddTaskSourceUid1798400000000, CreateListSharingSchema1798500000000, AddChangeLogListId1798600000000, CreateShareNotificationSchema1798700000000, CreateAttachmentTable1798800000000],
+        migrations: [DropLegacyAuth1796600000000, CreateTaskSchema1796700000000, AddTaskStepDeletedAt1796800000000, AddListSortMode1796900000000, AddTagDeletedAt1797000000000, CreateSyncSchema1797100000000, CreateReminderSchema1797200000000, AddReminderRetry1797300000000, CreatePushSchema1797400000000, CreateChannelSchema1797500000000, CreateReminderTestLog1797600000000, RebuildNotificationChannels1797700000000, CreateAgentSchema1797800000000, CreateAssignmentSchema1797900000000, CreateAiRunSchema1798000000000, CreateArtifactSchema1798100000000, CreateMcpRequestSchema1798200000000, CreateAuditLogSchema1798300000000, AddTaskSourceUid1798400000000, CreateListSharingSchema1798500000000, AddChangeLogListId1798600000000, CreateShareNotificationSchema1798700000000, CreateAttachmentTable1798800000000, AddListBackgroundKey1798900000000],
         migrationsTableName: 'migrations',
         synchronize: false,
         migrationsRun: false,

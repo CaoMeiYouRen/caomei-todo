@@ -21,6 +21,7 @@ interface ListRow {
     group_id: string | null
     sort_order: number
     sort_mode: string
+    background_key: string | null
     version: number
     total_tasks: number
     incomplete_tasks: number
@@ -93,6 +94,7 @@ function mapList(row: ListRow, viewerId?: string): TodoListSummary {
         groupId: viewerId === undefined || row.owner_id === viewerId ? (row.group_id ?? null) : null,
         sortOrder: Number(row.sort_order),
         sortMode: (row.sort_mode as ListSortMode) ?? 'manual',
+        backgroundKey: row.background_key ?? null,
         version: Number(row.version),
         totalTasks: Number(row.total_tasks),
         incompleteTasks: Number(row.incomplete_tasks),
@@ -109,7 +111,7 @@ function mapGroup(row: GroupRow): TodoListGroup {
 
 async function selectLists(dataSource: DataSource, ownerId: string, ownedOnly = false): Promise<TodoListSummary[]> {
     const rows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.owner_id, m.role AS member_role, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
+        `SELECT l.id, l.owner_id, m.role AS member_role, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.background_key, l.version,
                 (SELECT COUNT(*) FROM list_members lm
                   WHERE lm.list_id = l.id AND lm.principal_type = 'user' AND lm.deleted_at IS NULL) AS member_count,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
@@ -154,7 +156,7 @@ export async function listLists(
 export async function getList(dataSource: DataSource, userId: string, listId: string): Promise<TodoListSummary> {
     const role = await assertListRole(dataSource, userId, listId, 'viewer')
     const rows: ListRow[] = await dataSource.query(
-        `SELECT l.id, l.owner_id, ? AS member_role, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.version,
+        `SELECT l.id, l.owner_id, ? AS member_role, l.name, l.color, l.icon, l.group_id, l.sort_order, l.sort_mode, l.background_key, l.version,
                 (SELECT COUNT(*) FROM list_members lm
                   WHERE lm.list_id = l.id AND lm.principal_type = 'user' AND lm.deleted_at IS NULL) AS member_count,
                 (SELECT COUNT(*) FROM tasks t WHERE t.list_id = l.id AND t.deleted_at IS NULL) AS total_tasks,
