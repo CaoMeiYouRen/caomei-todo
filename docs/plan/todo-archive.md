@@ -13,6 +13,7 @@
 | M3 | AI + MCP：agent、指派 / 验收、成本预算、7 工具、审计 | 已归档；真实 MCP 宿主 / LLM / 多实例限流遗留 | [todo-archive-phases-m3](./archive/todo-archive-phases-m3.md) | 2026-12-07 |
 | M4 | 互操作与打磨：日历、ICS、建议、高亮、移动壳、性能 / 视觉基线 | 已归档（有边界）；第三方 ICS 验收 / 列表背景图遗留 | [todo-archive-phases-m4](./archive/todo-archive-phases-m4.md) | 2026-12-07 |
 | M5 | 共享与打磨：权限、成员、指派、通知、审计、附件、i18n、清理、性能 | 已归档（有边界）；真机 / 多实例 / 外部通道 / 跨机器恢复遗留 | [todo-archive-phases-m5](./archive/todo-archive-phases-m5.md) | 2026-12-09 |
+| M6 | 对齐补完与本机收口：偏好、背景、复制、只读、离线拒绝、恢复、文案、F6/缩放 | 已闭环（12 / 12）；环境类验收留 Backlog | [todo-archive-phases-m6](./archive/todo-archive-phases-m6.md) | 2026-12-10 |
 
 ## 说明
 

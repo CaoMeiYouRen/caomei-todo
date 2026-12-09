@@ -250,7 +250,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 9. M6 对齐补完与本机收口
 
-> 状态：进行中，当前阶段正文见 [todo.md](../plan/todo.md)。
+> 状态：已闭环（12 / 12，2026-12-10）。验收见 [M6 验收](../audits/2026-12-10-m6-acceptance.md)，正文归档见 [M6 归档](../plan/archive/todo-archive-phases-m6.md)。
 
 **目标**：把 To Do P1 对齐项与 M5 欠账收口，让列表主题、常规设置、共享只读、离线拒绝、本机恢复与服务端文案在日常使用中无明显断点；不引入二期平台能力。
 
