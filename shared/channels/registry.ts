@@ -25,213 +25,209 @@ export type ChannelFieldType = 'text' | 'password' | 'url' | 'email' | 'number' 
 
 export interface ChannelFieldOption {
     label: string
+    labelKey: string
     value: string | number
 }
 
 export interface ChannelField {
     key: string
     label: string
+    labelKey: string
     type: ChannelFieldType
     required?: boolean
     default?: string | number | boolean
     options?: ChannelFieldOption[]
-    placeholder?: string
+    placeholderKey?: string
 }
 
 export interface ChannelDefinition {
     kind: NotificationChannelKind
-    label: string
-    description?: string
+    labelKey: string
     fields: ChannelField[]
 }
 
 export const channelDefinitions: ChannelDefinition[] = [
     {
         kind: 'feishu',
-        label: '飞书',
-        description: '飞书开放平台应用机器人。',
+        labelKey: 'notify.channel.feishu',
         fields: [
-            { key: 'FEISHU_APP_ID', label: 'App ID', type: 'text', required: true },
-            { key: 'FEISHU_APP_SECRET', label: 'App Secret', type: 'password', required: true },
+            { key: 'FEISHU_APP_ID', label: 'App ID', labelKey: 'notify.field.feishu.FEISHU_APP_ID', type: 'text', required: true },
+            { key: 'FEISHU_APP_SECRET', label: 'App Secret', labelKey: 'notify.field.feishu.FEISHU_APP_SECRET', type: 'password', required: true },
             {
                 key: 'receive_id_type',
-                label: '接收类型',
+                label: '接收类型', labelKey: 'notify.field.feishu.receive_id_type',
                 type: 'select',
                 required: true,
                 default: 'open_id',
                 options: [
-                    { label: 'open_id', value: 'open_id' },
-                    { label: 'union_id', value: 'union_id' },
-                    { label: 'user_id', value: 'user_id' },
-                    { label: 'email', value: 'email' },
-                    { label: 'chat_id', value: 'chat_id' },
+                    { label: 'open_id', labelKey: 'notify.option.feishu.receive_id_type.open_id', value: 'open_id' },
+                    { label: 'union_id', labelKey: 'notify.option.feishu.receive_id_type.union_id', value: 'union_id' },
+                    { label: 'user_id', labelKey: 'notify.option.feishu.receive_id_type.user_id', value: 'user_id' },
+                    { label: 'email', labelKey: 'notify.option.feishu.receive_id_type.email', value: 'email' },
+                    { label: 'chat_id', labelKey: 'notify.option.feishu.receive_id_type.chat_id', value: 'chat_id' },
                 ],
             },
-            { key: 'receive_id', label: '接收 ID', type: 'text', required: true },
+            { key: 'receive_id', label: '接收 ID', labelKey: 'notify.field.feishu.receive_id', type: 'text', required: true },
         ],
     },
     {
         kind: 'dingtalk',
-        label: '钉钉',
-        description: '钉钉群机器人。',
+        labelKey: 'notify.channel.dingtalk',
         fields: [
-            { key: 'DINGTALK_ACCESS_TOKEN', label: 'access_token', type: 'password', required: true },
-            { key: 'DINGTALK_SECRET', label: '加签密钥（可选）', type: 'password' },
+            { key: 'DINGTALK_ACCESS_TOKEN', label: 'access_token', labelKey: 'notify.field.dingtalk.DINGTALK_ACCESS_TOKEN', type: 'password', required: true },
+            { key: 'DINGTALK_SECRET', label: '加签密钥（可选）', labelKey: 'notify.field.dingtalk.DINGTALK_SECRET', type: 'password' },
         ],
     },
     {
         kind: 'wechat-app',
-        label: '企业微信应用',
-        description: '企业微信自建应用。',
+        labelKey: 'notify.channel.wechat-app',
         fields: [
-            { key: 'WECHAT_APP_CORPID', label: '企业 ID', type: 'text', required: true },
-            { key: 'WECHAT_APP_SECRET', label: '应用 Secret', type: 'password', required: true },
-            { key: 'WECHAT_APP_AGENTID', label: '应用 AgentID', type: 'number', required: true },
-            { key: 'touser', label: '接收成员', type: 'text', required: true, default: '@all', placeholder: '@all 或成员账号' },
+            { key: 'WECHAT_APP_CORPID', label: '企业 ID', labelKey: 'notify.field.wechat-app.WECHAT_APP_CORPID', type: 'text', required: true },
+            { key: 'WECHAT_APP_SECRET', label: '应用 Secret', labelKey: 'notify.field.wechat-app.WECHAT_APP_SECRET', type: 'password', required: true },
+            { key: 'WECHAT_APP_AGENTID', label: '应用 AgentID', labelKey: 'notify.field.wechat-app.WECHAT_APP_AGENTID', type: 'number', required: true },
+            { key: 'touser', label: '接收成员', labelKey: 'notify.field.wechat-app.touser', type: 'text', required: true, default: '@all', placeholderKey: 'notify.placeholder.wechat-app.touser' },
         ],
     },
     {
         kind: 'wechat-robot',
-        label: '企业微信群机器人',
+        labelKey: 'notify.channel.wechat-robot',
         fields: [
-            { key: 'WECHAT_ROBOT_KEY', label: '机器人 key', type: 'password', required: true },
+            { key: 'WECHAT_ROBOT_KEY', label: '机器人 key', labelKey: 'notify.field.wechat-robot.WECHAT_ROBOT_KEY', type: 'password', required: true },
         ],
     },
     {
         kind: 'telegram',
-        label: 'Telegram',
+        labelKey: 'notify.channel.telegram',
         fields: [
-            { key: 'TELEGRAM_BOT_TOKEN', label: '机器人 Token', type: 'password', required: true },
-            { key: 'TELEGRAM_CHAT_ID', label: 'Chat ID', type: 'number', required: true },
+            { key: 'TELEGRAM_BOT_TOKEN', label: '机器人 Token', labelKey: 'notify.field.telegram.TELEGRAM_BOT_TOKEN', type: 'password', required: true },
+            { key: 'TELEGRAM_CHAT_ID', label: 'Chat ID', labelKey: 'notify.field.telegram.TELEGRAM_CHAT_ID', type: 'number', required: true },
         ],
     },
     {
         kind: 'discord',
-        label: 'Discord',
+        labelKey: 'notify.channel.discord',
         fields: [
-            { key: 'DISCORD_WEBHOOK', label: 'Webhook URL', type: 'url', required: true },
+            { key: 'DISCORD_WEBHOOK', label: 'Webhook URL', labelKey: 'notify.field.discord.DISCORD_WEBHOOK', type: 'url', required: true },
         ],
     },
     {
         kind: 'serverchan',
-        label: 'Server 酱³',
+        labelKey: 'notify.channel.serverchan',
         fields: [
-            { key: 'SERVER_CHAN_V3_SENDKEY', label: 'SendKey', type: 'password', required: true },
+            { key: 'SERVER_CHAN_V3_SENDKEY', label: 'SendKey', labelKey: 'notify.field.serverchan.SERVER_CHAN_V3_SENDKEY', type: 'password', required: true },
         ],
     },
     {
         kind: 'serverchan-turbo',
-        label: 'Server 酱 · Turbo',
+        labelKey: 'notify.channel.serverchan-turbo',
         fields: [
-            { key: 'SERVER_CHAN_TURBO_SENDKEY', label: 'SCTKEY', type: 'password', required: true },
+            { key: 'SERVER_CHAN_TURBO_SENDKEY', label: 'SCTKEY', labelKey: 'notify.field.serverchan-turbo.SERVER_CHAN_TURBO_SENDKEY', type: 'password', required: true },
         ],
     },
     {
         kind: 'ntfy',
-        label: 'ntfy',
+        labelKey: 'notify.channel.ntfy',
         fields: [
-            { key: 'NTFY_URL', label: '推送地址', type: 'url', required: true, default: 'https://ntfy.sh' },
-            { key: 'NTFY_TOPIC', label: '主题', type: 'text', required: true },
-            { key: 'NTFY_AUTH', label: '认证（可选）', type: 'password' },
+            { key: 'NTFY_URL', label: '推送地址', labelKey: 'notify.field.ntfy.NTFY_URL', type: 'url', required: true, default: 'https://ntfy.sh' },
+            { key: 'NTFY_TOPIC', label: '主题', labelKey: 'notify.field.ntfy.NTFY_TOPIC', type: 'text', required: true },
+            { key: 'NTFY_AUTH', label: '认证（可选）', labelKey: 'notify.field.ntfy.NTFY_AUTH', type: 'password' },
         ],
     },
     {
         kind: 'email',
-        label: '邮件',
-        description: '自定义 SMTP 邮件。',
+        labelKey: 'notify.channel.email',
         fields: [
-            { key: 'EMAIL_TO_ADDRESS', label: '收件地址', type: 'email', required: true },
-            { key: 'EMAIL_AUTH_USER', label: '发件账号', type: 'text', required: true },
-            { key: 'EMAIL_AUTH_PASS', label: '密码 / 授权码', type: 'password', required: true },
-            { key: 'EMAIL_HOST', label: 'SMTP 主机', type: 'text', required: true },
-            { key: 'EMAIL_PORT', label: '端口', type: 'number', required: true, default: 465 },
-            { key: 'EMAIL_SECURE', label: '使用 SSL', type: 'switch', default: true },
+            { key: 'EMAIL_TO_ADDRESS', label: '收件地址', labelKey: 'notify.field.email.EMAIL_TO_ADDRESS', type: 'email', required: true },
+            { key: 'EMAIL_AUTH_USER', label: '发件账号', labelKey: 'notify.field.email.EMAIL_AUTH_USER', type: 'text', required: true },
+            { key: 'EMAIL_AUTH_PASS', label: '密码 / 授权码', labelKey: 'notify.field.email.EMAIL_AUTH_PASS', type: 'password', required: true },
+            { key: 'EMAIL_HOST', label: 'SMTP 主机', labelKey: 'notify.field.email.EMAIL_HOST', type: 'text', required: true },
+            { key: 'EMAIL_PORT', label: '端口', labelKey: 'notify.field.email.EMAIL_PORT', type: 'number', required: true, default: 465 },
+            { key: 'EMAIL_SECURE', label: '使用 SSL', labelKey: 'notify.field.email.EMAIL_SECURE', type: 'switch', default: true },
         ],
     },
     {
         kind: 'qmsg',
-        label: 'Qmsg 酱',
+        labelKey: 'notify.channel.qmsg',
         fields: [
-            { key: 'QMSG_KEY', label: '推送 Key', type: 'password', required: true },
+            { key: 'QMSG_KEY', label: '推送 Key', labelKey: 'notify.field.qmsg.QMSG_KEY', type: 'password', required: true },
             {
                 key: 'type',
-                label: '消息类型',
+                label: '消息类型', labelKey: 'notify.field.qmsg.type',
                 type: 'select',
                 required: true,
                 default: 'send',
                 options: [
-                    { label: '私聊', value: 'send' },
-                    { label: '群聊', value: 'group' },
+                    { label: '私聊', labelKey: 'notify.option.qmsg.type.send', value: 'send' },
+                    { label: '群聊', labelKey: 'notify.option.qmsg.type.group', value: 'group' },
                 ],
             },
-            { key: 'qq', label: 'QQ 号 / 群号', type: 'text', required: true },
-            { key: 'bot', label: '机器人 QQ（可选）', type: 'text' },
+            { key: 'qq', label: 'QQ 号 / 群号', labelKey: 'notify.field.qmsg.qq', type: 'text', required: true },
+            { key: 'bot', label: '机器人 QQ（可选）', labelKey: 'notify.field.qmsg.bot', type: 'text' },
         ],
     },
     {
         kind: 'pushplus',
-        label: 'PushPlus',
+        labelKey: 'notify.channel.pushplus',
         fields: [
-            { key: 'PUSH_PLUS_TOKEN', label: 'Token', type: 'password', required: true },
+            { key: 'PUSH_PLUS_TOKEN', label: 'Token', labelKey: 'notify.field.pushplus.PUSH_PLUS_TOKEN', type: 'password', required: true },
         ],
     },
     {
         kind: 'pushdeer',
-        label: 'PushDeer',
+        labelKey: 'notify.channel.pushdeer',
         fields: [
-            { key: 'PUSH_DEER_PUSH_KEY', label: 'PushKey', type: 'password', required: true },
-            { key: 'PUSH_DEER_ENDPOINT', label: '自架地址（可选）', type: 'url', default: 'https://api2.pushdeer.com' },
+            { key: 'PUSH_DEER_PUSH_KEY', label: 'PushKey', labelKey: 'notify.field.pushdeer.PUSH_DEER_PUSH_KEY', type: 'password', required: true },
+            { key: 'PUSH_DEER_ENDPOINT', label: '自架地址（可选）', labelKey: 'notify.field.pushdeer.PUSH_DEER_ENDPOINT', type: 'url', default: 'https://api2.pushdeer.com' },
         ],
     },
     {
         kind: 'xizhi',
-        label: '息知',
+        labelKey: 'notify.channel.xizhi',
         fields: [
-            { key: 'XI_ZHI_KEY', label: 'Key', type: 'password', required: true },
+            { key: 'XI_ZHI_KEY', label: 'Key', labelKey: 'notify.field.xizhi.XI_ZHI_KEY', type: 'password', required: true },
         ],
     },
     {
         kind: 'igot',
-        label: 'iGot',
+        labelKey: 'notify.channel.igot',
         fields: [
-            { key: 'I_GOT_KEY', label: '推送 Key', type: 'password', required: true },
+            { key: 'I_GOT_KEY', label: '推送 Key', labelKey: 'notify.field.igot.I_GOT_KEY', type: 'password', required: true },
         ],
     },
     {
         kind: 'wxpusher',
-        label: 'WxPusher',
+        labelKey: 'notify.channel.wxpusher',
         fields: [
-            { key: 'WX_PUSHER_APP_TOKEN', label: 'appToken', type: 'password', required: true },
-            { key: 'WX_PUSHER_UID', label: 'UID', type: 'text', required: true },
+            { key: 'WX_PUSHER_APP_TOKEN', label: 'appToken', labelKey: 'notify.field.wxpusher.WX_PUSHER_APP_TOKEN', type: 'password', required: true },
+            { key: 'WX_PUSHER_UID', label: 'UID', labelKey: 'notify.field.wxpusher.WX_PUSHER_UID', type: 'text', required: true },
         ],
     },
     {
         kind: 'onebot',
-        label: 'OneBot',
-        description: 'OneBot HTTP 接口。',
+        labelKey: 'notify.channel.onebot',
         fields: [
-            { key: 'ONE_BOT_BASE_URL', label: 'HTTP 基础地址', type: 'url', required: true },
-            { key: 'ONE_BOT_ACCESS_TOKEN', label: 'AccessToken（可选）', type: 'password' },
+            { key: 'ONE_BOT_BASE_URL', label: 'HTTP 基础地址', labelKey: 'notify.field.onebot.ONE_BOT_BASE_URL', type: 'url', required: true },
+            { key: 'ONE_BOT_ACCESS_TOKEN', label: 'AccessToken（可选）', labelKey: 'notify.field.onebot.ONE_BOT_ACCESS_TOKEN', type: 'password' },
             {
                 key: 'message_type',
-                label: '消息类型',
+                label: '消息类型', labelKey: 'notify.field.onebot.message_type',
                 type: 'select',
                 required: true,
                 default: 'private',
                 options: [
-                    { label: '私聊', value: 'private' },
-                    { label: '群聊', value: 'group' },
+                    { label: '私聊', labelKey: 'notify.option.onebot.message_type.private', value: 'private' },
+                    { label: '群聊', labelKey: 'notify.option.onebot.message_type.group', value: 'group' },
                 ],
             },
-            { key: 'user_id', label: 'QQ 号', type: 'number' },
-            { key: 'group_id', label: '群号', type: 'number' },
+            { key: 'user_id', label: 'QQ 号', labelKey: 'notify.field.onebot.user_id', type: 'number' },
+            { key: 'group_id', label: '群号', labelKey: 'notify.field.onebot.group_id', type: 'number' },
         ],
     },
     {
         kind: 'wpush',
-        label: 'WPush',
+        labelKey: 'notify.channel.wpush',
         fields: [
-            { key: 'WPUSH_APIKEY', label: 'API Key', type: 'password', required: true },
+            { key: 'WPUSH_APIKEY', label: 'API Key', labelKey: 'notify.field.wpush.WPUSH_APIKEY', type: 'password', required: true },
         ],
     },
 ]

@@ -118,7 +118,8 @@
     "pinImportantHint": "When on, starred tasks come before other open tasks.",
     "confirmDeleteHint": "When off, deleting moves the item straight to Trash; it can still be restored.",
     "shortcutsEnabledHint": "When off, Alt+N / L / M / S and / no longer capture browser keys.",
-    "weekStartHint": "Applies to the calendar grid, week titles and date ranges."
+    "weekStartHint": "Applies to the calendar grid, week titles and date ranges.",
+    "shortcutsOffHint": "Shortcuts are off: F6 and other shortcuts no longer capture browser keys. Turn them back on anytime."
   },
   "lists": {
     "title": "Lists",
@@ -447,13 +448,130 @@
     "channel": {
       "feishu": "Feishu",
       "dingtalk": "DingTalk",
-      "wechatApp": "WeCom app",
-      "wechatRobot": "WeCom bot",
+      "wechat-app": "WeCom app",
+      "wechat-robot": "WeCom group robot",
+      "telegram": "Telegram",
+      "discord": "Discord",
       "serverchan": "ServerChan³",
-      "serverchanTurbo": "ServerChan Turbo",
+      "serverchan-turbo": "ServerChan³ Turbo",
+      "ntfy": "ntfy",
       "email": "Email",
       "qmsg": "Qmsg",
-      "xizhi": "Xizhi"
+      "pushplus": "PushPlus",
+      "pushdeer": "PushDeer",
+      "xizhi": "Xizhi",
+      "igot": "iGot",
+      "wxpusher": "WxPusher",
+      "onebot": "OneBot",
+      "wpush": "Wpush"
+    },
+    "field": {
+      "feishu": {
+        "FEISHU_APP_ID": "App ID",
+        "FEISHU_APP_SECRET": "App Secret",
+        "receive_id_type": "Recipient type",
+        "receive_id": "Recipient ID"
+      },
+      "dingtalk": {
+        "DINGTALK_ACCESS_TOKEN": "access_token",
+        "DINGTALK_SECRET": "Signing secret (optional)"
+      },
+      "wechat-app": {
+        "WECHAT_APP_CORPID": "Corp ID",
+        "WECHAT_APP_SECRET": "App secret",
+        "WECHAT_APP_AGENTID": "Agent ID",
+        "touser": "Recipient member"
+      },
+      "wechat-robot": {
+        "WECHAT_ROBOT_KEY": "Bot key"
+      },
+      "telegram": {
+        "TELEGRAM_BOT_TOKEN": "Bot token",
+        "TELEGRAM_CHAT_ID": "Chat ID"
+      },
+      "discord": {
+        "DISCORD_WEBHOOK": "Webhook URL"
+      },
+      "serverchan": {
+        "SERVER_CHAN_V3_SENDKEY": "SendKey"
+      },
+      "serverchan-turbo": {
+        "SERVER_CHAN_TURBO_SENDKEY": "SCTKEY"
+      },
+      "ntfy": {
+        "NTFY_URL": "Push URL",
+        "NTFY_TOPIC": "Topic",
+        "NTFY_AUTH": "Auth (optional)"
+      },
+      "email": {
+        "EMAIL_TO_ADDRESS": "Recipient address",
+        "EMAIL_AUTH_USER": "Sender account",
+        "EMAIL_AUTH_PASS": "Password / auth code",
+        "EMAIL_HOST": "SMTP host",
+        "EMAIL_PORT": "Port",
+        "EMAIL_SECURE": "Use SSL"
+      },
+      "qmsg": {
+        "QMSG_KEY": "Push key",
+        "type": "Message type",
+        "qq": "QQ / group number",
+        "bot": "Bot QQ (optional)"
+      },
+      "pushplus": {
+        "PUSH_PLUS_TOKEN": "Token"
+      },
+      "pushdeer": {
+        "PUSH_DEER_PUSH_KEY": "PushKey",
+        "PUSH_DEER_ENDPOINT": "Self-hosted URL (optional)"
+      },
+      "xizhi": {
+        "XI_ZHI_KEY": "Key"
+      },
+      "igot": {
+        "I_GOT_KEY": "Push key"
+      },
+      "wxpusher": {
+        "WX_PUSHER_APP_TOKEN": "appToken",
+        "WX_PUSHER_UID": "UID"
+      },
+      "onebot": {
+        "ONE_BOT_BASE_URL": "HTTP base URL",
+        "ONE_BOT_ACCESS_TOKEN": "AccessToken (optional)",
+        "message_type": "Message type",
+        "user_id": "QQ number",
+        "group_id": "Group number"
+      },
+      "wpush": {
+        "WPUSH_APIKEY": "API Key"
+      }
+    },
+    "option": {
+      "feishu": {
+        "receive_id_type": {
+          "open_id": "open_id",
+          "union_id": "union_id",
+          "user_id": "user_id",
+          "email": "email",
+          "chat_id": "chat_id"
+        }
+      },
+      "qmsg": {
+        "type": {
+          "send": "Direct",
+          "group": "Group"
+        }
+      },
+      "onebot": {
+        "message_type": {
+          "private": "Direct",
+          "group": "Group"
+        }
+      }
+    },
+    "placeholder": {
+      "wechat-app": {
+        "touser": "{'@'}all or a member account"
+      }
     }
   },
   "dates": {

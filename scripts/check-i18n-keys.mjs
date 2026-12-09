@@ -6,7 +6,7 @@
  * 用法：node scripts/check-i18n-keys.mjs
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -77,6 +77,25 @@ export function validateLocales({ zh, en, usedKeys }) {
     return { errors, stats: { zh: zhKeys.length, en: enKeys.length, used: usedKeys.size } }
 }
 
+export function collectKeysFromContent(content) {
+    const keys = new Set()
+    for (const match of content.matchAll(/\bt\(\s*['"]([\w.-]+)['"]/g)) {
+        keys.add(match[1])
+    }
+    for (const key of collectRegistryKeys(content)) {
+        keys.add(key)
+    }
+    return keys
+}
+
+export function collectRegistryKeys(content) {
+    const keys = []
+    for (const match of content.matchAll(/\b(?:labelKey|descriptionKey|placeholderKey):\s*'([^']+)'/g)) {
+        keys.push(match[1])
+    }
+    return keys
+}
+
 function collectUsedKeys() {
     const keys = new Set()
     for (const file of sourceFiles(projectRoot)) {
@@ -84,8 +103,8 @@ function collectUsedKeys() {
             continue
         }
         const content = readFileSync(file, 'utf8')
-        for (const match of content.matchAll(/\bt\(\s*['"]([\w.]+)['"]/g)) {
-            keys.add(match[1])
+        for (const key of collectKeysFromContent(content)) {
+            keys.add(key)
         }
     }
     return keys

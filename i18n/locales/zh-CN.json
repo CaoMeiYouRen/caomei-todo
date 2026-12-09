@@ -118,7 +118,8 @@
     "pinImportantHint": "开启后已加星的任务排在未完成任务前面。",
     "confirmDeleteHint": "关闭后删除直接进入回收站，仍可恢复。",
     "shortcutsEnabledHint": "关闭后 Alt+N / L / M / S 与 / 不再拦截浏览器按键。",
-    "weekStartHint": "影响日历网格、周标题与日期范围。"
+    "weekStartHint": "影响日历网格、周标题与日期范围。",
+    "shortcutsOffHint": "快捷键已关闭：F6 与其他快捷键不会拦截浏览器按键，可随时重新开启。"
   },
   "lists": {
     "title": "列表",
@@ -447,13 +448,130 @@
     "channel": {
       "feishu": "飞书",
       "dingtalk": "钉钉",
-      "wechatApp": "企业微信应用",
-      "wechatRobot": "企业微信群机器人",
       "serverchan": "Server 酱³",
-      "serverchanTurbo": "Server 酱 · Turbo",
       "email": "邮件",
       "qmsg": "Qmsg 酱",
-      "xizhi": "息知"
+      "xizhi": "息知",
+      "wechat-app": "企业微信应用",
+      "wechat-robot": "企业微信群机器人",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "serverchan-turbo": "Server 酱 · Turbo",
+      "ntfy": "ntfy",
+      "pushplus": "PushPlus",
+      "pushdeer": "PushDeer",
+      "igot": "iGot",
+      "wxpusher": "WxPusher",
+      "onebot": "OneBot",
+      "wpush": "WPush"
+    },
+    "field": {
+      "feishu": {
+        "FEISHU_APP_ID": "App ID",
+        "FEISHU_APP_SECRET": "App Secret",
+        "receive_id_type": "接收类型",
+        "receive_id": "接收 ID"
+      },
+      "dingtalk": {
+        "DINGTALK_ACCESS_TOKEN": "access_token",
+        "DINGTALK_SECRET": "加签密钥（可选）"
+      },
+      "wechat-app": {
+        "WECHAT_APP_CORPID": "企业 ID",
+        "WECHAT_APP_SECRET": "应用 Secret",
+        "WECHAT_APP_AGENTID": "应用 AgentID",
+        "touser": "接收成员"
+      },
+      "wechat-robot": {
+        "WECHAT_ROBOT_KEY": "机器人 key"
+      },
+      "telegram": {
+        "TELEGRAM_BOT_TOKEN": "机器人 Token",
+        "TELEGRAM_CHAT_ID": "Chat ID"
+      },
+      "discord": {
+        "DISCORD_WEBHOOK": "Webhook URL"
+      },
+      "serverchan": {
+        "SERVER_CHAN_V3_SENDKEY": "SendKey"
+      },
+      "serverchan-turbo": {
+        "SERVER_CHAN_TURBO_SENDKEY": "SCTKEY"
+      },
+      "ntfy": {
+        "NTFY_URL": "推送地址",
+        "NTFY_TOPIC": "主题",
+        "NTFY_AUTH": "认证（可选）"
+      },
+      "email": {
+        "EMAIL_TO_ADDRESS": "收件地址",
+        "EMAIL_AUTH_USER": "发件账号",
+        "EMAIL_AUTH_PASS": "密码 / 授权码",
+        "EMAIL_HOST": "SMTP 主机",
+        "EMAIL_PORT": "端口",
+        "EMAIL_SECURE": "使用 SSL"
+      },
+      "qmsg": {
+        "QMSG_KEY": "推送 Key",
+        "type": "消息类型",
+        "qq": "QQ 号 / 群号",
+        "bot": "机器人 QQ（可选）"
+      },
+      "pushplus": {
+        "PUSH_PLUS_TOKEN": "Token"
+      },
+      "pushdeer": {
+        "PUSH_DEER_PUSH_KEY": "PushKey",
+        "PUSH_DEER_ENDPOINT": "自架地址（可选）"
+      },
+      "xizhi": {
+        "XI_ZHI_KEY": "Key"
+      },
+      "igot": {
+        "I_GOT_KEY": "推送 Key"
+      },
+      "wxpusher": {
+        "WX_PUSHER_APP_TOKEN": "appToken",
+        "WX_PUSHER_UID": "UID"
+      },
+      "onebot": {
+        "ONE_BOT_BASE_URL": "HTTP 基础地址",
+        "ONE_BOT_ACCESS_TOKEN": "AccessToken（可选）",
+        "message_type": "消息类型",
+        "user_id": "QQ 号",
+        "group_id": "群号"
+      },
+      "wpush": {
+        "WPUSH_APIKEY": "API Key"
+      }
+    },
+    "option": {
+      "feishu": {
+        "receive_id_type": {
+          "open_id": "open_id",
+          "union_id": "union_id",
+          "user_id": "user_id",
+          "email": "email",
+          "chat_id": "chat_id"
+        }
+      },
+      "qmsg": {
+        "type": {
+          "send": "私聊",
+          "group": "群聊"
+        }
+      },
+      "onebot": {
+        "message_type": {
+          "private": "私聊",
+          "group": "群聊"
+        }
+      }
+    },
+    "placeholder": {
+      "wechat-app": {
+        "touser": "{'@'}all 或成员账号"
+      }
     }
   },
   "dates": {

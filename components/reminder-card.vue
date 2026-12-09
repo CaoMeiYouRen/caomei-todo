@@ -149,31 +149,15 @@ const anchorOptions = computed<Array<{ label: string, value: ReminderAnchor }>>(
     { label: t('reminders.anchorAbsolute'), value: 'absolute' },
 ])
 
-const CHANNEL_LABEL_KEYS: Partial<Record<ReminderChannel, string>> = {
-    webpush: 'reminders.webpush',
-    feishu: 'notify.channel.feishu',
-    dingtalk: 'notify.channel.dingtalk',
-    'wechat-app': 'notify.channel.wechatApp',
-    'wechat-robot': 'notify.channel.wechatRobot',
-    serverchan: 'notify.channel.serverchan',
-    'serverchan-turbo': 'notify.channel.serverchanTurbo',
-    email: 'notify.channel.email',
-    qmsg: 'notify.channel.qmsg',
-    xizhi: 'notify.channel.xizhi',
-}
-
 const baseChannelOptions: Array<{ label: string, value: ReminderChannel }> = [
     { label: t('reminders.webpush'), value: 'webpush' },
     ...channelDefinitions.map((definition) => ({
-        label: definition.label,
+        label: t(definition.labelKey),
         value: definition.kind,
     })),
 ]
 
-const channelOptions = computed(() => baseChannelOptions.map((channel) => ({
-    ...channel,
-    label: CHANNEL_LABEL_KEYS[channel.value] ? t(CHANNEL_LABEL_KEYS[channel.value]!) : channel.label,
-})))
+const channelOptions = computed(() => baseChannelOptions)
 const channelLabels = computed(() => new Map<ReminderChannel, string>(channelOptions.value.map((channel) => [channel.value, channel.label])))
 
 function reminderLabel(reminder: ReminderDto): string {

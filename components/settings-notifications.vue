@@ -109,12 +109,13 @@
                         :key="field.key"
                         class="notify-field"
                     >
-                        <span>{{ fieldLabel(field) }}</span>
+                        <span>{{ t(field.labelKey) }}</span>
                         <CaomeiInput
                             v-if="field.type === 'text' || field.type === 'password' || field.type === 'url' || field.type === 'email'"
                             :model-value="stringValue(field.key)"
                             :type="inputType(field)"
                             :autocomplete="field.type === 'password' ? 'new-password' : 'off'"
+                            :placeholder="field.placeholderKey ? t(field.placeholderKey) : undefined"
                             @update:model-value="setConfigValue(field.key, $event)"
                         />
                         <CaomeiInputNumber
@@ -128,7 +129,7 @@
                         <CaomeiSelect
                             v-else-if="field.type === 'select'"
                             :model-value="stringValue(field.key)"
-                            :options="field.options?.map((option) => ({...option, label: localizeText(option.label)}))"
+                            :options="field.options?.map((option) => ({...option, label: t(option.labelKey)}))"
                             @update:model-value="setConfigValue(field.key, $event)"
                         />
                         <CaomeiSwitch
@@ -237,53 +238,6 @@ const {
     refresh: refreshCapability,
 } = usePushCapability()
 
-const TEXT_EN: Record<string, string> = {
-    '加签密钥（可选）': 'Signing secret (optional)',
-    'AccessToken（可选）': 'AccessToken (optional)',
-    'HTTP 基础地址': 'HTTP base URL',
-    'QQ 号': 'QQ number',
-    'QQ 号 / 群号': 'QQ / group number',
-    'SMTP 主机': 'SMTP host',
-    主题: 'Topic',
-    '企业 ID': 'Corp ID',
-    '使用 SSL': 'Use SSL',
-    发件账号: 'Sender account',
-    '密码 / 授权码': 'Password / auth code',
-    '应用 AgentID': 'Agent ID',
-    '应用 Secret': 'App secret',
-    '接收 ID': 'Recipient ID',
-    接收成员: 'Recipient member',
-    接收类型: 'Recipient type',
-    '推送 Key': 'Push key',
-    推送地址: 'Push URL',
-    收件地址: 'Recipient address',
-    '机器人 QQ（可选）': 'Bot QQ (optional)',
-    '机器人 Token': 'Bot token',
-    '机器人 key': 'Bot key',
-    消息类型: 'Message type',
-    私聊: 'Direct',
-    端口: 'Port',
-    群号: 'Group number',
-    群聊: 'Group',
-    '自架地址（可选）': 'Self-hosted URL (optional)',
-    '认证（可选）': 'Auth (optional)',
-    '@all 或成员账号': '@all or a member account',
-}
-
-function localizeText(value: string): string {
-    return locale.value === 'en-US' ? (TEXT_EN[value] ?? value) : value
-}
-
-const FIELD_LABEL_KEYS: Record<string, string> = {
-    receive_id_type: 'notify.recipientType',
-    receive_id: 'notify.recipientId',
-}
-
-function fieldLabel(field: { key: string, label: string }): string {
-    const key = FIELD_LABEL_KEYS[field.key]
-    return key ? t(key) : localizeText(field.label)
-}
-
 const modeLabel = computed(() => {
     const mode = capability.value.mode
     const labels = {
@@ -364,21 +318,9 @@ function inputType(field: ChannelField): 'text' | 'password' | 'url' | 'email' {
     return 'text'
 }
 
-const CHANNEL_LABEL_KEYS: Partial<Record<NotificationChannelKind, string>> = {
-    feishu: 'notify.channel.feishu',
-    dingtalk: 'notify.channel.dingtalk',
-    'wechat-app': 'notify.channel.wechatApp',
-    'wechat-robot': 'notify.channel.wechatRobot',
-    serverchan: 'notify.channel.serverchan',
-    'serverchan-turbo': 'notify.channel.serverchanTurbo',
-    email: 'notify.channel.email',
-    qmsg: 'notify.channel.qmsg',
-    xizhi: 'notify.channel.xizhi',
-}
-
 function channelKindLabel(kind: NotificationChannelKind): string {
-    const key = CHANNEL_LABEL_KEYS[kind]
-    return key ? t(key) : (getChannelDefinition(kind)?.label ?? kind)
+    const definition = getChannelDefinition(kind)
+    return definition ? t(definition.labelKey) : kind
 }
 
 const { dateTime } = useAppDate()
