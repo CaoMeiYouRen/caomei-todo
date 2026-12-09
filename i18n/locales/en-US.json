@@ -583,5 +583,23 @@
     "removeFailed": "Failed to remove member",
     "createInviteFailed": "Failed to create invite code",
     "revokeFailed": "Failed to revoke invite code"
+  },
+  "background": {
+    "action": "Background",
+    "title": "List background",
+    "desc": "Pick a preset or upload your own image. The header adds a dark overlay so the list name stays readable.",
+    "current": "Custom background in use",
+    "none": "No background",
+    "choose": "Choose a background image",
+    "uploadHint": "JPEG / PNG / WebP, up to 5MB each.",
+    "clear": "Remove background",
+    "presetAurora": "Aurora",
+    "presetSunset": "Sunset",
+    "presetOcean": "Ocean",
+    "presetForest": "Forest",
+    "presetLilac": "Lilac",
+    "presetSand": "Dunes",
+    "presetBerry": "Berry",
+    "presetMidnight": "Midnight"
   }
 }

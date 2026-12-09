@@ -583,5 +583,23 @@
     "removeFailed": "移除成员失败",
     "createInviteFailed": "创建邀请码失败",
     "revokeFailed": "撤销邀请码失败"
+  },
+  "background": {
+    "action": "背景",
+    "title": "列表背景",
+    "desc": "选择预设或上传自定义背景；列表头会叠加暗色遮罩，保证列表名可读。",
+    "current": "使用自定义背景",
+    "none": "当前无背景",
+    "choose": "选择背景图片",
+    "uploadHint": "支持 JPEG / PNG / WebP，单张不超过 5MB。",
+    "clear": "清除背景",
+    "presetAurora": "极光",
+    "presetSunset": "日落",
+    "presetOcean": "海洋",
+    "presetForest": "森林",
+    "presetLilac": "丁香",
+    "presetSand": "沙丘",
+    "presetBerry": "莓果",
+    "presetMidnight": "午夜"
   }
 }

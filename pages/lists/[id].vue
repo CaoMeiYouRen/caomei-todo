@@ -8,8 +8,12 @@
                     :count="incompleteTasks.length"
                     :role="list.role"
                     :member-count="list.memberCount"
+                    :list-id="list.id"
+                    :background-key="list.backgroundKey"
+                    :background-version="list.version"
                     :show-actions="true"
                     @share="shareOpen = true"
+                    @background="backgroundOpen = true"
                 />
 
                 <p
@@ -320,6 +324,14 @@
             v-model:open="shareOpen"
             :list="list"
         />
+
+        <ListBackgroundDialog
+            v-if="list"
+            :open="backgroundOpen"
+            :list="list"
+            @update:open="backgroundOpen = $event"
+            @changed="onBackgroundChanged"
+        />
     </div>
 </template>
 
@@ -352,6 +364,7 @@ if (list.value) {
 
 const selectedTaskId = ref(typeof route.query.task === 'string' ? route.query.task : '')
 const shareOpen = ref(false)
+const backgroundOpen = ref(false)
 const isDesktop = ref(false)
 const completedCollapsed = ref(true)
 const actionError = ref('')
@@ -575,6 +588,10 @@ function onTaskDeleted(): void {
         removeLocal(selectedTaskId.value)
     }
     closeDetail()
+}
+
+async function onBackgroundChanged(): Promise<void> {
+    await refresh(true)
 }
 
 async function toggleTask(task: TaskDto): Promise<void> {

@@ -54,6 +54,7 @@ export interface TodoListSummary {
     groupId: string | null
     sortOrder: number
     sortMode: ListSortMode
+    backgroundKey: string | null
     version: number
     totalTasks: number
     incompleteTasks: number

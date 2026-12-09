@@ -4,7 +4,7 @@
  * 校验 docs/audits 下的安全审计摘要是否具备最小内容。
  *
  * 依据 docs/audits/README.md：结论、audit-depth 与覆盖矩阵、findings（位置 / 期望 / 实际 / 证据 / 修复方向 / 状态）、未覆盖边界与残余风险、证据路径。
- * 只校验 `YYYY-MM-DD-security-*.md`，历史 UI / 验收记录沿用各自格式。
+ * 校验 `YYYY-MM-DD-security-*.md` 与 `YYYY-MM-DD-ui-*.md`；早期 UI 摘要在白名单内。
  *
  * 用法：node scripts/check-audit-docs.mjs
  */
@@ -14,7 +14,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const SECURITY_DOC_PATTERN = /^\d{4}-\d{2}-\d{2}-security-.+\.md$/
+const AUDIT_DOC_PATTERN = /^\d{4}-\d{2}-\d{2}-(security|ui)-.+\.md$/
+// 早期 UI 摘要沿用旧格式；新摘要在通过前先按本节要求的六段式书写。
+const LEGACY_UI_DOCS = new Set(['2026-12-06-ui-m0.md', '2026-12-06-ui-m2.md'])
 const FINDINGS_COLUMNS = ['位置', '期望', '实际', '证据', '修复方向', '状态']
 
 function section(content, title) {
@@ -67,7 +69,7 @@ export function runAuditDocsCheck(root = projectRoot) {
     const errors = []
     let checked = 0
     for (const filename of readdirSync(directory).sort()) {
-        if (!SECURITY_DOC_PATTERN.test(filename)) {
+        if (!AUDIT_DOC_PATTERN.test(filename) || LEGACY_UI_DOCS.has(filename)) {
             continue
         }
         checked += 1
@@ -89,7 +91,7 @@ function main() {
         process.exitCode = 1
         return
     }
-    console.info(`审计摘要校验通过（安全摘要 ${checked} 个）`)
+    console.info(`审计摘要校验通过（安全与 UI 摘要 ${checked} 个）`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
