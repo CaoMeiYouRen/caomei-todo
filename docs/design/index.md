@@ -21,6 +21,7 @@
 | [性能基线](./10-performance-baseline.md) | 1000 条任务基准、VirtualList 结论与复测方式 |
 | [品牌资产](./11-brand-assets.md) | 图标源文件、颜色 token、生成命令与平台约束 |
 | [列表背景图](./12-list-backgrounds.md) | 预设 / 自定义背景、素材来源、校验、渲染与清理 |
+| [备份与恢复](./13-backup-restore.md) | 备份集结构、本机恢复四步、校验与覆盖保护 |
 
 ## 使用规则
 

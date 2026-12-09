@@ -4,7 +4,7 @@ export interface BackupResult {
     attachments: number
     backgroundsDir: string | null
     backgrounds: number
-    dbRows: number
+    dbRows: { lists: number, tasks: number, steps: number, attachments: number }
     manifest: {
         database: string
         source: string
@@ -14,7 +14,7 @@ export interface BackupResult {
         backgroundsDir: string | null
         backgrounds: number
         backgroundsDirExists: boolean
-        dbRows: { attachments: number }
+        dbRows: { lists: number, tasks: number, steps: number, attachments: number }
         integrity: string
         createdAt: string
     }

@@ -101,13 +101,15 @@ export function backupDatabase({
         } finally {
             db.close()
         }
-        let dbRows = 0
+        const dbRows = { lists: 0, tasks: 0, steps: 0, attachments: 0 }
         const verification = new Database(tempTarget, { readonly: true })
         try {
             const check = verification.pragma('integrity_check', { simple: true })
             integrity = String(check)
-            const rows = verification.prepare('SELECT COUNT(*) AS count FROM attachments').get()
-            dbRows = Number(rows?.count ?? 0)
+            for (const table of ['lists', 'tasks', 'task_steps', 'attachments']) {
+                const row = verification.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()
+                dbRows[table === 'task_steps' ? 'steps' : table] = Number(row?.count ?? 0)
+            }
         } finally {
             verification.close()
         }
@@ -137,7 +139,7 @@ export function backupDatabase({
             backgroundsDir: backgroundsDirExists ? targetBackgrounds : null,
             backgrounds,
             backgroundsDirExists,
-            dbRows: { attachments: dbRows },
+            dbRows,
             integrity,
             createdAt: now.toISOString(),
         }
@@ -201,7 +203,7 @@ function main() {
     const target = resolve(projectRoot, targetArg)
     const result = backupDatabase({ root: projectRoot, source, target })
     console.info(`备份完成：${result.target}`)
-    console.info(`数据库附件索引：${result.dbRows} 条；附件：${result.attachments} 个文件；背景：${result.backgrounds} 个文件`)
+    console.info(`数据库计数：${JSON.stringify(result.dbRows)}；附件：${result.attachments} 个文件；背景：${result.backgrounds} 个文件`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

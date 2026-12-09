@@ -96,15 +96,20 @@ describe('附件清理与备份', () => {
         const target = join(root, 'backup.sqlite')
         const result = backupDatabase({ root, source: join(root, 'app.sqlite'), target, attachmentsDir: storageDir })
         expect(result.attachments).toBe(2)
-        expect(result.dbRows).toBe(1)
+        expect(result.dbRows.attachments).toBe(1)
+        expect(result.dbRows.lists).toBe(1)
+        expect(result.dbRows.tasks).toBe(1)
         const manifest = JSON.parse(await readFile(`${target}.manifest.json`, 'utf8')) as {
             attachments: number
-            dbRows: { attachments: number }
+            dbRows: { lists: number, tasks: number, steps: number, attachments: number }
             integrity: string
             createdAt: string
         }
         expect(manifest.attachments).toBe(2)
         expect(manifest.dbRows.attachments).toBe(1)
+        expect(manifest.dbRows.lists).toBe(1)
+        expect(manifest.dbRows.tasks).toBe(1)
+        expect(manifest.dbRows.steps).toBe(0)
         expect(manifest.integrity).toBe('ok')
 
         const db = new Database(target)
