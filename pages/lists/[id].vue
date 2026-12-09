@@ -55,6 +55,14 @@
                         v-if="!isViewer"
                         size="sm"
                         variant="ghost"
+                        @click="copyOpen = true"
+                    >
+                        {{ t('tasks.copyList') }}
+                    </CaomeiButton>
+                    <CaomeiButton
+                        v-if="!isViewer"
+                        size="sm"
+                        variant="ghost"
                         @click="toggleSelection"
                     >
                         {{ selectionMode ? t('tasks.unselect') : t('tasks.select') }}
@@ -332,6 +340,14 @@
             @update:open="backgroundOpen = $event"
             @changed="onBackgroundChanged"
         />
+
+        <ListCopyDialog
+            v-if="list"
+            :open="copyOpen"
+            :list="list"
+            @update:open="copyOpen = $event"
+            @copied="onListCopied"
+        />
     </div>
 </template>
 
@@ -365,6 +381,7 @@ if (list.value) {
 const selectedTaskId = ref(typeof route.query.task === 'string' ? route.query.task : '')
 const shareOpen = ref(false)
 const backgroundOpen = ref(false)
+const copyOpen = ref(false)
 const isDesktop = ref(false)
 const completedCollapsed = ref(true)
 const actionError = ref('')
@@ -592,6 +609,11 @@ function onTaskDeleted(): void {
 
 async function onBackgroundChanged(): Promise<void> {
     await refresh(true)
+}
+
+async function onListCopied(listId: string): Promise<void> {
+    await refresh(true)
+    await navigateTo(`/lists/${listId}`)
 }
 
 async function toggleTask(task: TaskDto): Promise<void> {

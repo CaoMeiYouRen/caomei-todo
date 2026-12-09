@@ -387,7 +387,13 @@
     "notFound": "Task not found.",
     "dueValue": "{label} · {time}",
     "notFoundWithLink": "Task not found.",
-    "dragHintPinned": "Pinned important tasks keep manual order in two groups; turn pinning off to drag."
+    "dragHintPinned": "Pinned important tasks keep manual order in two groups; turn pinning off to drag.",
+    "copyList": "Copy list",
+    "copyListTitle": "Copy list",
+    "copyListDesc": "Copies tasks, steps, time zones and recurrence. Attachments, completion, assignees, reminders and members are not copied.",
+    "copyListName": "Copy name",
+    "copyListAction": "Copy",
+    "copyName": "Copy of {name}"
   },
   "notify": {
     "push": "Browser push",

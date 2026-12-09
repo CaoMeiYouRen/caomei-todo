@@ -387,7 +387,13 @@
     "notFound": "任务不存在。",
     "dueValue": "{label} · {time}",
     "notFoundWithLink": "任务不存在。",
-    "dragHintPinned": "星标置顶开启时按手动顺序分组显示；关闭星标置顶后可拖拽调整。"
+    "dragHintPinned": "星标置顶开启时按手动顺序分组显示；关闭星标置顶后可拖拽调整。",
+    "copyList": "复制列表",
+    "copyListTitle": "复制列表",
+    "copyListDesc": "复制任务、步骤、时区与重复规则；不复制附件、完成状态、指派、提醒与成员。",
+    "copyListName": "副本名称",
+    "copyListAction": "复制",
+    "copyName": "{name} 副本"
   },
   "notify": {
     "push": "浏览器推送",
