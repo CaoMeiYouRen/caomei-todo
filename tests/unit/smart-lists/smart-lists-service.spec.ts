@@ -71,7 +71,8 @@ describe('智能清单', () => {
     it('重要包含已完成项，已计划按到期排序', async () => {
         await seed()
         const important = await listSmartTasks(dataSource, 'user-1', 'important', TODAY)
-        expect(important.map((task) => task.title)).toEqual(['今天重要', '已完成', '重要无日期'])
+        // 顶部添加为默认：最近创建的任务 sort_order 更小，排在前面。
+        expect(important.map((task) => task.title)).toEqual(['已完成', '重要无日期', '今天重要'])
 
         const planned = await listSmartTasks(dataSource, 'user-1', 'planned', TODAY)
         expect(planned.map((task) => task.title)).toEqual(['今天重要', '已完成'])

@@ -8,6 +8,7 @@ import { listTagsForTasks } from '../tags'
 import { logChange } from '../sync/change-log'
 import { recordShareTaskEvent } from '../share-notifications'
 import { recordTaskActivity } from '../lists/activity'
+import { getTaskInsertPosition } from '../preferences'
 import { assertListAccess, getStepAccess, getTaskAccess } from '../lists/access'
 import { resolveListRole } from '../lists/permissions'
 import { materializeRemindersForTask } from '../reminders/materialize'
@@ -242,11 +243,20 @@ export async function createTask(
     }
     const id = options.id ?? uuidv7()
     const now = nowIso()
-    const orderRows: Array<{ max_order: number | null }> = await dataSource.query(
-        'SELECT MAX(sort_order) AS max_order FROM tasks WHERE list_id = ?',
-        [listId],
-    )
-    const sortOrder = Number(orderRows[0]?.max_order ?? 0) + SORT_STEP
+    // “顶部添加”偏好：开启时插到未完成任务最前，关闭时追加到列表末尾。
+    const { addToTop } = await getTaskInsertPosition(dataSource, userId)
+    const orderRows: Array<{ edge_order: number | null }> = addToTop
+        ? await dataSource.query(
+            `SELECT MIN(sort_order) AS edge_order FROM tasks
+             WHERE list_id = ? AND deleted_at IS NULL AND status NOT IN ('done', 'cancelled')`,
+            [listId],
+        )
+        : await dataSource.query(
+            'SELECT MAX(sort_order) AS edge_order FROM tasks WHERE list_id = ?',
+            [listId],
+        )
+    const edge = Number(orderRows[0]?.edge_order ?? 0)
+    const sortOrder = addToTop ? edge - SORT_STEP : edge + SORT_STEP
     const rule = input.rrule?.trim() || null
     let rruleDtstart: string | null = null
     let tz: string | null = null

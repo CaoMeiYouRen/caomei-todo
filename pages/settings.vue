@@ -5,6 +5,74 @@
             <p>{{ t('settings.subtitle') }}</p>
         </header>
 
+        <section class="settings-card" :aria-label="t('settings.general')">
+            <h2>{{ t('settings.general') }}</h2>
+            <p>{{ t('settings.generalDesc') }}</p>
+            <div class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="generalSettings.addToTop"
+                    :label="t('settings.addToTop')"
+                    :disabled="preferencesSaving"
+                    @update:model-value="updateBooleanSetting('addToTop', $event)"
+                />
+                <span>{{ t('settings.addToTop') }}</span>
+            </div>
+            <p class="settings-hint">
+                {{ t('settings.addToTopHint') }}
+            </p>
+            <div class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="generalSettings.pinImportant"
+                    :label="t('settings.pinImportant')"
+                    :disabled="preferencesSaving"
+                    @update:model-value="updateBooleanSetting('pinImportant', $event)"
+                />
+                <span>{{ t('settings.pinImportant') }}</span>
+            </div>
+            <div class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="generalSettings.confirmDelete"
+                    :label="t('settings.confirmDelete')"
+                    :disabled="preferencesSaving"
+                    @update:model-value="updateBooleanSetting('confirmDelete', $event)"
+                />
+                <span>{{ t('settings.confirmDelete') }}</span>
+            </div>
+            <div class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="generalSettings.completionSound"
+                    :label="t('settings.completionSound')"
+                    :disabled="preferencesSaving"
+                    @update:model-value="updateBooleanSetting('completionSound', $event)"
+                />
+                <span>{{ t('settings.completionSound') }}</span>
+            </div>
+            <div class="settings-switch">
+                <CaomeiSwitch
+                    :model-value="generalSettings.shortcutsEnabled"
+                    :label="t('settings.shortcutsEnabled')"
+                    :disabled="preferencesSaving"
+                    @update:model-value="updateBooleanSetting('shortcutsEnabled', $event)"
+                />
+                <span>{{ t('settings.shortcutsEnabled') }}</span>
+            </div>
+            <label class="settings-field">
+                <span>{{ t('settings.weekStart') }}</span>
+                <CaomeiSelect
+                    :model-value="generalSettings.weekStartsOn"
+                    :options="weekStartOptions"
+                    @update:model-value="updateWeekStart"
+                />
+            </label>
+            <p
+                v-if="preferencesError"
+                class="settings-error"
+                role="alert"
+            >
+                {{ preferencesError }}
+            </p>
+        </section>
+
         <section class="settings-card" :aria-label="t('settings.export')">
             <h2>{{ t('settings.export') }}</h2>
             <p>{{ t('settings.exportDesc') }}</p>
@@ -290,6 +358,7 @@
 <script setup lang="ts">
 import type { ExportPackage } from '~~/shared/validation/export'
 import type { IcsImportPreview, IcsImportResult, IcsImportStrategy } from '~~/shared/types/ics-import'
+import type { UserSettingsPatch } from '~~/shared/validation/preferences'
 import { currentTimeZone } from '~~/shared/utils/dates'
 
 const { user, logout } = useAuth()
@@ -300,6 +369,44 @@ const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { refresh: refreshTags } = useTags()
 const { state: quickAddState, refresh: refreshQuickAddSettings, setEnabled: setQuickAddEnabledRaw } = useQuickAddSettings()
+const { settings: generalSettings, refresh: refreshPreferences, save: savePreferences } = useUserPreferences()
+
+await refreshPreferences()
+
+const preferencesSaving = ref(false)
+const preferencesError = ref('')
+const weekStartOptions = computed(() => [
+    { label: t('settings.weekStartMonday'), value: 'monday' },
+    { label: t('settings.weekStartSunday'), value: 'sunday' },
+])
+
+type BooleanSettingKey = 'addToTop' | 'pinImportant' | 'confirmDelete' | 'completionSound' | 'shortcutsEnabled'
+
+async function saveSetting(patch: UserSettingsPatch): Promise<void> {
+    if (preferencesSaving.value) {
+        return
+    }
+    preferencesSaving.value = true
+    preferencesError.value = ''
+    try {
+        await savePreferences(patch)
+    } catch (cause) {
+        preferencesError.value = apiErrorMessage(cause)
+    } finally {
+        preferencesSaving.value = false
+    }
+}
+
+async function updateBooleanSetting(key: BooleanSettingKey, value: boolean | number): Promise<void> {
+    await saveSetting({ [key]: Boolean(value) })
+}
+
+async function updateWeekStart(value: string | number | null | undefined): Promise<void> {
+    if (value !== 'monday' && value !== 'sunday') {
+        return
+    }
+    await saveSetting({ weekStartsOn: value })
+}
 
 const quickAddEnabled = computed(() => quickAddState.value.enabled)
 

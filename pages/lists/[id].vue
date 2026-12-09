@@ -328,14 +328,16 @@ const { t } = useI18n({ useScope: 'global' })
 import type { ListSortMode } from '~~/shared/types/lists'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { BatchTasksInput } from '~~/shared/validation/batch'
+import { insertCreatedTask } from '~~/shared/utils/task-order'
 
 const route = useRoute()
 const router = useRouter()
 const { lists, refreshing, refresh, updateList } = useLists()
 const { tags: allTags, refresh: refreshTags } = useTags()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
+const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 
-await Promise.all([refresh(), refreshTags()])
+await Promise.all([refresh(), refreshTags(), refreshPreferences()])
 
 const listId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const list = computed(() => lists.value.find((item) => item.id === listId.value))
@@ -534,7 +536,12 @@ async function onReorder(values: unknown[]): Promise<void> {
 }
 
 function onTaskCreated(task: TaskDto): void {
-    tasks.value = [...tasks.value, task]
+    if (sortMode.value === 'manual') {
+        tasks.value = insertCreatedTask(tasks.value, task, userSettings.value.addToTop)
+        return
+    }
+    // 非手动排序由服务端决定位置，重新拉取避免即时位置与刷新后不一致。
+    void load()
 }
 
 function onTaskUpdated(task: TaskDto): void {

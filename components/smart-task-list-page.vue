@@ -241,6 +241,7 @@ const meta = computed(() => metaMap.value[props.view])
 
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
+const { refresh: refreshPreferences } = useUserPreferences()
 const {
     tasks,
     loading,
@@ -339,7 +340,7 @@ function ignoreSuggestion(item: MyDaySuggestionDto): void {
     suggestions.value = suggestions.value.filter((entry) => entry.taskId !== item.taskId)
 }
 
-await Promise.all([refreshLists(), load(), loadSuggestions()])
+await Promise.all([refreshLists(), load(), loadSuggestions(), refreshPreferences()])
 
 const detailOpen = computed({
     get: () => Boolean(selectedTaskId.value),
@@ -426,15 +427,9 @@ watch(() => props.view, async () => {
     await Promise.all([load(), refreshLists(), loadSuggestions()])
 })
 
-function onTaskCreated(task: TaskDto): void {
-    const list = lists.value.find((item) => item.id === defaultListId.value)
-    const smartTask: SmartTaskDto = {
-        ...task,
-        listName: list?.name ?? '',
-        listIcon: list?.icon ?? null,
-        listColor: list?.color ?? null,
-    }
-    tasks.value = [...tasks.value, smartTask]
+function onTaskCreated(): void {
+    // 智能清单跨列表排序由服务端决定，重新拉取避免新任务越过其它列表置顶。
+    void load()
 }
 
 async function refreshAll(): Promise<void> {
