@@ -38,7 +38,7 @@
                         />
                     </label>
                     <span class="list-toolbar__hint">
-                        {{ sortMode === 'manual' && !selectedTagId ? t('tasks.dragHintManual') : t('tasks.dragHintSort') }}
+                        {{ dragHint }}
                     </span>
                     <CaomeiButton
                         size="sm"
@@ -102,7 +102,7 @@
                             size="sm"
                             tone="danger"
                             :disabled="!selectedIds.length"
-                            @click="batchDeleteOpen = true"
+                            @click="requestBatchDelete"
                         >
                             {{ t('tasks.delete') }}
                         </CaomeiButton>
@@ -119,7 +119,7 @@
                     role="list"
                 >
                     <CaomeiDragSort
-                        v-if="sortMode === 'manual' && !selectedTagId && !selectionMode && incompleteTasks.length"
+                        v-if="sortMode === 'manual' && !selectedTagId && !selectionMode && !userSettings.pinImportant && incompleteTasks.length"
                         :model-value="incompleteTasks"
                         :item-key="taskKey"
                         handle=".drag-handle"
@@ -328,7 +328,7 @@ const { t } = useI18n({ useScope: 'global' })
 import type { ListSortMode } from '~~/shared/types/lists'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { BatchTasksInput } from '~~/shared/validation/batch'
-import { insertCreatedTask } from '~~/shared/utils/task-order'
+import { insertCreatedTask, pinImportantTasks } from '~~/shared/utils/task-order'
 
 const route = useRoute()
 const router = useRouter()
@@ -372,7 +372,10 @@ const allCompletedTasks = computed(() => tasks.value
     .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
 const matchesTag = (task: TaskDto): boolean => !selectedTagId.value
     || task.tags.some((tag) => tag.id === selectedTagId.value)
-const incompleteTasks = computed(() => allIncompleteTasks.value.filter(matchesTag))
+const incompleteTasks = computed(() => pinImportantTasks(
+    allIncompleteTasks.value.filter(matchesTag),
+    userSettings.value.pinImportant,
+))
 const completedTasks = computed(() => allCompletedTasks.value.filter(matchesTag))
 const sortMode = computed<ListSortMode>(() => list.value?.sortMode ?? 'manual')
 const tagOptions = computed(() => [
@@ -394,6 +397,12 @@ const sortOptions = computed(() => [
     { label: t('tasks.sortCreated'), value: 'created' },
 ])
 
+const dragHint = computed(() => {
+    if (sortMode.value !== 'manual' || selectedTagId.value) {
+        return t('tasks.dragHintSort')
+    }
+    return userSettings.value.pinImportant ? t('tasks.dragHintPinned') : t('tasks.dragHintManual')
+})
 const isViewer = computed(() => list.value?.role === 'viewer')
 const showDetail = computed(() => isDesktop.value && Boolean(selectedTaskId.value))
 
@@ -495,6 +504,14 @@ async function tagSelected(): Promise<void> {
     if (await runBatch({ action: 'addTags', tagIds: [batchTagId.value] })) {
         tagOpen.value = false
     }
+}
+
+function requestBatchDelete(): void {
+    if (userSettings.value.confirmDelete) {
+        batchDeleteOpen.value = true
+        return
+    }
+    void deleteSelected()
 }
 
 async function deleteSelected(): Promise<void> {

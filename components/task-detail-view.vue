@@ -370,7 +370,7 @@
                 <CaomeiButton
                     variant="ghost"
                     tone="danger"
-                    @click="deleteOpen = true"
+                    @click="requestDelete"
                 >
                     {{ t('tasks.deleteTask') }}
                 </CaomeiButton>
@@ -472,6 +472,10 @@ const emit = defineEmits<{
 
 const { task, loading, error, load, update, addStep, updateStep, removeStep, skip, setTags, remove } = useTaskDetail(() => props.taskId)
 const { tags: allTags, refresh: refreshTags, create: createTag } = useTags()
+const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
+
+// 独立详情路由可能直接深链进入，这里兜底拉取偏好（重复调用会按 ready 幂等跳过）。
+void refreshPreferences()
 
 const titleDraft = ref('')
 const notesDraft = ref('')
@@ -833,6 +837,14 @@ function focusNotes(): void {
     notesRef.value?.focus()
 }
 
+function requestDelete(): void {
+    if (userSettings.value.confirmDelete) {
+        deleteOpen.value = true
+        return
+    }
+    void confirmDelete()
+}
+
 async function confirmDelete(): Promise<void> {
     if (deleting.value) {
         return
@@ -845,6 +857,10 @@ async function confirmDelete(): Promise<void> {
         emit('deleted')
     } catch (cause) {
         deleteError.value = apiErrorMessage(cause)
+        // 直删路径没有对话框承载错误，回退到页面级提示，避免静默失败；确认路径不重复播报。
+        if (!deleteOpen.value) {
+            actionError.value = deleteError.value
+        }
     } finally {
         deleting.value = false
     }

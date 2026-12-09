@@ -121,6 +121,9 @@ const isDesktop = ref(false)
 const requestFetch = useRequestFetch()
 const { refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
+const { refresh: refreshPreferences } = useUserPreferences()
+
+await refreshPreferences()
 
 const detailOpen = computed({
     get: () => Boolean(selectedTaskId.value),

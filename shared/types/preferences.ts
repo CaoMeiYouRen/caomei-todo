@@ -7,7 +7,7 @@ export interface UserSettings {
     pinImportant: boolean
     /** 完成任务时播放短音。 */
     completionSound: boolean
-    /** 删除列表 / 任务前二次确认。 */
+    /** 删除任务前二次确认；删除列表 / 分组仍始终确认。 */
     confirmDelete: boolean
     /** 全局快捷键总开关。 */
     shortcutsEnabled: boolean

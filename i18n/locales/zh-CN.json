@@ -114,7 +114,9 @@
     "icsUpdate": "更新已有任务",
     "icsSkip": "跳过已有任务",
     "icsCreate": "新建副本",
-    "invalidJson": "文件不是有效的 JSON"
+    "invalidJson": "文件不是有效的 JSON",
+    "pinImportantHint": "开启后已加星的任务排在未完成任务前面。",
+    "confirmDeleteHint": "关闭后删除直接进入回收站，仍可恢复。"
   },
   "lists": {
     "title": "列表",
@@ -382,7 +384,8 @@
     "backToList": "返回列表",
     "notFound": "任务不存在。",
     "dueValue": "{label} · {time}",
-    "notFoundWithLink": "任务不存在。"
+    "notFoundWithLink": "任务不存在。",
+    "dragHintPinned": "星标置顶开启时按手动顺序分组显示；关闭星标置顶后可拖拽调整。"
   },
   "notify": {
     "push": "浏览器推送",

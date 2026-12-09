@@ -19,6 +19,9 @@
 <script setup lang="ts">
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
+const { refresh: refreshPreferences } = useUserPreferences()
+
+await refreshPreferences()
 
 const taskId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 

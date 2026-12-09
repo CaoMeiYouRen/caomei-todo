@@ -114,7 +114,9 @@
     "icsUpdate": "Update existing tasks",
     "icsSkip": "Skip existing tasks",
     "icsCreate": "Create copies",
-    "invalidJson": "The file is not valid JSON"
+    "invalidJson": "The file is not valid JSON",
+    "pinImportantHint": "When on, starred tasks come before other open tasks.",
+    "confirmDeleteHint": "When off, deleting moves the item straight to Trash; it can still be restored."
   },
   "lists": {
     "title": "Lists",
@@ -382,7 +384,8 @@
     "backToList": "Back to lists",
     "notFound": "Task not found.",
     "dueValue": "{label} · {time}",
-    "notFoundWithLink": "Task not found."
+    "notFoundWithLink": "Task not found.",
+    "dragHintPinned": "Pinned important tasks keep manual order in two groups; turn pinning off to drag."
   },
   "notify": {
     "push": "Browser push",

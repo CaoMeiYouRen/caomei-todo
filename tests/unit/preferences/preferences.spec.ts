@@ -8,7 +8,7 @@ import {
     updateUserSettings,
 } from '../../../server/services/preferences'
 import { createTask, listTasks, updateTask } from '../../../server/services/tasks'
-import { insertCreatedTask } from '../../../shared/utils/task-order'
+import { insertCreatedTask, pinImportantTasks } from '../../../shared/utils/task-order'
 import { DEFAULT_USER_SETTINGS } from '../../../shared/types/preferences'
 import { userSettingsPatchSchema } from '../../../shared/validation/preferences'
 
@@ -136,5 +136,18 @@ describe('新建任务插入位置', () => {
         expect(insertCreatedTask(tasks, { id: 'c' }, true).map((task) => task.id)).toEqual(['c', 'a', 'b'])
         expect(insertCreatedTask(tasks, { id: 'c' }, false).map((task) => task.id)).toEqual(['a', 'b', 'c'])
         expect(tasks.map((task) => task.id)).toEqual(['a', 'b'])
+    })
+})
+
+describe('星标置顶', () => {
+    it('稳定分组，关闭时保持原顺序', () => {
+        const tasks = [
+            { id: 'a', importance: 0 },
+            { id: 'b', importance: 1 },
+            { id: 'c', importance: 0 },
+            { id: 'd', importance: 1 },
+        ]
+        expect(pinImportantTasks(tasks, false).map((task) => task.id)).toEqual(['a', 'b', 'c', 'd'])
+        expect(pinImportantTasks(tasks, true).map((task) => task.id)).toEqual(['b', 'd', 'a', 'c'])
     })
 })

@@ -29,6 +29,9 @@
                 />
                 <span>{{ t('settings.pinImportant') }}</span>
             </div>
+            <p class="settings-hint">
+                {{ t('settings.pinImportantHint') }}
+            </p>
             <div class="settings-switch">
                 <CaomeiSwitch
                     :model-value="generalSettings.confirmDelete"
@@ -38,6 +41,9 @@
                 />
                 <span>{{ t('settings.confirmDelete') }}</span>
             </div>
+            <p class="settings-hint">
+                {{ t('settings.confirmDeleteHint') }}
+            </p>
             <div class="settings-switch">
                 <CaomeiSwitch
                     :model-value="generalSettings.completionSound"

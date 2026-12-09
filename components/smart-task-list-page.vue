@@ -216,6 +216,7 @@ import type { SmartListKey, SmartTaskDto } from '~~/shared/types/smart-lists'
 import type { MyDaySuggestionDto, MyDaySuggestionResponse } from '~~/shared/types/suggestions'
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput } from '~~/shared/validation/tasks'
+import { pinImportantTasks } from '~~/shared/utils/task-order'
 import {
     addDaysKey,
     currentTimeZone,
@@ -241,7 +242,7 @@ const meta = computed(() => metaMap.value[props.view])
 
 const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
-const { refresh: refreshPreferences } = useUserPreferences()
+const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 const {
     tasks,
     loading,
@@ -351,8 +352,10 @@ const detailOpen = computed({
     },
 })
 
-const incompleteTasks = computed(() => tasks.value
-    .filter((task) => task.status !== 'done' && task.status !== 'cancelled'))
+const incompleteTasks = computed(() => pinImportantTasks(
+    tasks.value.filter((task) => task.status !== 'done' && task.status !== 'cancelled'),
+    userSettings.value.pinImportant,
+))
 const completedTasks = computed(() => tasks.value
     .filter((task) => task.status === 'done' || task.status === 'cancelled')
     .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
@@ -397,11 +400,12 @@ const plannedSections = computed(() => {
             groups.later.push(task)
         }
     }
+    const pinned = (group: SmartTaskDto[]): SmartTaskDto[] => pinImportantTasks(group, userSettings.value.pinImportant)
     return [
-        { key: 'overdue', label: t('smart.overdue'), tasks: groups.overdue },
-        { key: 'today', label: t('smart.today'), tasks: groups.today },
-        { key: 'tomorrow', label: t('smart.tomorrow'), tasks: groups.tomorrow },
-        { key: 'later', label: t('smart.later'), tasks: groups.later },
+        { key: 'overdue', label: t('smart.overdue'), tasks: pinned(groups.overdue) },
+        { key: 'today', label: t('smart.today'), tasks: pinned(groups.today) },
+        { key: 'tomorrow', label: t('smart.tomorrow'), tasks: pinned(groups.tomorrow) },
+        { key: 'later', label: t('smart.later'), tasks: pinned(groups.later) },
     ]
 })
 
