@@ -25,7 +25,7 @@
 
 ## ⚠️ 当前状态
 
-项目处于 **M4 规划阶段**：M1 核心 CRUD、M2 提醒与 M3 AI + MCP 均已按边界归档；M4 互操作与打磨的 15 条原子条目已登记，尚未开工。M2 剩余 72 小时 soak、真实 Web Push 与外部通道实发仍留有边界。
+项目处于 **M6 对齐补完与本机收口**：M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨均已按边界归档；M6 的 12 条原子条目已登记并处于进行中（0 / 12），等待首次开工。真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收仍留有边界。
 
 已经落地：
 
@@ -37,15 +37,17 @@
 - M1：列表 / 任务 / 步骤 / 标签 / 智能清单 / 搜索 / 排序 / 批量 / 回收站；RRULE + occurrence；增量同步与离线 outbox；JSON / ICS 导出。
 - M2：服务端提醒物化、内部 tick + claim、Web Push、外部通道、测试提醒与投递记录、每日 Markdown 镜像。
 - M3：agent principal 与 token、指派 / 重派 / 驳回、上下文快照脱敏、`ai_runs` 成本与月度预算、产出物与 `/ai/review` 人工验收、7 个 MCP 工具（stdio + HTTP）与审计。
+- M4：日历网格与事件、ICS 导入 / 导出、我的一天的建议、快速添加识别、移动壳与 200% 缩放基线。
+- M5：列表成员与邀请、三档权限、共享指派与“分配给我”、共享通知、共享审计、附件、zh-CN / en-US、回收站与附件清理、共享性能基准。
 - Docker：`.output` 运行时、健康检查、`/data` 数据卷、cron 提醒容器。
 - 视觉基线：任务行 / 列表头 / 详情 / 应用壳 / 提醒卡片 / AI 验收，亮暗 × 320–1440+。
 - AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / e2e / visual / build。
 
 正在建设：
 
-- M4 互操作与打磨：规划已登记，未开工；本轮不做 CalDAV 与 iOS 专项。
+- M6 对齐补完与本机收口：列表背景图与复制、常规设置与周开始、viewer 只读、离线拒绝引导、本机恢复、服务端文案、F6 与 200% 缩放；本轮不做二期平台能力与真机验收。
 
-> 路线图与验收见 [M0–M5 里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
+> 路线图与验收见 [M0–M6 里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
 
@@ -165,7 +167,7 @@ docker compose up -d --build
 | [需求与验收](docs/design/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
 | [技术架构](docs/design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署 |
 | [决策记录](docs/design/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
-| [里程碑](docs/design/04-roadmap.md) | M0–M5 的范围、依赖、验收与停止点 |
+| [里程碑](docs/design/04-roadmap.md) | M0–M6 的范围、依赖、验收与停止点 |
 | [迁移调研](docs/design/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
 | [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
 | [To Do 对标](docs/design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
@@ -203,10 +205,10 @@ docker compose up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**M4 互操作与打磨（规划已登记，未开工）**，见[当前阶段待办](docs/plan/todo.md)。
-- 后续：M4 互操作与打磨；M5 共享与打磨。
-- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒（有边界），见[待办归档](docs/plan/todo-archive.md)。
-- 未授权候选与 M2 遗留验证：见[Backlog](docs/plan/backlog.md)。
+- 当前阶段：**M6 对齐补完与本机收口（进行中 0 / 12，等待首次开工）**，见[当前阶段待办](docs/plan/todo.md)。
+- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界），见[待办归档](docs/plan/todo-archive.md)。
+- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §10](docs/design/04-roadmap.md#10-二期候选m6-之后)。
+- 未授权候选与真机 / 跨机器验证：见[Backlog](docs/plan/backlog.md)。
 
 ## 🤝 贡献
 

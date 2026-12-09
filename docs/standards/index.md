@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v1.1 │ 日期：2026-12-06
+> 版本：v1.2 │ 日期：2026-12-09
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -20,13 +20,13 @@
 | [需求与验收](../design/01-requirements.md) | 需求编号、优先级、验收要点 |
 | [技术架构](../design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、部署 |
 | [决策记录](../design/03-decisions.md) | ADR、事实修正、待验证清单 |
-| [里程碑](../design/04-roadmap.md) | M0–M5 范围、依赖、验收、停止点 |
+| [里程碑](../design/04-roadmap.md) | M0–M6 范围、依赖、验收、停止点 |
 | [迁移调研](../design/05-migration-microsoft-todo.md) | Graph 可行性、字段映射、限制 |
 | [caomei-ui 评估](../design/06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
 | [To Do 对标](../design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
 | [UI 设计审计](../design/08-ui-design-audit.md) | 设计阶段 blocker / warning 与修复闭环 |
-| [阶段索引](../plan/roadmap.md) | M0–M5 状态索引 |
-| [当前阶段待办](../plan/todo.md) | M0 进度与原子条目 |
+| [阶段索引](../plan/roadmap.md) | M0–M6 状态索引 |
+| [当前阶段待办](../plan/todo.md) | M6 进度与原子条目 |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
 | [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 
@@ -62,4 +62,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目处于 **M0 脚手架**：模板与 AI 基建已完成，应用骨架（依赖、数据层、本地账号、基础布局、PWA / Docker）进行中。阶段进度见 [当前阶段待办](../plan/todo.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权，不在初始化阶段提前实现业务功能。
+项目处于 **M6 对齐补完与本机收口**：M1–M5 已按边界归档，M6 的 12 条已登记并处于进行中（0 / 12），等待首次开工。阶段进度见 [当前阶段待办](../plan/todo.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。

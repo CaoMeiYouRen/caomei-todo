@@ -1,11 +1,11 @@
 # 阶段路线图索引
 
-> 版本：v1.8 │ 日期：2026-12-09
+> 版本：v1.9 │ 日期：2026-12-09
 > **范围与验收的唯一事实源是 [docs/design/04-roadmap.md](../design/04-roadmap.md)**；本文件只维护阶段状态索引，不复制正文。
 
 ## 阶段状态
 
-> 当前无进行中阶段（M5 于 2026-12-09 归档）。
+> 当前进行中阶段：M6（0 / 12）；M5 已于 2026-12-09 归档。
 
 | 阶段 | 状态 | 主题 | 详情 |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@
 | M3 | 已归档（有边界） | AI + MCP | [04 §6](../design/04-roadmap.md#6-m3-ai--mcp) · [归档](./archive/todo-archive-phases-m3.md) |
 | M4 | 已归档（有边界） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [归档](./archive/todo-archive-phases-m4.md) |
 | M5 | 已归档（有边界；真机 / 多实例 / 外部通道 / 跨机器恢复遗留） | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) · [验收](../audits/2026-12-09-m5-acceptance.md) · [归档](./archive/todo-archive-phases-m5.md) |
+| M6 | 进行中（0 / 12） | 对齐补完与本机收口 | [04 §9](../design/04-roadmap.md#9-m6-对齐补完与本机收口) · [todo](./todo.md) |
 
 ## 状态说明
 
