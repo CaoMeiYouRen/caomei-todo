@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm'
 import type { SyncChange, SyncOpResult, SyncPullResponse, SyncSnapshot } from '../../../shared/types/sync'
 import { createTaskSchema, updateTaskSchema } from '../../../shared/validation/tasks'
-import { createTask, deleteTask, getTask, listTasks, updateTask } from '../tasks'
+import { createTask, deleteTask, getTask, listTasks, updateTask, withoutTaskRole } from '../tasks'
 import { getList, listLists } from '../lists'
 import { listTags } from '../tags'
 import { getTaskAccess } from '../lists/access'
@@ -54,7 +54,7 @@ export async function pullChanges(
         // 批量 / 排序 / 标签等写路径只记实体 ID，pull 时补齐当前快照，避免成员端拉不到状态。
         if (payload === null && row.entity === 'task' && (row.op === 'update' || row.op === 'create')) {
             try {
-                payload = await getTask(dataSource, ownerId, row.entity_id)
+                payload = withoutTaskRole(await getTask(dataSource, ownerId, row.entity_id))
             } catch {
                 payload = null
             }
@@ -172,7 +172,7 @@ export async function buildSnapshot(dataSource: DataSource, ownerId: string): Pr
     const lists = await listLists(dataSource, ownerId)
     const tasks = []
     for (const list of lists.lists) {
-        tasks.push(...await listTasks(dataSource, ownerId, list.id))
+        tasks.push(...(await listTasks(dataSource, ownerId, list.id)).map(withoutTaskRole))
     }
     const cursorRows: Array<{ seq: number | null }> = await dataSource.query(
         `SELECT MAX(seq) AS seq FROM change_log

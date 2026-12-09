@@ -393,7 +393,11 @@
     "copyListDesc": "复制任务、步骤、时区与重复规则；不复制附件、完成状态、指派、提醒与成员。",
     "copyListName": "副本名称",
     "copyListAction": "复制",
-    "copyName": "{name} 副本"
+    "copyName": "{name} 副本",
+    "readonlyNotice": "只读：你的角色是查看者，不能修改该任务。",
+    "noNotes": "暂无备注",
+    "statusDone": "已完成",
+    "statusTodo": "未完成"
   },
   "notify": {
     "push": "浏览器推送",
@@ -486,7 +490,8 @@
     "rejections": "{count} 条离线改动被服务器拒绝（共享权限可能已变更），已丢弃。",
     "title": "当前离线",
     "desc": "网络不可用。已经打开的应用可以继续查看本地数据；恢复网络后会自动同步。",
-    "retry": "重试"
+    "retry": "重试",
+    "backToList": "返回列表"
   },
   "reminders": {
     "title": "提醒",

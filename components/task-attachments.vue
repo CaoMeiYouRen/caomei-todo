@@ -4,7 +4,7 @@
             <h3 id="attachments-title" class="attachments__title">
                 {{ t('attachments.title') }}
             </h3>
-            <label class="attachments__upload">
+            <label v-if="!readonly" class="attachments__upload">
                 <span>{{ t('attachments.add') }}</span>
                 <input
                     ref="uploadInput"
@@ -16,7 +16,7 @@
                 >
             </label>
         </div>
-        <p class="attachments__hint">
+        <p v-if="!readonly" class="attachments__hint">
             {{ t('attachments.hint') }}
         </p>
 
@@ -79,6 +79,7 @@
                         {{ t('attachments.download') }}
                     </a>
                     <button
+                        v-if="!readonly"
                         type="button"
                         class="attachments__action attachments__action--danger"
                         :aria-label="t('attachments.deleteAria', {name: item.filename})"
@@ -142,6 +143,7 @@ import type { AttachmentDto } from '~~/shared/types/attachments'
 
 const props = defineProps<{
     taskId: string
+    readonly?: boolean
 }>()
 
 const attachments = ref<AttachmentDto[]>([])

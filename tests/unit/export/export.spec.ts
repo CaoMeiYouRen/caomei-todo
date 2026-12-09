@@ -47,6 +47,8 @@ describe('JSON 导出 / 导入', () => {
         expect(pkg.tasks).toHaveLength(1)
         expect(pkg.tasks[0]?.steps).toHaveLength(1)
         expect(pkg.tasks[0]?.tags[0]?.name).toBe('重要')
+        // 查看者角色只属于请求上下文，不应进入导出契约。
+        expect('role' in (pkg.tasks[0] ?? {})).toBe(false)
     })
 
     it('替换导入后计数一致', async () => {

@@ -393,7 +393,11 @@
     "copyListDesc": "Copies tasks, steps, time zones and recurrence. Attachments, completion, assignees, reminders and members are not copied.",
     "copyListName": "Copy name",
     "copyListAction": "Copy",
-    "copyName": "Copy of {name}"
+    "copyName": "Copy of {name}",
+    "readonlyNotice": "Read-only: you are a viewer and cannot change this task.",
+    "noNotes": "No notes",
+    "statusDone": "Completed",
+    "statusTodo": "Not completed"
   },
   "notify": {
     "push": "Browser push",
@@ -486,7 +490,8 @@
     "rejections": "{count} offline changes were rejected by the server (sharing permissions may have changed) and discarded.",
     "title": "You are offline",
     "desc": "The network is unavailable. Open pages can still show local data and sync after reconnecting.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "backToList": "Back to lists"
   },
   "reminders": {
     "title": "Reminders",

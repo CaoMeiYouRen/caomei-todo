@@ -115,6 +115,13 @@ export function mapTask(row: TaskRow, steps: TaskStepDto[], tags: TagDto[] = [])
     }
 }
 
+/** 去掉仅用于 UI 的查看者角色，避免泄漏到导出 / 同步载荷。 */
+export function withoutTaskRole(task: TaskDto): TaskDto {
+    const clone: TaskDto = { ...task }
+    delete clone.role
+    return clone
+}
+
 export async function listStepsForTasks(dataSource: DataSource, taskIds: string[]): Promise<Map<string, TaskStepDto[]>> {
     const map = new Map<string, TaskStepDto[]>()
     if (taskIds.length === 0) {
@@ -154,7 +161,7 @@ function taskOrder(mode: string): string {
  * 列表内任务（含未删除步骤）；已完成与未完成都由调用方按 status 分组。
  */
 export async function listTasks(dataSource: DataSource, userId: string, listId: string): Promise<TaskDto[]> {
-    await assertListAccess(dataSource, userId, listId, 'viewer')
+    const role = await assertListAccess(dataSource, userId, listId, 'viewer')
     const modeRows: Array<{ sort_mode: string }> = await dataSource.query(
         'SELECT sort_mode FROM lists WHERE id = ? AND deleted_at IS NULL',
         [listId],
@@ -169,16 +176,16 @@ export async function listTasks(dataSource: DataSource, userId: string, listId: 
         listStepsForTasks(dataSource, rows.map((row) => row.id)),
         listTagsForTasks(dataSource, rows.map((row) => row.id)),
     ])
-    return rows.map((row) => mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []))
+    return rows.map((row) => ({ ...mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []), role }))
 }
 
 export async function getTask(dataSource: DataSource, userId: string, taskId: string): Promise<TaskDto> {
-    const { task: row } = await getTaskAccess(dataSource, userId, taskId, 'viewer')
+    const { task: row, role } = await getTaskAccess(dataSource, userId, taskId, 'viewer')
     const [steps, tags] = await Promise.all([
         listStepsForTasks(dataSource, [row.id]),
         listTagsForTasks(dataSource, [row.id]),
     ])
-    return mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? [])
+    return { ...mapTask(row, steps.get(row.id) ?? [], tags.get(row.id) ?? []), role }
 }
 
 /**
@@ -222,7 +229,7 @@ export async function setTaskAssignee(
         entityId: taskId,
         op: 'update',
         actorId: userId,
-        payload: updated,
+        payload: withoutTaskRole(updated),
     })
     return updated
 }
@@ -306,7 +313,7 @@ export async function createTask(
         entityId: id,
         op: 'create',
         actorId: userId,
-        payload: created,
+        payload: withoutTaskRole(created),
     })
     await materializeRemindersForTask(dataSource, id)
     await recordShareTaskEvent(dataSource, {
@@ -392,7 +399,7 @@ export async function skipOccurrence(
         entityId: taskId,
         op: 'update',
         actorId: userId,
-        payload: updated,
+        payload: withoutTaskRole(updated),
     })
     await materializeRemindersForTask(dataSource, taskId)
     return updated
@@ -541,7 +548,7 @@ export async function updateTask(
         entityId: taskId,
         op: 'update',
         actorId: userId,
-        payload: updated,
+        payload: withoutTaskRole(updated),
     })
     await materializeRemindersForTask(dataSource, taskId)
     if (input.status === 'done' && existing.status !== 'done') {
@@ -596,7 +603,7 @@ export async function restoreTask(dataSource: DataSource, userId: string, taskId
         entityId: taskId,
         op: 'restore',
         actorId: userId,
-        payload: restored,
+        payload: withoutTaskRole(restored),
     })
     await materializeRemindersForTask(dataSource, taskId)
     return restored

@@ -15,7 +15,7 @@
                         {{ channelsLabel(reminder.channels) }}
                     </p>
                 </div>
-                <div class="reminder-item__actions">
+                <div v-if="!readonly" class="reminder-item__actions">
                     <button
                         type="button"
                         class="reminder-action"
@@ -37,7 +37,11 @@
             {{ t('reminders.empty') }}
         </p>
 
-        <form class="reminder-form" @submit.prevent="saveReminder">
+        <form
+            v-if="!readonly"
+            class="reminder-form"
+            @submit.prevent="saveReminder"
+        >
             <div class="reminder-form__grid">
                 <label class="reminder-field">
                     <span>{{ t('reminders.type') }}</span>
@@ -119,6 +123,7 @@ import { channelDefinitions } from '~~/shared/channels/registry'
 
 const props = defineProps<{
     taskId: string
+    readonly?: boolean
 }>()
 
 const requestFetch = useRequestFetch()

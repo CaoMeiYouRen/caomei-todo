@@ -215,6 +215,7 @@
             :key="selectedTaskId"
             class="task-detail-pane"
             :task-id="selectedTaskId"
+            :readonly="isViewer"
             @close="closeDetail"
             @updated="onTaskUpdated"
             @deleted="onTaskDeleted"

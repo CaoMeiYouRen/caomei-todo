@@ -3,7 +3,7 @@ import type { DataSource } from 'typeorm'
 import type { ExportPackage } from '../../../shared/validation/export'
 import { listLists } from '../lists'
 import { listTags } from '../tags'
-import { listTasks } from '../tasks'
+import { listTasks, withoutTaskRole } from '../tasks'
 
 /**
  * JSON 整包导出。默认只导出本人拥有的列表，保证“导出 → 导入”可闭环；
@@ -17,7 +17,7 @@ export async function buildJsonExport(
     const { lists, groups } = await listLists(dataSource, ownerId, { ownedOnly: options.includeShared !== true })
     const tasks = []
     for (const list of lists) {
-        tasks.push(...await listTasks(dataSource, ownerId, list.id))
+        tasks.push(...(await listTasks(dataSource, ownerId, list.id)).map(withoutTaskRole))
     }
     return {
         version: 1,

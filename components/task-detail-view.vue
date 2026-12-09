@@ -47,8 +47,39 @@
         </div>
 
         <template v-else-if="task">
+            <p
+                v-if="isReadonly"
+                class="task-detail__readonly"
+                role="status"
+            >
+                {{ t('tasks.readonlyNotice') }}
+            </p>
             <div class="task-detail__title-row">
+                <span
+                    v-if="isReadonly"
+                    class="task-detail__check task-detail__check--static"
+                    :class="{'task-detail__check--done': task.status === 'done'}"
+                    role="img"
+                    :aria-label="task.status === 'done' ? t('tasks.statusDone') : t('tasks.statusTodo')"
+                >
+                    <svg
+                        v-if="task.status === 'done'"
+                        viewBox="0 0 24 24"
+                        width="16"
+                        height="16"
+                    >
+                        <path
+                            d="M5 12.5 10 17l9-10"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                </span>
                 <button
+                    v-else
                     type="button"
                     class="task-detail__check"
                     :class="{'task-detail__check--done': task.status === 'done'}"
@@ -74,7 +105,11 @@
                     </svg>
                 </button>
 
+                <span v-if="isReadonly" class="task-detail__title-text">
+                    {{ task.title }}
+                </span>
                 <input
+                    v-else
                     v-model="titleDraft"
                     class="task-detail__title-input"
                     type="text"
@@ -85,6 +120,7 @@
                 >
 
                 <button
+                    v-if="!isReadonly"
                     type="button"
                     class="task-detail__star"
                     :class="{'task-detail__star--active': task.importance > 0}"
@@ -110,6 +146,7 @@
             </div>
 
             <div
+                v-if="!isReadonly"
                 class="task-detail__quick"
                 role="group"
                 :aria-label="t('tasks.quickActions')"
@@ -189,7 +226,31 @@
                         :key="step.id"
                         class="step-item"
                     >
+                        <span
+                            v-if="isReadonly"
+                            class="step-item__check step-item__check--static"
+                            :class="{'step-item__check--done': step.done}"
+                            role="img"
+                            :aria-label="step.done ? t('tasks.statusDone') : t('tasks.statusTodo')"
+                        >
+                            <svg
+                                v-if="step.done"
+                                viewBox="0 0 24 24"
+                                width="12"
+                                height="12"
+                            >
+                                <path
+                                    d="M5 12.5 10 17l9-10"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2.5"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                />
+                            </svg>
+                        </span>
                         <button
+                            v-else
                             type="button"
                             class="step-item__check"
                             :class="{'step-item__check--done': step.done}"
@@ -214,7 +275,15 @@
                                 />
                             </svg>
                         </button>
+                        <span
+                            v-if="isReadonly"
+                            class="step-item__title"
+                            :class="{'step-item__title--done': step.done}"
+                        >
+                            {{ step.title }}
+                        </span>
                         <input
+                            v-else
                             class="step-item__title"
                             :class="{'step-item__title--done': step.done}"
                             :value="step.title"
@@ -223,6 +292,7 @@
                             @change="renameStep(step.id, $event)"
                         >
                         <button
+                            v-if="!isReadonly"
                             type="button"
                             class="step-item__delete"
                             :aria-label="t('tasks.deleteStep')"
@@ -232,7 +302,11 @@
                         </button>
                     </li>
                 </ul>
-                <form class="step-add" @submit.prevent="submitStep">
+                <form
+                    v-if="!isReadonly"
+                    class="step-add"
+                    @submit.prevent="submitStep"
+                >
                     <input
                         v-model="stepDraft"
                         class="step-add__input"
@@ -268,6 +342,7 @@
                         />
                         {{ tag.name }}
                         <button
+                            v-if="!isReadonly"
                             type="button"
                             class="tag-chip__remove"
                             :aria-label="t('tasks.removeTag', {name: tag.name})"
@@ -278,7 +353,11 @@
                     </span>
                     <span v-if="!task.tags.length" class="tag-list__empty">{{ t('tasks.noTags') }}</span>
                 </div>
-                <form class="tag-add" @submit.prevent="submitTag">
+                <form
+                    v-if="!isReadonly"
+                    class="tag-add"
+                    @submit.prevent="submitTag"
+                >
                     <input
                         v-model="tagDraft"
                         class="tag-add__input"
@@ -306,7 +385,7 @@
                 </p>
             </section>
 
-            <label class="task-detail__field">
+            <label v-if="!isReadonly" class="task-detail__field">
                 <span>{{ t('tasks.assignTo') }}</span>
                 <CaomeiSelect
                     :model-value="task.assigneeType === 'user' ? (task.assigneeId ?? '') : ''"
@@ -326,6 +405,7 @@
             <label class="task-detail__field">
                 <span>{{ t('tasks.notes') }}</span>
                 <textarea
+                    v-if="!isReadonly"
                     ref="notesRef"
                     v-model="notesDraft"
                     class="task-detail__notes"
@@ -334,11 +414,14 @@
                     :placeholder="t('tasks.notesPlaceholder')"
                     @blur="saveNotes"
                 />
+                <span v-else class="task-detail__notes task-detail__notes--readonly">
+                    {{ task.notes || t('tasks.noNotes') }}
+                </span>
             </label>
 
-            <ReminderCard :task-id="taskId" />
+            <ReminderCard :task-id="taskId" :readonly="isReadonly" />
 
-            <TaskAttachments :task-id="taskId" />
+            <TaskAttachments :task-id="taskId" :readonly="isReadonly" />
 
             <section class="task-detail__section">
                 <h3>{{ t('tasks.plan') }}</h3>
@@ -366,7 +449,7 @@
                 </dl>
             </section>
 
-            <div class="task-detail__footer">
+            <div v-if="!isReadonly" class="task-detail__footer">
                 <CaomeiButton
                     variant="ghost"
                     tone="danger"
@@ -378,6 +461,7 @@
         </template>
 
         <CaomeiDialog
+            v-if="!isReadonly"
             :open="customRepeatOpen"
             :title="t('tasks.customRepeat')"
             size="sm"
@@ -414,6 +498,7 @@
         </CaomeiDialog>
 
         <CaomeiDialog
+            v-if="!isReadonly"
             :open="deleteOpen"
             :title="t('tasks.deleteTask')"
             size="sm"
@@ -462,6 +547,8 @@ import {
 const props = defineProps<{
     taskId: string
     standalone?: boolean
+    /** 宿主已知查看者角色时的即时只读标记；详情加载后以 task.role 为准。 */
+    readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -473,6 +560,7 @@ const emit = defineEmits<{
 const { task, loading, error, load, update, addStep, updateStep, removeStep, skip, setTags, remove } = useTaskDetail(() => props.taskId)
 const { tags: allTags, refresh: refreshTags, create: createTag } = useTags()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
+const isReadonly = computed(() => props.readonly === true || task.value?.role === 'viewer')
 const { play: playCompletionSound } = useCompletionSound()
 
 // 独立详情路由可能直接深链进入，这里兜底拉取偏好（重复调用会按 ready 幂等跳过）。
@@ -981,6 +1069,41 @@ async function confirmDelete(): Promise<void> {
     font: inherit;
     font-size: 18px;
     font-weight: 600;
+}
+
+.task-detail__title-text {
+    min-width: 0;
+    min-height: 44px;
+    flex: 1;
+    padding: 4px 8px;
+    color: var(--caomei-color-text);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.task-detail__check--static,
+.step-item__check--static {
+    cursor: default;
+    pointer-events: none;
+}
+
+.task-detail__readonly {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+}
+
+.task-detail__notes.task-detail__notes--readonly {
+    display: block;
+    min-height: 44px;
+    background: var(--caomei-color-bg-elevated);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .task-detail__title-input:focus {

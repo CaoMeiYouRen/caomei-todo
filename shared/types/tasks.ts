@@ -4,6 +4,8 @@ import type { TagDto } from './tags'
  * 任务与步骤 API 的跨端类型。
  */
 
+import type { ListRole } from './lists'
+
 export type TaskStatus = 'todo' | 'doing' | 'blocked_on_agent' | 'awaiting_human' | 'done' | 'cancelled'
 
 export interface TaskStepDto {
@@ -38,4 +40,6 @@ export interface TaskDto {
     assigneeId: string | null
     steps: TaskStepDto[]
     tags: TagDto[]
+    /** 当前查看者在所属列表的角色；任务列表与详情接口填充，导出 / 同步会剔除。 */
+    role?: ListRole
 }
