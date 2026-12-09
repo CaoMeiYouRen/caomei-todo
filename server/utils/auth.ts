@@ -56,7 +56,7 @@ export const auth = betterAuth({
         max: env.AUTH_RATE_LIMIT_MAX,
         customRules: {
             '/sign-in/*': { window: 60, max: 10 },
-            '/sign-up/*': { window: 60, max: 5 },
+            '/sign-up/*': { window: 60, max: env.AUTH_SIGNUP_RATE_LIMIT_MAX },
             '/sign-out': { window: 60, max: 10 },
         },
     },

@@ -59,6 +59,7 @@ export default defineConfig({
             VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com',
             ALLOW_REGISTRATION: 'false',
             AUTH_RATE_LIMIT_MAX: '10000',
+            AUTH_SIGNUP_RATE_LIMIT_MAX: '10000',
         },
     },
 })
