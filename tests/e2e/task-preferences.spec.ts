@@ -175,8 +175,16 @@ test.describe('删除确认', () => {
             await create(`详情直删 ${suffix}`)
             await setPreferences(page, { confirmDelete: false })
             await page.goto(`/lists/${listId}`)
-            await page.locator('.task-item').filter({ hasText: `详情直删 ${suffix}` }).getByRole('button', { name: `详情直删 ${suffix}` }).click()
-            await expect(page.locator('.task-detail')).toBeVisible()
+            const row = page.locator('.task-item').filter({ hasText: `详情直删 ${suffix}` }).getByRole('button', { name: `详情直删 ${suffix}` })
+            await expect(row).toBeVisible({ timeout: 15_000 })
+            // 首屏可能还没 hydrate，点击会空转：以 URL 出现 ?task= 为准重试。
+            await expect.poll(async () => {
+                if (!page.url().includes('?task=')) {
+                    await row.click().catch(() => undefined)
+                }
+                return page.url().includes('?task=')
+            }, { timeout: 15_000 }).toBe(true)
+            await expect(page.locator('.task-detail')).toBeVisible({ timeout: 15_000 })
             await page.getByRole('button', { name: '删除任务' }).click()
             await expect(page.getByRole('dialog')).toHaveCount(0)
             await expect(page.locator('.task-item').filter({ hasText: `详情直删 ${suffix}` })).toHaveCount(0)
@@ -196,7 +204,14 @@ test.describe('删除确认', () => {
             const kept = await create(`详情确认 ${suffix}`)
             await setPreferences(page, { confirmDelete: true })
             await page.reload()
-            await page.locator('.task-item').filter({ hasText: `详情确认 ${suffix}` }).getByRole('button', { name: `详情确认 ${suffix}` }).click()
+            const confirmRow = page.locator('.task-item').filter({ hasText: `详情确认 ${suffix}` }).getByRole('button', { name: `详情确认 ${suffix}` })
+            await expect(confirmRow).toBeVisible({ timeout: 15_000 })
+            await expect.poll(async () => {
+                if (!page.url().includes('?task=')) {
+                    await confirmRow.click().catch(() => undefined)
+                }
+                return page.url().includes('?task=')
+            }, { timeout: 15_000 }).toBe(true)
             await page.getByRole('button', { name: '删除任务' }).click()
             await expect(page.getByRole('dialog')).toBeVisible()
             await page.getByRole('dialog').getByRole('button', { name: '取消' }).click()

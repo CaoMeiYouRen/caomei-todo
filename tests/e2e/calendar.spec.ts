@@ -1,60 +1,55 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('日历视图渲染、切换与任务跳转', async ({ page }) => {
-    // 链路较长（日视图 → 详情 → 键盘 → 月网格 → 320 宽度），CI 共享 runner 会接近 60s 上限。
-    test.setTimeout(120_000)
+/**
+ * 种子数据：一个当天 10:00–11:00 的任务，返回 id 供清理。
+ */
+async function seedCalendarTask(page: Page, suffix: string, keyword: string) {
+    const list = await (await page.request.post('/api/lists', {
+        data: { name: `E2E 日历 ${suffix}` },
+    })).json() as { id: string }
+    const start = new Date()
+    start.setHours(10, 0, 0, 0)
+    const end = new Date(start.getTime() + 60 * 60 * 1000)
+    const task = await (await page.request.post(`/api/lists/${list.id}/tasks`, {
+        data: { title: keyword, scheduledStart: start.toISOString(), scheduledEnd: end.toISOString() },
+    })).json() as { id: string }
+    return { listId: list.id, taskId: task.id }
+}
+
+test('日历事件点击与键盘跳转到详情', async ({ page }) => {
     const suffix = Date.now().toString(36)
     const keyword = `E2E日历${suffix}`
-    let listId = ''
-    let taskId = ''
-
+    const { listId, taskId } = await seedCalendarTask(page, suffix, keyword)
     try {
-        const list = await (await page.request.post('/api/lists', {
-            data: { name: `E2E 日历 ${suffix}` },
-        })).json() as { id: string }
-        listId = list.id
-        const start = new Date()
-        start.setHours(10, 0, 0, 0)
-        const end = new Date(start.getTime() + 60 * 60 * 1000)
-        const task = await (await page.request.post(`/api/lists/${listId}/tasks`, {
-            data: {
-                title: keyword,
-                scheduledStart: start.toISOString(),
-                scheduledEnd: end.toISOString(),
-            },
-        })).json() as { id: string }
-        taskId = task.id
-
         await page.goto('/calendar')
         const event = page.locator('.calendar-event').filter({ hasText: keyword })
         await expect(event).toBeVisible()
-
         await event.click()
-        await page.waitForURL(new RegExp(`/tasks/${taskId}`))
+        await page.waitForURL(new RegExp(`/tasks/${taskId}`), { timeout: 15_000 })
 
         await page.goto('/calendar')
         const keyboardEvent = page.locator('.calendar-event').filter({ hasText: keyword })
         await keyboardEvent.focus()
         await page.keyboard.press('Enter')
-        await page.waitForURL(new RegExp(`/tasks/${taskId}`))
-
-        await page.goto('/calendar')
-        await page.getByRole('button', { name: '月', exact: true }).click()
-        await expect(page.locator('.month-day')).toHaveCount(42)
-
-        await page.setViewportSize({ width: 320, height: 720 })
-        await page.goto('/calendar')
-        await expect(page.locator('.week-day')).toHaveCount(7)
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
-        expect(overflow).toBe(false)
+        await page.waitForURL(new RegExp(`/tasks/${taskId}`), { timeout: 15_000 })
     } finally {
-        if (taskId) {
-            await page.request.delete(`/api/tasks/${taskId}`)
-        }
-        if (listId) {
-            await page.request.delete(`/api/lists/${listId}`)
-        }
+        await page.request.delete(`/api/tasks/${taskId}`).catch(() => undefined)
+        await page.request.delete(`/api/lists/${listId}`).catch(() => undefined)
     }
+})
+
+test('日历月网格与 320 宽度无溢出', async ({ page }) => {
+    // 从周视图切到月视图：验证视图切换与 42 格网格。
+    await page.goto('/calendar?view=week')
+    await expect(page.locator('.week-day')).toHaveCount(7)
+    await page.getByRole('button', { name: '月', exact: true }).click()
+    await expect(page.locator('.month-day')).toHaveCount(42)
+
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.goto('/calendar?view=week')
+    await expect(page.locator('.week-day')).toHaveCount(7)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(overflow).toBe(false)
 })
 
 test('周开始偏好影响周标题与月网格', async ({ page }) => {

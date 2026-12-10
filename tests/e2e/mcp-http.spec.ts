@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { expect, test } from '@playwright/test'
 
-const BASE_URL = 'http://127.0.0.1:3000'
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:3000'
 
 interface ToolResult {
     content: Array<{ type: string, text?: string }>
