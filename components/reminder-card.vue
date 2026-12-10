@@ -88,6 +88,13 @@
             </fieldset>
 
             <p
+                v-if="anchorHint"
+                class="reminder-hint"
+            >
+                {{ anchorHint }}
+            </p>
+
+            <p
                 v-if="error"
                 class="reminder-error"
                 role="alert"
@@ -124,6 +131,9 @@ import { channelDefinitions } from '~~/shared/channels/registry'
 const props = defineProps<{
     taskId: string
     readonly?: boolean
+    /** 任务是否已设置到期日期 / 开始时间：相对提醒需要对应的来源。 */
+    hasDue?: boolean
+    hasScheduled?: boolean
 }>()
 
 const requestFetch = useRequestFetch()
@@ -209,12 +219,29 @@ function editReminder(reminder: ReminderDto): void {
     error.value = ''
 }
 
+/**
+ * 相对锚点必须有来源：到期 / 开始时间都没设置时，提醒时间无从计算。
+ */
+const anchorHint = computed(() => {
+    if (anchor.value === 'due' && props.hasDue === false) {
+        return t('reminders.missingDue')
+    }
+    if (anchor.value === 'scheduled_start' && props.hasScheduled === false) {
+        return t('reminders.missingScheduled')
+    }
+    return ''
+})
+
 async function saveReminder(): Promise<void> {
     if (saving.value) {
         return
     }
     if (selectedChannels.value.length === 0) {
         error.value = t('reminders.noChannel')
+        return
+    }
+    if (anchorHint.value) {
+        error.value = anchorHint.value
         return
     }
     if (anchor.value === 'absolute' && !absoluteDate.value) {
@@ -417,6 +444,12 @@ watch(() => props.taskId, () => {
     min-height: 36px;
     align-items: center;
     gap: 4px;
+    font-size: 13px;
+}
+
+.reminder-hint {
+    margin: 0;
+    color: var(--caomei-color-text-muted);
     font-size: 13px;
 }
 

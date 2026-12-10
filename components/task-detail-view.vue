@@ -147,12 +147,15 @@
 
             <div class="task-detail__due">
                 <span class="task-detail__due-label">{{ t('tasks.due') }}</span>
-                <span
-                    class="task-detail__due-value"
-                    :class="{'task-detail__due-value--empty': !task.dueAt}"
-                >
-                    {{ dueSummary }}
-                </span>
+                <CaomeiDatePicker
+                    v-model="dueDate"
+                    class="task-detail__due-picker"
+                    selection-mode="single"
+                    :readonly="isReadonly"
+                    :placeholder="t('tasks.duePlaceholder')"
+                    :aria-label="t('tasks.dueAria')"
+                />
+                <span v-if="dueHint" class="task-detail__due-hint">{{ dueHint }}</span>
                 <div v-if="!isReadonly" class="task-detail__due-actions">
                     <button
                         type="button"
@@ -421,7 +424,12 @@
                 </span>
             </label>
 
-            <ReminderCard :task-id="taskId" :readonly="isReadonly" />
+            <ReminderCard
+                :task-id="taskId"
+                :readonly="isReadonly"
+                :has-due="Boolean(task.dueAt)"
+                :has-scheduled="Boolean(task.scheduledStart)"
+            />
 
             <TaskAttachments :task-id="taskId" :readonly="isReadonly" />
 
@@ -740,14 +748,26 @@ async function toggleStar(): Promise<void> {
 const todayKey = computed(() => localDateKey())
 const tomorrowKey = computed(() => addDaysKey(todayKey.value, 1))
 
-// 顶部到期摘要：今天 / 明天 / 具体日期，带具体时刻时追加时间。
-const dueSummary = computed(() => {
+// 到期用日期选择器直接设置绝对日期；相对说法（今天 / 明天）只作为提示。
+const dueDate = computed<Date | null>({
+    get: () => (task.value?.dueAt ? new Date(task.value.dueAt) : null),
+    set: (value) => {
+        if (!value) {
+            void clearDue()
+            return
+        }
+        void setDue(localDateKey(value))
+    },
+})
+
+const dueHint = computed(() => {
     const dueAt = task.value?.dueAt
     if (!dueAt) {
-        return t('dates.notSet')
+        return ''
     }
     const label = dueLabel(dueAt)
-    return timeOfDay(dueAt) ? `${label} · ${timeOfDay(dueAt)}` : label
+    const relative = [t('dates.today'), t('dates.tomorrow'), t('dates.yesterday')]
+    return [relative.includes(label) ? label : '', timeOfDay(dueAt)].filter(Boolean).join(' ')
 })
 
 async function toggleMyDay(): Promise<void> {
@@ -1159,14 +1179,13 @@ async function confirmDelete(): Promise<void> {
     font-size: 13px;
 }
 
-.task-detail__due-value {
-    font-size: 15px;
-    font-weight: 600;
+.task-detail__due-picker {
+    min-width: 148px;
 }
 
-.task-detail__due-value--empty {
+.task-detail__due-hint {
     color: var(--caomei-color-text-muted);
-    font-weight: 400;
+    font-size: 13px;
 }
 
 .task-detail__due-actions {

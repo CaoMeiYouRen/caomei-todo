@@ -399,7 +399,9 @@
     "noNotes": "No notes",
     "statusDone": "Completed",
     "statusTodo": "Not completed",
-    "clearDueShort": "Clear"
+    "clearDueShort": "Clear",
+    "duePlaceholder": "Pick a date",
+    "dueAria": "Due date"
   },
   "notify": {
     "push": "Browser push",
@@ -639,7 +641,9 @@
     "minutes": "{prefix} {minutes} min",
     "noChannel": "Select at least one channel",
     "chooseTime": "Choose a reminder time",
-    "webpush": "Browser push"
+    "webpush": "Browser push",
+    "missingDue": "Set a due date first, or use an absolute time",
+    "missingScheduled": "Set a start time first, or use an absolute time"
   },
   "auth": {
     "loginSubtitle": "Sign in to keep managing your tasks.",

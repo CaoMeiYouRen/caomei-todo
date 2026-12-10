@@ -34,10 +34,10 @@ test('任务与步骤 CRUD、完成与到期', async ({ page }) => {
         await expect(page.locator('.step-item')).toHaveCount(1)
         await page.locator('.step-item__check').first().click()
 
-        // 顶部到期摘要默认未设置，点「今天」后立即显示今天。
-        await expect(page.locator('.task-detail__due-value')).toHaveText('未设置')
+        // 到期用日期选择器设置，默认空；点「今天」后选择器与相对提示都更新。
+        await expect(page.locator('.task-detail__due-picker')).toContainText('选择日期')
         await page.locator('.task-detail__due-actions').getByRole('button', { name: '今天', exact: true }).click()
-        await expect(page.locator('.task-detail__due-value')).toHaveText('今天')
+        await expect(page.locator('.task-detail__due-hint')).toHaveText('今天')
         await page.locator('.task-detail__check').click()
 
         const isDesktop = (page.viewportSize()?.width ?? 0) >= 1024

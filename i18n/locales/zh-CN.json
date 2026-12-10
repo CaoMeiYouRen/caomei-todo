@@ -399,7 +399,9 @@
     "noNotes": "暂无备注",
     "statusDone": "已完成",
     "statusTodo": "未完成",
-    "clearDueShort": "清除"
+    "clearDueShort": "清除",
+    "duePlaceholder": "选择日期",
+    "dueAria": "到期日期"
   },
   "notify": {
     "push": "浏览器推送",
@@ -639,7 +641,9 @@
     "minutes": "{prefix} {minutes} 分钟",
     "noChannel": "至少选择一个通道",
     "chooseTime": "请选择提醒时间",
-    "webpush": "浏览器推送"
+    "webpush": "浏览器推送",
+    "missingDue": "先设置到期日期，或改用绝对时间",
+    "missingScheduled": "先设置开始时间，或改用绝对时间"
   },
   "auth": {
     "loginSubtitle": "登录后继续管理你的任务。",
