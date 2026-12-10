@@ -401,7 +401,10 @@
     "statusTodo": "Not completed",
     "clearDueShort": "Clear",
     "duePlaceholder": "Pick a date",
-    "dueAria": "Due date"
+    "dueAria": "Due date",
+    "scheduledStart": "Start time",
+    "startPlaceholder": "Pick a start time",
+    "startAria": "Start time"
   },
   "notify": {
     "push": "Browser push",

@@ -182,6 +182,29 @@
                 </div>
             </div>
 
+            <div class="task-detail__start">
+                <span class="task-detail__due-label">{{ t('tasks.scheduledStart') }}</span>
+                <CaomeiDatePicker
+                    v-model="startDate"
+                    class="task-detail__start-picker"
+                    selection-mode="single"
+                    show-time
+                    hour-format="24"
+                    :readonly="isReadonly"
+                    :placeholder="t('tasks.startPlaceholder')"
+                    :aria-label="t('tasks.startAria')"
+                />
+                <div v-if="!isReadonly && task.scheduledStart" class="task-detail__due-actions">
+                    <button
+                        type="button"
+                        class="link-action link-action--muted"
+                        @click="clearStart"
+                    >
+                        {{ t('tasks.clearDueShort') }}
+                    </button>
+                </div>
+            </div>
+
             <div
                 v-if="!isReadonly"
                 class="task-detail__quick"
@@ -553,6 +576,7 @@ import {
     localDateKey,
     localDayStartIso,
 } from '~~/shared/utils/dates'
+import { resolveScheduledEnd } from '~/lib/task-schedule'
 
 const props = defineProps<{
     taskId: string
@@ -759,6 +783,26 @@ const dueDate = computed<Date | null>({
         void setDue(localDateKey(value))
     },
 })
+
+// 开始时间是「时间块」入口：日历与「开始时间」提醒锚点都依赖它。
+const startDate = computed<Date | null>({
+    get: () => (task.value?.scheduledStart ? new Date(task.value.scheduledStart) : null),
+    set: (value) => {
+        if (!value) {
+            void clearStart()
+            return
+        }
+        const startIso = value.toISOString()
+        void runAction(() => update({
+            scheduledStart: startIso,
+            scheduledEnd: resolveScheduledEnd(startIso, task.value?.scheduledEnd),
+        }))
+    },
+})
+
+async function clearStart(): Promise<void> {
+    await runAction(() => update({ scheduledStart: null, scheduledEnd: null }))
+}
 
 const dueHint = computed(() => {
     const dueAt = task.value?.dueAt
@@ -1181,6 +1225,18 @@ async function confirmDelete(): Promise<void> {
 
 .task-detail__due-picker {
     min-width: 148px;
+}
+
+.task-detail__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 0 0 4px;
+}
+
+.task-detail__start-picker {
+    min-width: 168px;
 }
 
 .task-detail__due-hint {

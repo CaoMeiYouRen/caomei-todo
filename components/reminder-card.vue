@@ -95,7 +95,7 @@
 
             <p
                 v-if="anchorHint"
-                class="reminder-hint"
+                class="reminder-hint reminder-hint--anchor"
             >
                 {{ anchorHint }}
             </p>

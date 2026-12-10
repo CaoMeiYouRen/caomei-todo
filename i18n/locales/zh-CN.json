@@ -401,7 +401,10 @@
     "statusTodo": "未完成",
     "clearDueShort": "清除",
     "duePlaceholder": "选择日期",
-    "dueAria": "到期日期"
+    "dueAria": "到期日期",
+    "scheduledStart": "开始时间",
+    "startPlaceholder": "选择开始时间",
+    "startAria": "开始时间"
   },
   "notify": {
     "push": "浏览器推送",
