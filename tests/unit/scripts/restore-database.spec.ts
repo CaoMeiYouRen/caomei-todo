@@ -9,7 +9,7 @@ import { createDataSource } from '../../../server/database'
 import { createList } from '../../../server/services/lists'
 import { createStep, createTask } from '../../../server/services/tasks'
 import { backupDatabase } from '../../../scripts/backup-database.mjs'
-import { restoreDatabase } from '../../../scripts/restore-database.mjs'
+import { resolveInside, restoreDatabase } from '../../../scripts/restore-database.mjs'
 
 let root: string
 let dataSource: DataSource
@@ -138,5 +138,47 @@ describe('本机恢复 CLI', () => {
         db.close()
         writeFileSync(`${broken}.manifest.json`, JSON.stringify({ dbRows: { lists: 0, tasks: 0, steps: 0, attachments: 0 } }))
         expect(() => restoreDatabase({ backup: broken, to: join(root, 'missing-target') })).toThrow(/缺少表/)
+    })
+})
+
+describe('恢复换入失败回滚', () => {
+    it('换入中途失败时把旧目标移回原位', async () => {
+        const { backup } = await seedAndBackup()
+        const to = join(root, 'rollback')
+        await mkdir(to, { recursive: true })
+        writeFileSync(join(to, 'caomei-todo.sqlite'), 'old-database')
+        await mkdir(join(to, 'attachments'), { recursive: true })
+        writeFileSync(join(to, 'attachments', 'old.bin'), 'old-attachment')
+
+        const error = (): never => {
+            throw new Error('injected swap failure')
+        }
+        expect(() => restoreDatabase({ backup, to, force: true, onBeforeSwap: error })).toThrow(/injected/)
+        // 旧库与旧附件都回到原位，新库没有被换入。
+        expect(readFileSync(join(to, 'caomei-todo.sqlite'), 'utf8')).toBe('old-database')
+        expect(readFileSync(join(to, 'attachments', 'old.bin'), 'utf8')).toBe('old-attachment')
+        expect(existsSync(join(to, 'caomei-todo.sqlite.bak-'))).toBe(false)
+        const leftovers = (await readdir(to)).filter((name) => name.includes('.bak-'))
+        expect(leftovers).toEqual([])
+    })
+
+    it('附件记录指向目录外时拒绝且不动目标', async () => {
+        const { backup } = await seedAndBackup()
+        const database = new Database(backup)
+        database.prepare('UPDATE attachments SET storage_key = ? WHERE id = ?').run('../../escape.bin', 'a1')
+        database.close()
+        const manifest = JSON.parse(readFileSync(`${backup}.manifest.json`, 'utf8'))
+        // 计数不变，仍然通过 manifest 校验，进入文件边界校验阶段。
+        writeFileSync(`${backup}.manifest.json`, JSON.stringify(manifest))
+        const to = join(root, 'traversal')
+        expect(() => restoreDatabase({ backup, to })).toThrow(/路径非法/)
+        expect(existsSync(join(to, 'caomei-todo.sqlite'))).toBe(false)
+    })
+
+    it('路径解析拒绝目录外与非法键', () => {
+        expect(resolveInside('/data/attachments', 'nested/a.bin')).toBe('/data/attachments/nested/a.bin')
+        expect(resolveInside('/data/attachments', '../escape.bin')).toBeNull()
+        expect(resolveInside('/data/attachments', '')).toBeNull()
+        expect(resolveInside('/data/attachments', 'nested/../../escape.bin')).toBeNull()
     })
 })

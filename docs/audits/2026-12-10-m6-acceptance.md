@@ -14,7 +14,7 @@
 | M6-A1 | 背景图、复制、设置、周开始按条目验收；亮暗与窄屏无回归 | 单测 / e2e：backgrounds、list-copy、preferences、task-preferences、calendar；320–1920 亮暗截图 | Pass |
 | M6-A2 | viewer 列表与详情无写入口，直接写 API 403 | `tests/e2e-sharing/readonly.spec.ts`；服务层权限单测 | Pass |
 | M6-A3 | 离线写被拒可一键回列表，outbox 归零且其他列表保留 | `tests/e2e-sharing/offline-rejection.spec.ts`；`tests/unit/offline/rejection.spec.ts` | Pass |
-| M6-A4 | `db:restore` 计数与文件一致，误覆盖被拒绝 | `tests/unit/scripts/restore-database.spec.ts`（7）；`cleanup-backup.spec.ts`（4） | Pass |
+| M6-A4 | `db:restore` 计数与文件一致，误覆盖被拒绝 | `tests/unit/scripts/restore-database.spec.ts`（10，含换入回滚与路径边界）；`cleanup-backup.spec.ts`（4） | Pass |
 | M6-A5 | en-US 服务端错误与 18 类通道表单无中文 | `api-errors-i18n.spec.ts`、`channels-i18n.spec.ts`、`registry-i18n.spec.ts`；`i18n:check` | Pass |
 | M6-A6 | F6 焦点切换；200% 缩放无横向滚动与关键截断 | `a11y-keyboard.spec.ts`（F6、720/320/512/960 × 6 路由） | Pass |
 | M6-A7 | `pnpm check` 全绿；E2E 与视觉基线通过 | `pnpm check`（75 文件 / 433 测试 + build）；主 e2e 19 passed；共享 e2e 8 spec 通过；`/settings` 视觉基线通过 | Pass |

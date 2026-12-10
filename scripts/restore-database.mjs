@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Database from 'better-sqlite3'
 
@@ -50,11 +50,12 @@ function inspectDatabase(path) {
             const row = db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()
             counts[key] = Number(row?.count ?? 0)
         }
+        // 全量读取，不再抽样：恢复是低频运维操作，宁可慢一点也要把每条记录校验到。
         const attachmentKeys = tables.has('attachments')
-            ? db.prepare('SELECT storage_key FROM attachments LIMIT 10').all().map((row) => row.storage_key)
+            ? db.prepare('SELECT storage_key FROM attachments').all().map((row) => row.storage_key)
             : []
         const backgroundKeys = tables.has('lists')
-            ? db.prepare(`SELECT background_key FROM lists WHERE background_key LIKE 'custom:%' LIMIT 10`).all()
+            ? db.prepare(`SELECT background_key FROM lists WHERE background_key LIKE 'custom:%'`).all()
                 .map((row) => row.background_key.slice('custom:'.length))
             : []
         return { integrity, missing, counts, attachmentKeys, backgroundKeys }
@@ -110,15 +111,58 @@ function assertTargetFree(targets, force) {
 }
 
 function moveAside(paths, stamp) {
+    const moved = []
     for (const path of paths) {
-        renameSync(path, `${path}.bak-${stamp}`)
+        const backupPath = `${path}.bak-${stamp}`
+        renameSync(path, backupPath)
+        moved.push({ original: path, backup: backupPath })
+    }
+    return moved
+}
+
+function removePath(path) {
+    try {
+        rmSync(path, { recursive: true, force: true })
+    } catch {
+        // 回滚阶段尽力而为，失败时保留现场供人工处理。
     }
 }
 
 /**
- * 把备份集恢复到目标目录；先校验备份与目标，再在临时目录组装并校验，最后原子换入。
+ * 换入失败时回滚：删除已换入的新目标，再把旧目标移回原位。
  */
-export function restoreDatabase({ backup, to, force = false } = {}) {
+function rollbackSwap(movedAside, swapped) {
+    for (const path of swapped) {
+        removePath(path)
+    }
+    for (const item of [...movedAside].reverse()) {
+        try {
+            renameSync(item.backup, item.original)
+        } catch {
+            // 旧目标移回失败时不能静默：提示人工从 .bak-<stamp> 恢复。
+            console.error(`::error::回滚失败，旧目标保留在 ${item.backup}，请手工恢复`)
+        }
+    }
+}
+
+/**
+ * 路径必须落在目标目录内；越界返回 null。
+ */
+export function resolveInside(directory, key) {
+    if (typeof key !== 'string' || key.length === 0 || key.includes('\0')) {
+        return null
+    }
+    const path = resolve(directory, key)
+    return path.startsWith(`${directory}${sep}`) ? path : null
+}
+
+/**
+ * 把备份集恢复到目标目录；先校验备份与目标，再在临时目录组装并校验，最后换入。
+ *
+ * 换入阶段若任一步失败，会删除已换入的新目标并把旧目标从 `.bak-<stamp>` 移回。
+ * `onBeforeSwap` 仅供单测注入失败。
+ */
+export function restoreDatabase({ backup, to, force = false, onBeforeSwap } = {}) {
     if (!backup || !to) {
         throw new Error('恢复需要 backup 与 --to')
     }
@@ -170,26 +214,37 @@ export function restoreDatabase({ backup, to, force = false } = {}) {
             }
         }
         for (const key of staged.attachmentKeys) {
-            if (!ATTACHMENT_KEY_PATTERN.test(key) || key.includes('..') || !existsSync(join(tempAttachments, key))) {
+            const path = resolveInside(tempAttachments, key)
+            if (!ATTACHMENT_KEY_PATTERN.test(key) || key.includes('..') || !path || !existsSync(path)) {
                 throw new Error(`附件记录缺少文件或路径非法：${key}`)
             }
         }
         for (const key of staged.backgroundKeys) {
-            if (!STORAGE_KEY_PATTERN.test(key) || !existsSync(join(tempBackgrounds, key))) {
+            const path = resolveInside(tempBackgrounds, key)
+            if (!STORAGE_KEY_PATTERN.test(key) || !path || !existsSync(path)) {
                 throw new Error(`背景记录缺少文件或路径非法：${key}`)
             }
         }
 
         mkdirSync(targetDir, { recursive: true })
-        if (existing.length > 0) {
-            moveAside(existing, stamp)
-        }
-        renameSync(tempDb, targetDb)
-        if (existsSync(tempAttachments)) {
-            renameSync(tempAttachments, targetAttachments)
-        }
-        if (existsSync(tempBackgrounds)) {
-            renameSync(tempBackgrounds, targetBackgrounds)
+        const movedAside = existing.length > 0 ? moveAside(existing, stamp) : []
+        const swapped = []
+        try {
+            // 测试钩子：换入前插入失败，用于验证旧目标回滚。
+            onBeforeSwap?.()
+            renameSync(tempDb, targetDb)
+            swapped.push(targetDb)
+            if (existsSync(tempAttachments)) {
+                renameSync(tempAttachments, targetAttachments)
+                swapped.push(targetAttachments)
+            }
+            if (existsSync(tempBackgrounds)) {
+                renameSync(tempBackgrounds, targetBackgrounds)
+                swapped.push(targetBackgrounds)
+            }
+        } catch (error) {
+            rollbackSwap(movedAside, swapped)
+            throw error
         }
         writeFileSync(targetManifest, `${JSON.stringify({
             ...manifest,

@@ -155,7 +155,8 @@ docker compose up -d --build
 - MCP / AI 需要 `MCP_TOKEN_PEPPER`（至少 32 字符）；`MCP_HTTP_BASE` 缺省用 `APP_URL`；模型单价可用 `AI_PRICING_JSON` 覆盖。
 - 生产环境 MCP HTTP 必须走 HTTPS（localhost 例外）。
 - `cron` 服务每分钟调用 `/api/internal/tick`；也可运行 `pnpm reminder:soak` 做长时间巡检。
-- 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件。
+- 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件；`pnpm db:backup -- <target>` 会同时记录清单（库、附件、列表背景）。
+- 恢复用 `pnpm db:restore -- <backup> --to <目录> [--force]`：先校验备份完整性、表结构与计数，再全量校验每条附件 / 背景记录的路径边界，最后换入；换入失败会自动把旧目标移回原位。
 - 部署细节见[技术架构 §14](docs/design/02-architecture.md#14-部署)。
 
 ## 📚 文档
