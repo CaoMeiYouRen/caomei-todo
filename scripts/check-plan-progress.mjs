@@ -92,7 +92,8 @@ function parseCapacityGate(todo) {
 }
 
 function countAtomicItems(todo) {
-    return (todo.match(/^####\s+/gm) ?? []).length
+    // 只认编号条目（#### M7.1.1 …）；说明性小节不计入容量。
+    return (todo.match(/^####\s+M\d+\.\d+\.\d+/gm) ?? []).length
 }
 
 function parseExceptions(todo) {

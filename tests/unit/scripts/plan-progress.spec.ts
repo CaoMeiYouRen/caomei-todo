@@ -65,6 +65,12 @@ describe('规划进度门禁', () => {
         expect(result.ok).toBe(true)
     })
 
+    it('说明性小节不计入原子条目数', () => {
+        const todo = fixture({ atomic: 16, extra: '#### 阻塞说明：M7.1.4（2026-12-10）\n\n说明文字\n' })
+        const result = checkPlanProgress({ todo, roadmap, planDir })
+        expect(result.errors.map((error) => error.rule)).not.toContain('phase-total')
+    })
+
     it('解析进度表的分子分母与容量', () => {
         const rows = parseProgressRows(fixture())
         expect(rows).toHaveLength(5)
