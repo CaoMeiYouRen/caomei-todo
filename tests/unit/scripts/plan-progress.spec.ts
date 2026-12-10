@@ -5,7 +5,16 @@ import { checkPlanProgress, parseProgressRows } from '../../../scripts/check-pla
 
 const planDir = resolve(process.cwd(), 'docs/plan')
 
-function fixture({ done = 4, total = 16, rows, gate = '16 条、32–36 人日', atomic = 16, extra = '' } = {}) {
+interface FixtureOptions {
+    done?: number
+    total?: number
+    rows?: string[]
+    gate?: string
+    atomic?: number
+    extra?: string
+}
+
+function fixture({ done = 4, total = 16, rows, gate = '16 条、32–36 人日', atomic = 16, extra = '' }: FixtureOptions = {}) {
     const table = rows ?? [
         '| M7.1 发布 | 4 / 6 | 进行中 | M7.1.1 / M7.1.2 | Review Gate Pass | 计划 14 → 4 |',
         '| M7.2 审计 | 0 / 5 | 未开始 | — | — | 计划 10 → 0 |',
