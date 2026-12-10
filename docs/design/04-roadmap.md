@@ -21,7 +21,7 @@ M0 脚手架 ──► M1 核心 CRUD + 离线 ──► M2 提醒 ──► M3 
 | M5 | 小范围共享 | 10–12 天 | 权限、共享指派与提醒 |
 | M6 | 对齐补完与本机收口 | 28–32 天 | 复制列表的标签隔离、恢复覆盖保护、F6 可拦截性 |
 
-M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §10。一期只交付 SQLite。
+M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11。一期只交付 SQLite。
 
 ## 2. 通用完成定义（DoD）
 
@@ -275,9 +275,62 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 | M6-A7 | `pnpm check` 全绿；E2E 与视觉基线通过 |
 | M6-A8 | 无未处置 critical / high 安全告警；审计记录归档 |
 
-**边界**：真机与通知验收、跨机器恢复、72 小时 soak、外部通道实发均不在本轮，保留 [Backlog](../plan/backlog.md)；Postgres / MySQL / OIDC / S3 / 壳层 / CalDAV 保留在 §10。
+**边界**：真机与通知验收、跨机器恢复、72 小时 soak、外部通道实发均不在本轮，保留 [Backlog](../plan/backlog.md)；Postgres / MySQL / OIDC / S3 / 壳层 / CalDAV 保留在 §11。
 
-## 10. 二期候选（M6 之后）
+## 10. M7 质量、发布与回归收口
+
+> 状态：进行中（0 / 15，2026-12-10 启动）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。
+
+**目标**：把 CI / 发布链变成可信门禁，清理 M6 审计欠账，用 E1 复评定方向；不新增用户可见功能，平台扩展留到 E1 结论之后。
+
+**范围**：Docker 自动发布与镜像冒烟、测试分层门禁（unit / integration / e2e / visual / smoke）、周回归 CI、M6 审计 follow-up、E1 复评、多库可移植预研、真实环境验收准备包。
+
+**范围外**：Postgres / MySQL / OIDC / S3 / 壳层 / CalDAV 的实际实现；真机、跨机器、soak、外部通道实发与第三方 ICS 的实际执行（只准备 runbook 与证据模板）；任务级 ACL、实时协同。
+
+**依赖**：M6 已闭环；GitHub Actions、Docker / buildx、现有 registry secrets；M6 各专项审计。
+
+**环境要求**：本地与 CI 可跑；Docker 发布使用现有 secrets；E1 使用本机使用记录；多库预研使用 CI service 容器，不切换默认 SQLite。
+
+**新增依赖**：无运行时依赖；CI 可能新增 Docker / Playwright 浏览器安装步骤。
+
+### 10.1 主线与原子条目
+
+| 编号 | 条目 | 验收要点 |
+| --- | --- | --- |
+| M7.1.1 | Docker 自动发布 | master（代码 / 构建相关路径）与 `v*` tag 触发；质量门通过后才发布；amd64 + arm64 manifest 回读；手动触发保留 |
+| M7.1.2 | 镜像冒烟 | 构建后按 digest 在原生 amd64 / arm64 启动容器：迁移、`/api/health` 200、登录页 200、非 root；失败不合并 latest |
+| M7.1.3 | 测试分层门禁 | 新增 `test:unit` / `test:integration` / `test:e2e:smoke` / `test:visual` 口径；PR 必跑 unit + integration + Chromium e2e smoke；文档同步 |
+| M7.1.4 | 主 e2e 与视觉 CI | 主 e2e 19 条 Chromium 入 CI；视觉 + 200% 截图 artifacts；夜间多浏览器矩阵 |
+| M7.1.5 | 周回归 CI | 周五 cron + 手动；完整 e2e / visual / unit / integration / 文档 / i18n / 安全 / 镜像冒烟；失败保留证据并可追踪 |
+| M7.1.6 | 进度与容量门禁 | 只有 Review Gate Pass 的条目计入完成数；阶段容量与归档链接可机检；负向用例 |
+| M7.2.1 | 背景图 follow-up | EXIF 剥离、并发上传孤儿对账、加载失败探针竞态 |
+| M7.2.2 | 列表复制 follow-up | 事务回滚注入、并发标签、文件孤儿清理 |
+| M7.2.3 | 恢复 CLI follow-up | 换入失败回滚、全量 storage_key / 目录边界（非抽样） |
+| M7.2.4 | 离线拒绝 follow-up | discard 与 in-flight flush 竞态、旧队列 listId 兼容、失败提示 |
+| M7.3.1 | E1 复评 | 使用数据 + Vikunja / CalDAV 对比，2026-12-21 前给出继续 / 转向结论；M8 启动门 |
+| M7.4.1 | 多库方言审计 | RETURNING / upsert / 索引 / 事务差异与 repository 边界；不改默认库 |
+| M7.4.2 | Postgres 演练方案 | CI service + migration / 核心 e2e 草案；不切换默认库，不承诺二期工期 |
+| M7.5.1 | 真实环境 runbook | B03 / B15 / B17 / B18 / B19 / B25 / B27 的可复跑步骤、环境矩阵、证据模板 |
+| M7.5.2 | 验收证据模板 | 截图 / 日志 / 计数命名与归档结构；接入 docs/audits 模板 |
+
+### 10.2 验收
+
+| 编号 | 验收点 |
+| --- | --- |
+| M7-A1 | 合并到 master 的代码改动会自动发布双架构镜像；冒烟失败不产出 latest |
+| M7-A2 | PR 必跑 unit / integration / Chromium e2e smoke；受影响视觉基线通过 |
+| M7-A3 | 周回归连续 2 次通过并保留 artifacts；失败有人工可见结论 |
+| M7-A4 | M6 审计 follow-up 全部有测试或书面豁免；无已知数据丢失竞态 |
+| M7-A5 | E1 复评在 2026-12-21 前完成，结论与证据归档，用户确认继续 / 转向 |
+| M7-A6 | 多库审计与 Postgres 演练方案完成；默认 SQLite 不变 |
+| M7-A7 | 真实环境 runbook 与证据模板可复跑；实际设备 / 凭据结果仍留在 Backlog |
+| M7-A8 | `pnpm check` 全绿；无未处置 critical / high 安全告警；文档与审计同步 |
+
+**容量**：15 个原子条目，估算 30–34 人日；单条目 ≤10 代码文件 / ≤800 行新增（生成物与截图不计）。
+
+**风险与缓解**：CI 时长与 flaky → 分层 + 夜间；Docker secrets / registry 失败 → 现有降级与 manifest 回读；E1 结论转向 → M7.2 / M7.5 仍可复用，M7.4 暂停。
+
+## 11. 二期候选（M7 之后）
 
 这些不进 M0–M6 的范围，也不影响当前验收。启动前单独写 ADR 与验收表。
 
@@ -297,7 +350,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 3. 三种库的备份 / 恢复各演练一次。
 4. 不出现只有某一种库能跑的查询；方言差异收敛在 repository 层。
 
-## 11. 不在里程碑内
+## 12. 不在里程碑内
 
 - 原生 App、应用商店上架。
 - 团队 / 企业功能、SSO、审批流。
@@ -306,7 +359,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 - 多租户 SaaS、计费。
 - 语音输入、AI 自动拆解任务等增强功能（可作为 M6 之后的候选）。
 
-## 12. 复盘节奏
+## 13. 复盘节奏
 
 | 时间 | 内容 | 产出 |
 | --- | --- | --- |
