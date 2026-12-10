@@ -107,6 +107,18 @@ describe('规划进度门禁', () => {
         expect(result.errors.map((error) => error.rule)).toContain('row-status')
     })
 
+    it('零完成条目允许标记为已阻塞', () => {
+        const rows = ['| M7.3 复评 | 0 / 1 | 已阻塞 | — | — | 计划 3 → 0 |']
+        const result = checkPlanProgress({ todo: fixture({ done: 0, total: 1, rows, atomic: 1 }), roadmap, planDir })
+        expect(result.errors.map((error) => error.rule)).not.toContain('row-status')
+    })
+
+    it('零完成条目不能标记为已完成', () => {
+        const rows = ['| M7.3 复评 | 0 / 1 | 已完成 | — | — | 计划 3 → 0 |']
+        const result = checkPlanProgress({ todo: fixture({ done: 0, total: 1, rows, atomic: 1 }), roadmap, planDir })
+        expect(result.errors.map((error) => error.rule)).toContain('row-status')
+    })
+
     it('实际 commits 超过计划人日时失败', () => {
         const rows = ['| M7.1 发布 | 1 / 6 | 进行中 | M7.1.1 | Review Gate Pass | 计划 2 → 3 |']
         const result = checkPlanProgress({ todo: fixture({ done: 1, rows }), roadmap, planDir })

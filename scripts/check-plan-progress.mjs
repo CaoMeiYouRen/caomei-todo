@@ -199,7 +199,7 @@ export function checkPlanProgress({ todo, roadmap, planDir = DEFAULT_PLAN_DIR })
             if (row.done === row.total && !COMPLETED_STATUS.has(row.status)) {
                 push({ rule: 'row-status', message: `${label} 小条目已满但状态为「${row.status}」` })
             }
-            if (row.done === 0 && !['未开始', '进行中'].includes(row.status)) {
+            if (row.done === 0 && !['未开始', '进行中', '已阻塞'].includes(row.status)) {
                 push({ rule: 'row-status', message: `${label} 尚未开始却标记为「${row.status}」` })
             }
             if (row.planned === null) {
