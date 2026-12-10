@@ -72,7 +72,9 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e -- --project=chromium
+      - name: Install CJK fonts (visual / layout parity with baselines)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - run: pnpm exec playwright test --config playwright.e2e.config.ts --project=chromium
       - name: Upload traces and report
         if: always()
         uses: actions/upload-artifact@v7
@@ -100,7 +102,9 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:visual
+      - name: Install CJK fonts (baselines are rendered with Noto Sans CJK)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - run: pnpm exec playwright test tests/visual
       - name: Upload visual diffs and zoom evidence
         if: always()
         uses: actions/upload-artifact@v7

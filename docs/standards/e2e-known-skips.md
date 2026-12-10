@@ -32,5 +32,6 @@
 ## 3. 视觉基线变更
 
 - 基线文件在 `tests/visual/__screenshots__/`，必须有显式提交才能更新；CI 只比对，不自动写入。
+- 基线以 **Noto Sans CJK** 渲染为准；CI 在视觉 job 里安装 `fonts-noto-cjk`，缺字体时中文宽度变化会整片错位。
 - 更新基线用 `pnpm test:visual:update`，提交时在 PR 描述中说明变更原因与受影响页面。
 - 视觉失败会保留 `test-results/` 中的实际 / 期望 / 差异图，作为 artifacts 上传。
