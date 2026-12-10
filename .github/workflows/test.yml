@@ -35,6 +35,7 @@ jobs:
       - run: pnpm run deploy:check
       - run: pnpm run i18n:check
       - run: pnpm run api:errors:check
+      - run: pnpm run plan:check
       - run: pnpm run lint:check
       - run: pnpm run lint:css:check
       - run: pnpm run lint:md:check

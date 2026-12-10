@@ -63,6 +63,7 @@ jobs:
       - run: pnpm run docs:links:check
       - run: pnpm run deploy:check
       - run: pnpm run i18n:check
+      - run: pnpm run plan:check
       - run: pnpm run lint:md:check
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm run test:e2e:smoke

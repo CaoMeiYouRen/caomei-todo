@@ -1,6 +1,6 @@
 # 规划规范
 
-> 版本：v2.2 │ 日期：2026-12-09
+> 版本：v2.3 │ 日期：2026-12-10
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
@@ -70,6 +70,24 @@
 - 开发前对齐 `todo.md` 与 `roadmap`；开发后回填状态、提交与审计结果。
 - 禁止“代码完成但规划未同步”。
 
+### 6.1 机器校验（`pnpm plan:check`）
+
+`scripts/check-plan-progress.mjs` 在 `pnpm check` 与 CI `quality` job 中执行，规则编号如下：
+
+| 编号 | 检查内容 |
+| --- | --- |
+| `phase-total` | 段首「进行中（x / N）」的 N = 进度表分母之和 = §4 原子条目数 |
+| `phase-done` | 段首 x = 进度表分子之和 |
+| `row-audit` | 分子 > 0 的行审计列必须是 `Review Gate Pass`；分子 = 0 的行审计列必须是 `—` |
+| `row-commit` | 分子 > 0 的行提交列不得为空 |
+| `row-status` | 状态只能是「未开始 / 进行中 / 已完成 / 已闭环 / 已阻塞」；满额行必须已完成，零分子行不得标已完成 |
+| `capacity` | 每行容量必须是「计划 X → Y」且 Y ≤ X；门槛行声明的条目数与总人日区间要和进度表一致 |
+| `archive-link` | `roadmap.md` 中已归档 / 已闭环阶段必须带 `archive` 或 `audits` 链接，且目标文件存在 |
+
+**例外方式**：确有需要（如跨会话文档合并期）时，在 `todo.md` 写一行
+`<!-- plan-progress: allow <规则编号> <原因> -->`，脚本会跳过该规则并把例外列进输出；
+例外不删除，作为 Review Gate 的复核线索。例外只能用于文档同步期，不允许用来绕开审计列。
+
 ## 7. 中途发现事项
 
 | 类 | 判定 | 落点 |
@@ -91,7 +109,7 @@
 ## 9. 本项目当前映射
 
 - M0–M6 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段：`docs/plan/todo.md`（M6，2026-12-09 启动）。
+- 当前阶段：`docs/plan/todo.md`（M7，2026-12-10 启动）。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`；M0–M5 正文见 `docs/plan/archive/`，M6 正文在 `docs/plan/todo.md`（收口后迁入）。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0–M6 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。
