@@ -609,7 +609,8 @@
     "title": "当前离线",
     "desc": "网络不可用。已经打开的应用可以继续查看本地数据；恢复网络后会自动同步。",
     "retry": "重试",
-    "backToList": "返回列表"
+    "backToList": "返回列表",
+    "rejectionsUnmapped": "其中 {count} 条无法定位列表（旧队列），已在本机丢弃。"
   },
   "reminders": {
     "title": "提醒",

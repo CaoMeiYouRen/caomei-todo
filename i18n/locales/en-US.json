@@ -609,7 +609,8 @@
     "title": "You are offline",
     "desc": "The network is unavailable. Open pages can still show local data and sync after reconnecting.",
     "retry": "Retry",
-    "backToList": "Back to lists"
+    "backToList": "Back to lists",
+    "rejectionsUnmapped": "{count} of them could not be matched to a list (old queue) and were discarded locally."
   },
   "reminders": {
     "title": "Reminders",

@@ -29,3 +29,18 @@ export function recoverableListIds(
     }
     return [...ids]
 }
+
+/**
+ * outbox 条目的列表归属：新条目写 `listId`，旧队列只有 `payload.listId`。
+ * 两者都取不到时返回 null（例如历史更新操作），调用方不能据此丢队列。
+ */
+export function outboxEntryListId(entry: {
+    listId?: string | null
+    payload?: Record<string, unknown> | null
+}): string | null {
+    if (typeof entry.listId === 'string' && entry.listId) {
+        return entry.listId
+    }
+    const fromPayload = entry.payload?.listId
+    return typeof fromPayload === 'string' && fromPayload ? fromPayload : null
+}

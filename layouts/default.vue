@@ -92,6 +92,9 @@
                 role="alert"
             >
                 <span>{{ t('offline.rejections', {count: rejections.length}) }}</span>
+                <span v-if="unmappedRejectionCount" class="offline-banner__hint">
+                    {{ t('offline.rejectionsUnmapped', {count: unmappedRejectionCount}) }}
+                </span>
                 <button
                     v-if="recoverableListIds.length"
                     type="button"
@@ -176,6 +179,8 @@ const recoverableListIds = computed(() => collectRecoverableListIds(
     rejections.value,
     new Set(lists.value.map((item) => item.id)),
 ))
+// 旧队列条目没有 listId，无法定位到具体列表：提示用户这些改动已在本机丢弃。
+const unmappedRejectionCount = computed(() => rejections.value.filter((item) => !item.listId).length)
 
 async function returnFromRejectedList(): Promise<void> {
     try {
@@ -340,6 +345,11 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     justify-content: center;
     gap: 8px;
     color: var(--caomei-color-danger);
+}
+
+.offline-banner__hint {
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
 }
 
 .offline-banner__action {

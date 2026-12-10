@@ -4,6 +4,8 @@ import type { TaskDto } from '~~/shared/types/tasks'
 import type { CreateTaskInput, UpdateTaskInput } from '~~/shared/validation/tasks'
 import { nextOccurrence } from '~~/shared/recurrence'
 import { offlineDb, readMeta, writeMeta, type OfflineConflict, type OutboxEntry } from '~/lib/offline-db'
+import { createSerialRunner } from '~/lib/serial-runner'
+import { outboxEntryListId } from '~/lib/offline-rejection'
 
 export interface OfflineRejection {
     opId: string
@@ -106,7 +108,14 @@ export function useOfflineSync() {
         }
     }
 
-    async function flushOutbox(): Promise<void> {
+    // 上报与丢弃共用同一把锁：避免用户点「返回列表」时，飞行中的 push 结果又写回被丢弃的队列。
+    const runExclusive = createSerialRunner()
+
+    function flushOutbox(): Promise<void> {
+        return runExclusive(flushOutboxLocked)
+    }
+
+    async function flushOutboxLocked(): Promise<void> {
         const entries = await offlineDb.outbox.orderBy('createdAt').limit(100).toArray()
         if (!entries.length) {
             return
@@ -130,6 +139,10 @@ export function useOfflineSync() {
             if (!entry) {
                 continue
             }
+            // 丢弃可能在上报过程中发生：条目已不在队列里就不再落任何结果。
+            if (!(await offlineDb.outbox.get(result.opId))) {
+                continue
+            }
             if (result.status === 'applied' || result.status === 'duplicate') {
                 if (result.result) {
                     await offlineDb.tasks.put(result.result)
@@ -151,7 +164,7 @@ export function useOfflineSync() {
                 nextRejections.push({
                     opId: result.opId,
                     taskId: entry.entityId,
-                    listId: entry.listId ?? null,
+                    listId: outboxEntryListId(entry),
                     code: result.code ?? 'other',
                     message: result.message ?? '离线改动被服务器拒绝',
                     at: nowIso(),
@@ -343,13 +356,20 @@ export function useOfflineSync() {
     /**
      * 丢弃指定列表仍待同步的 outbox 条目（如成员被移除后无法再写入），其他列表保留。
      */
-    async function discardOutboxForLists(listIds: string[]): Promise<number> {
+    function discardOutboxForLists(listIds: string[]): Promise<number> {
+        return runExclusive(() => discardOutboxForListsLocked(listIds))
+    }
+
+    async function discardOutboxForListsLocked(listIds: string[]): Promise<number> {
         const targets = new Set(listIds.filter(Boolean))
         if (!targets.size) {
             return 0
         }
         const entries = await offlineDb.outbox.toArray()
-        const opIds = entries.filter((entry) => entry.listId && targets.has(entry.listId)).map((entry) => entry.opId)
+        const opIds = entries
+            .map((entry) => ({ entry, listId: outboxEntryListId(entry) }))
+            .filter((item) => item.listId && targets.has(item.listId))
+            .map((item) => item.entry.opId)
         if (opIds.length) {
             await offlineDb.outbox.bulkDelete(opIds)
         }
