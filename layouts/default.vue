@@ -445,6 +445,12 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
 }
 
 .app-main:focus {
+    // 鼠标点击导航后浏览器会把焦点交接到主区，这里不应出现整块描边。
+    outline: none;
+}
+
+/* 键盘用户（跳转到主内容）仍需要可见焦点。 */
+.app-main:focus-visible {
     outline: 2px solid var(--caomei-color-primary);
     outline-offset: -2px;
 }
