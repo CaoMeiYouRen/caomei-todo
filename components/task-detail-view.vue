@@ -155,30 +155,32 @@
                     :placeholder="t('tasks.duePlaceholder')"
                     :aria-label="t('tasks.dueAria')"
                 />
-                <span v-if="dueHint" class="task-detail__due-hint">{{ dueHint }}</span>
-                <div v-if="!isReadonly" class="task-detail__due-actions">
-                    <button
-                        type="button"
-                        class="link-action"
-                        @click="setDueToday"
-                    >
-                        {{ t('dates.today') }}
-                    </button>
-                    <button
-                        type="button"
-                        class="link-action"
-                        @click="setDueTomorrow"
-                    >
-                        {{ t('dates.tomorrow') }}
-                    </button>
-                    <button
-                        v-if="task.dueAt"
-                        type="button"
-                        class="link-action link-action--muted"
-                        @click="clearDue"
-                    >
-                        {{ t('tasks.clearDueShort') }}
-                    </button>
+                <div class="task-detail__due-side">
+                    <span v-if="dueHint" class="task-detail__due-hint">{{ dueHint }}</span>
+                    <div v-if="!isReadonly" class="task-detail__due-actions">
+                        <button
+                            type="button"
+                            class="link-action"
+                            @click="setDueToday"
+                        >
+                            {{ t('dates.today') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="link-action"
+                            @click="setDueTomorrow"
+                        >
+                            {{ t('dates.tomorrow') }}
+                        </button>
+                        <button
+                            v-if="task.dueAt"
+                            type="button"
+                            class="link-action link-action--muted"
+                            @click="clearDue"
+                        >
+                            {{ t('tasks.clearDueShort') }}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -194,14 +196,16 @@
                     :placeholder="t('tasks.startPlaceholder')"
                     :aria-label="t('tasks.startAria')"
                 />
-                <div v-if="!isReadonly && task.scheduledStart" class="task-detail__due-actions">
-                    <button
-                        type="button"
-                        class="link-action link-action--muted"
-                        @click="clearStart"
-                    >
-                        {{ t('tasks.clearDueShort') }}
-                    </button>
+                <div class="task-detail__due-side">
+                    <div v-if="!isReadonly && task.scheduledStart" class="task-detail__due-actions">
+                        <button
+                            type="button"
+                            class="link-action link-action--muted"
+                            @click="clearStart"
+                        >
+                            {{ t('tasks.clearDueShort') }}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -417,6 +421,7 @@
             <label v-if="!isReadonly" class="task-detail__field">
                 <span>{{ t('tasks.assignTo') }}</span>
                 <CaomeiSelect
+                    class="task-detail__assignee"
                     :model-value="task.assigneeType === 'user' ? (task.assigneeId ?? '') : ''"
                     :options="assigneeOptions"
                     :disabled="assigneeSaving"
@@ -1210,33 +1215,36 @@ async function confirmDelete(): Promise<void> {
     gap: 8px;
 }
 
-.task-detail__due {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
+.task-detail__due,
+.task-detail__start {
+    display: grid;
+    grid-template-columns: 64px 240px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
     padding: 0 0 4px;
 }
 
 .task-detail__due-label {
     color: var(--caomei-color-text-muted);
     font-size: 13px;
+    white-space: nowrap;
 }
 
-.task-detail__due-picker {
-    min-width: 148px;
+.task-detail__due :deep(.task-detail__due-picker),
+.task-detail__start :deep(.task-detail__start-picker) {
+    // 组件默认按 12rem / 15rem 限宽，这里让两个字段对齐到同一列宽。
+    width: 100%;
+    min-width: 0;
+    max-width: none;
 }
 
-.task-detail__start {
+.task-detail__due-side {
     display: flex;
+    min-width: 0;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
-    padding: 0 0 4px;
-}
-
-.task-detail__start-picker {
-    min-width: 168px;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
 }
 
 .task-detail__due-hint {
@@ -1249,7 +1257,18 @@ async function confirmDelete(): Promise<void> {
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-    margin-left: auto;
+}
+
+@media (width <= 480px) {
+    .task-detail__due,
+    .task-detail__start {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .task-detail__due-side {
+        justify-content: flex-start;
+    }
 }
 
 .link-action {
@@ -1534,6 +1553,11 @@ async function confirmDelete(): Promise<void> {
     gap: 6px;
     font-size: 14px;
     font-weight: 600;
+}
+
+.task-detail__field :deep(.caomei-select__field) {
+    width: 100%;
+    max-width: none;
 }
 
 .task-detail__notes {
