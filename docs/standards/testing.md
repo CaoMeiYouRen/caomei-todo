@@ -55,6 +55,12 @@ pnpm test:e2e:smoke
 - `quality` job 承担 `ai:check` / `audit:docs:check` / `docs:links:check` / `deploy:check` / `i18n:check` / `api:errors:check` / lint / stylelint / markdownlint / typecheck。
 - 完整 e2e、视觉基线与多浏览器矩阵由 `e2e.yml` 承担（push master + 夜间矩阵），跳过项与 artifacts 约定见 [E2E 与视觉的 CI 归属](./e2e-known-skips.md)；慢检查与覆盖率由周回归承担。
 
+周回归（`.github/workflows/regression-weekly.yml`，周五 20:00 Asia/Shanghai + 手动）：
+
+- 覆盖文档 / i18n / 部署路径 / API 错误码 / 规划进度、lint / typecheck、`test:coverage`、构建 + `test:smoke` + `test:integration`、完整 e2e、视觉基线、`pnpm audit`（high+）、已发布 `latest` 镜像冒烟（docker.io 与 ghcr.io，共用 `scripts/docker-smoke.sh`）。
+- 不阻断合并；失败结论写入 run summary，artifacts 保留 30 天。
+- 覆盖率只统计单元 / 服务层测试；`tests/perf` 基准单独用 `pnpm bench:*` 运行，避免覆盖率插桩压垮 p95 预算。
+
 全量门禁（提交前与发布前）：
 
 ```bash

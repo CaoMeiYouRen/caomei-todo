@@ -1,0 +1,194 @@
+name: Weekly Regression
+
+# 周回归：每周五 20:00（Asia/Shanghai，UTC 12:00）与手动触发。
+# 覆盖 PR 门禁装不下的慢检查与发布后腐化检查；不参与合并阻断，
+# 失败结论在 run summary 与 Actions 列表构造函数可见。
+on:
+  schedule:
+    - cron: '0 12 * * 5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks (docs / lint / unit coverage / build / smoke / integration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm run ai:check
+      - run: pnpm run audit:docs:check
+      - run: pnpm run docs:links:check
+      - run: pnpm run deploy:check
+      - run: pnpm run i18n:check
+      - run: pnpm run api:errors:check
+      - run: pnpm run plan:check
+      - run: pnpm run lint:check
+      - run: pnpm run lint:css:check
+      - run: pnpm run lint:md:check
+      - run: pnpm run typecheck
+      - name: Unit coverage
+        run: pnpm run test:coverage
+      - run: pnpm run build
+      - run: pnpm run test:smoke
+      - run: pnpm run test:integration
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-coverage
+          path: coverage/**
+          if-no-files-found: ignore
+          retention-days: 30
+
+  e2e-full:
+    name: E2E full (chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e -- --project=chromium
+      - name: Upload traces and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-e2e
+          path: |
+            test-results/**
+            playwright-report/**
+          if-no-files-found: ignore
+          retention-days: 30
+
+  visual:
+    name: Visual baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:visual
+      - name: Upload visual diffs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-visual
+          path: test-results/**
+          if-no-files-found: ignore
+          retention-days: 30
+
+  dependencies:
+    name: Dependency security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - name: pnpm audit (high and above)
+        run: pnpm audit --audit-level high --registry https://registry.npmjs.org/ | tee "${RUNNER_TEMP}/pnpm-audit.txt"
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-pnpm-audit
+          path: ${{ runner.temp }}/pnpm-audit.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+  image-smoke:
+    name: Published image smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lowercase the repo name
+        run: echo "REPO=${GITHUB_REPOSITORY,,}" >>"${GITHUB_ENV}"
+      - name: Smoke docker.io latest
+        env:
+          SMOKE_LOG: ${{ runner.temp }}/docker-smoke-dockerhub.log
+        run: bash scripts/docker-smoke.sh "${REPO}:latest" 3100
+      - name: Smoke ghcr.io latest
+        env:
+          SMOKE_LOG: ${{ runner.temp }}/docker-smoke-ghcr.log
+        run: bash scripts/docker-smoke.sh "ghcr.io/${REPO}:latest" 3110
+      - name: Upload smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: weekly-image-smoke
+          path: ${{ runner.temp }}/docker-smoke-*.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+  summary:
+    name: Summary
+    needs: [checks, e2e-full, visual, dependencies, image-smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write conclusion
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e-full.result }}
+          VISUAL: ${{ needs.visual.result }}
+          DEPENDENCIES: ${{ needs.dependencies.result }}
+          IMAGE_SMOKE: ${{ needs.image-smoke.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## 周回归结论（$(date -u +%Y-%m-%dT%H:%MZ)）"
+            echo
+            echo "| 检查 | 结果 |"
+            echo "| --- | --- |"
+            echo "| 文档 / 静态检查 / 覆盖率 / 构建 / 冒烟 / 集成 | ${CHECKS} |"
+            echo "| 完整 e2e（chromium） | ${E2E} |"
+            echo "| 视觉基线 | ${VISUAL} |"
+            echo "| 依赖安全（pnpm audit） | ${DEPENDENCIES} |"
+            echo "| 已发布镜像冒烟 | ${IMAGE_SMOKE} |"
+            echo
+            echo "运行记录：${RUN_URL}"
+            echo
+            echo "失败项请打开对应 job 查看日志与 artifacts（traces / 截图 / 覆盖率 / 审计报告）。"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$CHECKS" != "success" ] || [ "$E2E" != "success" ] || [ "$VISUAL" != "success" ] || [ "$DEPENDENCIES" != "success" ] || [ "$IMAGE_SMOKE" != "success" ]; then
+            echo "::error::周回归存在失败项，见上方结论表"
+            exit 1
+          fi
