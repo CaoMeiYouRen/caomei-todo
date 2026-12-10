@@ -121,6 +121,7 @@ const PATTERNS: MessagePattern[] = [
     exact('相对提醒需要 offsetSeconds', 'relative_reminder_offset', 'Relative reminders require offsetSeconds'),
     exact('绝对时间提醒不能设置偏移量', 'absolute_reminder_offset', 'Absolute reminders cannot set an offset'),
     exact('绝对时间提醒需要 absoluteAt', 'absolute_reminder_time', 'Absolute reminders require absoluteAt'),
+    exact('同一时间已有提醒，可在该提醒上增减渠道', 'reminder_duplicate_slot', 'A reminder already exists at this time; edit it to change channels'),
     exact('背景 key 无效', 'background_key_invalid', 'Invalid background key'),
     exact('背景图不能为空', 'background_empty', 'Background image cannot be empty'),
     exact('背景图不能超过 5MB', 'background_too_large', 'Background image must be at most 5MB'),
