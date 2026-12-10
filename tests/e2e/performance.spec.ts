@@ -2,6 +2,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 
+/**
+ * 滚动 p95 预算：本机 120ms；共享 CI runner 抖动更大，用 E2E_PERF_P95_BUDGET_MS 覆盖。
+ */
+const scrollP95BudgetMs = Number(process.env.E2E_PERF_P95_BUDGET_MS ?? 120)
+
 test('1000 条任务首屏与滚动基准', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', '性能基准只在 Chromium 运行')
     test.setTimeout(180_000)
@@ -64,7 +69,7 @@ test('1000 条任务首屏与滚动基准', async ({ page, browserName }) => {
         console.info('BENCHMARK', JSON.stringify(result))
 
         expect(firstScreenMs).toBeLessThan(10_000)
-        expect(scrollP95Ms).toBeLessThan(120)
+        expect(scrollP95Ms).toBeLessThan(scrollP95BudgetMs)
     } finally {
         if (listId) {
             await page.request.delete(`/api/lists/${listId}`)

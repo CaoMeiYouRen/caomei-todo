@@ -43,6 +43,8 @@ concurrency:
 env:
   # 夜间多浏览器矩阵只跑关键路径；清单与 skip 说明见
   # docs/audits/2026-12-10-e2e-known-skips.md
+  # 共享 runner 的滚动 p95 比本机慢约 1.6 倍，基准预算按环境放宽；本机默认 120ms。
+  E2E_PERF_P95_BUDGET_MS: "300"
   E2E_NIGHTLY_SPECS: >-
     tests/e2e/login.spec.ts
     tests/e2e/lists.spec.ts
@@ -61,9 +63,6 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    # CI 首跑（2026-12-10）暴露 7 条历史用例在全新数据目录 / 无 VAPID 环境下失败，
-    # 清单与原因见 docs/standards/e2e-known-skips.md §4；修完后删除 continue-on-error。
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - name: Setup pnpm

@@ -16,6 +16,8 @@ test('列表排序模式与拖拽持久化', async ({ page }) => {
     let listId = ''
 
     try {
+        // 「顶部添加」默认开启会把新任务插到最前，手动排序断言按追加顺序书写，这里显式关闭。
+        await page.request.put('/api/settings/preferences', { data: { addToTop: false } })
         const list = await (await page.request.post('/api/lists', {
             data: { name: `E2E 排序 ${suffix}` },
         })).json() as { id: string }

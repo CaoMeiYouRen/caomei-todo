@@ -89,7 +89,7 @@ test('设置页切换周开始后日历立即生效', async ({ page }) => {
             page.locator('[role="listbox"]:visible').getByRole('option', { name: '周日' }).click(),
         ])
 
-        await page.locator('.app-sidebar').getByRole('link', { name: '日历' }).click()
+        await page.locator('.app-sidebar').getByRole('link', { name: '日历', exact: true }).click()
         await page.waitForURL(/\/calendar/)
         await expect(page.locator('.week-day__weekday').first()).toHaveText('周日')
     } finally {

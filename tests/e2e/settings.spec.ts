@@ -16,7 +16,7 @@ async function clearChannels(page: Page): Promise<void> {
 test('设置页使用 FileUpload 选择导入文件', async ({ page }) => {
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
-    const fileInput = page.locator('input[type="file"]')
+    const fileInput = page.getByRole('region', { name: '导入 JSON' }).locator('input[type="file"]')
     await fileInput.setInputFiles({
         name: 'caomei-todo-export.json',
         mimeType: 'application/json',
@@ -31,10 +31,10 @@ test('设置页使用 FileUpload 选择导入文件', async ({ page }) => {
 test('设置页切换主题', async ({ page }) => {
     await page.goto('/settings')
     await page.getByLabel('主题').click()
-    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '暗色' }).click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '深色' }).click()
     await expect(page.locator('html')).toHaveClass(/dark/)
     await page.getByLabel('主题').click()
-    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '亮色' }).click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: '浅色' }).click()
     await expect(page.locator('html')).not.toHaveClass(/dark/)
 })
 
@@ -46,21 +46,21 @@ test('外部通道配置、测试提醒与投递记录', async ({ page, browserN
     await expect(page.getByRole('heading', { name: '外部通道' })).toBeVisible()
 
     const form = page.locator('.notify-form')
-    await form.getByLabel('外部通道类型').click()
-    await page.locator('[role="listbox"]:visible').getByRole('option', { name: 'ntfy' }).click()
-    await form.locator('input[type="url"]').fill('https://ntfy.sh')
-    await form.locator('input[type="text"]').fill(`e2e-${Date.now()}`)
-    await form.locator('input[type="text"]').press('Enter')
+    await form.getByRole('combobox', { name: '类型', exact: true }).click()
+    await page.locator('[role="listbox"]:visible').getByRole('option', { name: 'ntfy', exact: true }).click()
+    await form.getByLabel('推送地址').fill('https://ntfy.sh')
+    await form.getByLabel('主题').fill(`e2e-${Date.now()}`)
+    await form.getByRole('button', { name: '添加通道' }).click()
 
     const channel = page.locator('.notify-channel').last()
     await expect(channel).toContainText('ntfy')
 
-    await page.getByLabel('测试通道').click()
+    await page.locator('.notify-inline').getByRole('combobox').click()
     await page.locator('[role="listbox"]:visible').getByRole('option', { name: '浏览器推送' }).click()
     await page.locator('.notify-inline').getByRole('button', { name: '发送测试提醒' }).click()
     await expect(page.getByText(/测试失败/)).toBeVisible({ timeout: 10_000 })
     await expect(page.locator('.notify-delivery').first()).toBeVisible()
 
     await channel.getByRole('button', { name: '删除' }).click()
-    await expect(channel).toHaveCount(0)
+    await expect(page.locator('.notify-channel')).toHaveCount(0)
 })
