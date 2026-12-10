@@ -279,7 +279,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 10. M7 质量、发布与回归收口
 
-> 状态：进行中（0 / 15，2026-12-10 启动）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。
+> 状态：进行中（0 / 16，2026-12-10 启动）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。
 
 **目标**：把 CI / 发布链变成可信门禁，清理 M6 审计欠账，用 E1 复评定方向；不新增用户可见功能，平台扩展留到 E1 结论之后。
 
@@ -297,8 +297,8 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 | 编号 | 条目 | 验收要点 |
 | --- | --- | --- |
-| M7.1.1 | Docker 自动发布 | master（代码 / 构建相关路径）与 `v*` tag 触发；质量门通过后才发布；amd64 + arm64 manifest 回读；手动触发保留 |
-| M7.1.2 | 镜像冒烟 | 构建后按 digest 在原生 amd64 / arm64 启动容器：迁移、`/api/health` 200、登录页 200、非 root；失败不合并 latest |
+| M7.1.1 | Docker 自动发布 | master（代码 / 构建相关路径）触发；质量门通过后才发布；amd64 + arm64 manifest 回读；手动触发保留；`v*` tag 自动发布受 GITHUB_TOKEN 限制，后续由 Release 单独接入（未列入当前阶段） |
+| M7.1.2 | 镜像冒烟 | 构建后按 digest 在原生 amd64 / arm64 启动容器：迁移、`/api/health` 200、登录页 200、重启；记录当前 root 姿态，非 root 作为 M7.2 安全 follow-up；失败不合并 latest |
 | M7.1.3 | 测试分层门禁 | 新增 `test:unit` / `test:integration` / `test:e2e:smoke` / `test:visual` 口径；PR 必跑 unit + integration + Chromium e2e smoke；文档同步 |
 | M7.1.4 | 主 e2e 与视觉 CI | 主 e2e 19 条 Chromium 入 CI；视觉 + 200% 截图 artifacts；夜间多浏览器矩阵 |
 | M7.1.5 | 周回归 CI | 周五 cron + 手动；完整 e2e / visual / unit / integration / 文档 / i18n / 安全 / 镜像冒烟；失败保留证据并可追踪 |
@@ -307,6 +307,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 | M7.2.2 | 列表复制 follow-up | 事务回滚注入、并发标签、文件孤儿清理 |
 | M7.2.3 | 恢复 CLI follow-up | 换入失败回滚、全量 storage_key / 目录边界（非抽样） |
 | M7.2.4 | 离线拒绝 follow-up | discard 与 in-flight flush 竞态、旧队列 listId 兼容、失败提示 |
+| M7.2.5 | 容器非 root | Dockerfile 切非 root + /data 权限，双架构冒烟通过 |
 | M7.3.1 | E1 复评 | 使用数据 + Vikunja / CalDAV 对比，2026-12-21 前给出继续 / 转向结论；M8 启动门 |
 | M7.4.1 | 多库方言审计 | RETURNING / upsert / 索引 / 事务差异与 repository 边界；不改默认库 |
 | M7.4.2 | Postgres 演练方案 | CI service + migration / 核心 e2e 草案；不切换默认库，不承诺二期工期 |
@@ -326,7 +327,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 | M7-A7 | 真实环境 runbook 与证据模板可复跑；实际设备 / 凭据结果仍留在 Backlog |
 | M7-A8 | `pnpm check` 全绿；无未处置 critical / high 安全告警；文档与审计同步 |
 
-**容量**：15 个原子条目，估算 30–34 人日；单条目 ≤10 代码文件 / ≤800 行新增（生成物与截图不计）。
+**容量**：16 个原子条目，估算 32–36 人日；单条目 ≤10 代码文件 / ≤800 行新增（生成物与截图不计）。
 
 **风险与缓解**：CI 时长与 flaky → 分层 + 夜间；Docker secrets / registry 失败 → 现有降级与 manifest 回读；E1 结论转向 → M7.2 / M7.5 仍可复用，M7.4 暂停。
 

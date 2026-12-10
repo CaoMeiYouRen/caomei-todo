@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkComposePaths } from '../../../scripts/check-deploy-paths.mjs'
+import { checkComposePaths, checkDockerTriggers } from '../../../scripts/check-deploy-paths.mjs'
 
 describe('部署路径校验', () => {
     it('绝对路径通过', () => {
@@ -14,5 +14,11 @@ describe('部署路径校验', () => {
     it('相对路径与插值被拦截', () => {
         const errors = checkComposePaths('ATTACHMENTS_DIR: ./data/attachments\nARTIFACTS_DIR: ${ARTIFACTS_DIR:-/data/artifacts}\nLIST_BACKGROUNDS_DIR: ./data/list-backgrounds')
         expect(errors).toHaveLength(3)
+    })
+
+
+    it('docker.yml 不应保留不可达的 tag 触发', () => {
+        expect(checkDockerTriggers('on:\n  push:\n    branches: [master]\n')).toEqual([])
+        expect(checkDockerTriggers('on:\n  push:\n    tags:\n      - v*\n')).toHaveLength(1)
     })
 })

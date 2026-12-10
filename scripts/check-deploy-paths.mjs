@@ -19,6 +19,15 @@ const REQUIRED = [
     { key: 'LIST_BACKGROUNDS_DIR', value: '/data/list-backgrounds' },
 ]
 
+export function checkDockerTriggers(content) {
+    const errors = []
+    // GITHUB_TOKEN 推 tag 不会触发 workflow；保留 tag 触发会形成不可达承诺。
+    if (/^ {4}tags:\s*$/m.test(content)) {
+        errors.push('docker.yml 不应使用 tag 触发（GITHUB_TOKEN 推 tag 不触发 workflow）')
+    }
+    return errors
+}
+
 export function checkComposePaths(content) {
     const errors = []
     for (const item of REQUIRED) {
@@ -38,6 +47,14 @@ export function checkComposePaths(content) {
 function main() {
     const content = readFileSync(resolve(projectRoot, 'docker-compose.yml'), 'utf8')
     const errors = checkComposePaths(content)
+    errors.push(...checkDockerTriggers(readFileSync(resolve(projectRoot, '.github/workflows/docker.yml'), 'utf8')))
+    // 文档不得继续承诺不可达的 tag 自动发布链路。
+    for (const doc of ['docs/plan/todo.md', 'docs/design/04-roadmap.md']) {
+        const content = readFileSync(resolve(projectRoot, doc), 'utf8')
+        if (/`v\*` tag 自动发布(?![^\n]*后续)/.test(content)) {
+            errors.push(`${doc} 仍承诺 v* tag 自动发布；该链路受 GITHUB_TOKEN 限制，未接入`)
+        }
+    }
     if (errors.length > 0) {
         console.error('部署路径校验失败：')
         for (const error of errors) {

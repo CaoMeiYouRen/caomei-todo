@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
-const databaseUrl = `sqlite://${resolve(process.cwd(), 'data/caomei-todo.sqlite')}`
+const databaseUrl = `sqlite://${resolve(process.cwd(), 'data/caomei-todo-e2e.sqlite')}`
 const authFile = resolve(process.cwd(), 'tests/e2e/.auth/user.json')
 const setupProject = /auth\.setup\.ts/
 
@@ -42,7 +42,7 @@ export default defineConfig({
         },
     ],
     webServer: {
-        command: 'pnpm build && pnpm preview',
+        command: 'node scripts/reset-e2e-db.mjs && pnpm build && pnpm exec tsx scripts/create-user.ts --email admin@example.com --password admin-test-password --name Admin && pnpm preview',
         url: 'http://127.0.0.1:3000',
         reuseExistingServer: false,
         timeout: 180_000,
