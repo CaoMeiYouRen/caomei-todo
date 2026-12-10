@@ -1,0 +1,154 @@
+name: E2E
+
+# 主 e2e（Chromium 全量）与视觉基线在 push master / 手动触发时运行；
+# 夜间按计划跑关键路径的多浏览器矩阵。PR 只跑 e2e smoke（见 test.yml），
+# 避免把 20 分钟门禁预算耗在完整矩阵上。
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'server/**'
+      - 'shared/**'
+      - 'components/**'
+      - 'composables/**'
+      - 'pages/**'
+      - 'app.vue'
+      - 'layouts/**'
+      - 'plugins/**'
+      - 'middleware/**'
+      - 'assets/**'
+      - 'public/**'
+      - 'i18n/**'
+      - 'lib/**'
+      - 'packages/**'
+      - 'tests/**'
+      - 'playwright*.ts'
+      - 'nuxt.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/e2e.yml'
+  schedule:
+    # 每日 02:00 Asia/Shanghai
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # 夜间多浏览器矩阵只跑关键路径；清单与 skip 说明见
+  # docs/audits/2026-12-10-e2e-known-skips.md
+  E2E_NIGHTLY_SPECS: >-
+    tests/e2e/login.spec.ts
+    tests/e2e/lists.spec.ts
+    tests/e2e/tasks.spec.ts
+    tests/e2e/quick-add.spec.ts
+    tests/e2e/recurrence.spec.ts
+    tests/e2e/reminders.spec.ts
+    tests/e2e/offline.spec.ts
+    tests/e2e/calendar.spec.ts
+    tests/e2e/mobile-shell.spec.ts
+    tests/e2e/a11y.spec.ts
+
+jobs:
+  chromium:
+    name: Main e2e (chromium)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e -- --project=chromium
+      - name: Upload traces and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-chromium
+          path: |
+            test-results/**
+            playwright-report/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  visual:
+    name: Visual baselines
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:visual
+      - name: Upload visual diffs and zoom evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-baselines
+          path: |
+            test-results/**
+            artifacts/ui/2026-12-10-a11y-zoom/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  nightly-matrix:
+    name: Nightly (${{ matrix.project }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: chromium
+            browser: chromium
+          - project: firefox
+            browser: firefox
+          - project: webkit
+            browser: webkit
+          - project: mobile-chromium
+            browser: chromium
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      - name: Key paths on ${{ matrix.project }}
+        run: pnpm exec playwright test ${{ env.E2E_NIGHTLY_SPECS }} --config playwright.e2e.config.ts --project=${{ matrix.project }}
+      - name: Upload traces and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-${{ matrix.project }}
+          path: |
+            test-results/**
+            playwright-report/**
+          if-no-files-found: ignore
+          retention-days: 14

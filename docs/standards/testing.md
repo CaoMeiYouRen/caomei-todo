@@ -53,7 +53,7 @@ pnpm test:e2e:smoke
 ```
 
 - `quality` job 承担 `ai:check` / `audit:docs:check` / `docs:links:check` / `deploy:check` / `i18n:check` / `api:errors:check` / lint / stylelint / markdownlint / typecheck。
-- 完整 e2e、视觉基线与多浏览器矩阵由夜间工作流承担；慢检查与覆盖率由周回归承担。
+- 完整 e2e、视觉基线与多浏览器矩阵由 `e2e.yml` 承担（push master + 夜间矩阵），跳过项与 artifacts 约定见 [E2E 与视觉的 CI 归属](./e2e-known-skips.md)；慢检查与覆盖率由周回归承担。
 
 全量门禁（提交前与发布前）：
 
