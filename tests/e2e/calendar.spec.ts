@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 test('日历视图渲染、切换与任务跳转', async ({ page }) => {
+    // 链路较长（日视图 → 详情 → 键盘 → 月网格 → 320 宽度），CI 共享 runner 会接近 60s 上限。
+    test.setTimeout(120_000)
     const suffix = Date.now().toString(36)
     const keyword = `E2E日历${suffix}`
     let listId = ''
