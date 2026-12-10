@@ -150,6 +150,8 @@
                 </NuxtLink>
             </div>
         </CaomeiDrawer>
+
+        <BackToTop />
     </div>
 </template>
 
@@ -311,14 +313,22 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
 }
 
 .app-sidebar {
+    position: sticky;
+    top: 0;
     display: flex;
     width: 264px;
+    height: 100dvh;
     flex: 0 0 264px;
     flex-direction: column;
     gap: 16px;
+    overflow-y: auto;
     padding: 20px 16px;
     border-right: 1px solid var(--caomei-color-border);
     background: var(--caomei-color-bg-elevated);
+
+    // 侧栏自身滚动，列表很长时设置入口仍固定在视口底部。
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
 }
 
 .app-sidebar-lists {
