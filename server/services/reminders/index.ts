@@ -109,6 +109,32 @@ export async function listReminders(
     return rows.map(mapReminder)
 }
 
+/**
+ * 同一任务同一时间点只允许一条提醒；更新时排除自身。
+ */
+async function assertUniqueReminderSlot(
+    dataSource: DataSource,
+    taskId: string,
+    slot: { anchor: string, offsetSeconds: number | null, absoluteAt: string | null },
+    excludeId = '',
+): Promise<void> {
+    const { anchor, offsetSeconds, absoluteAt } = slot
+    const rows: Array<{ id: string }> = await dataSource.query(
+        `SELECT id FROM reminders
+         WHERE task_id = ? AND anchor = ?
+           AND COALESCE(offset_seconds, -1) = COALESCE(?, -1)
+           AND COALESCE(absolute_at, '') = COALESCE(?, '')`,
+        [taskId, anchor, offsetSeconds, absoluteAt],
+    )
+    if (rows.some((row) => row.id !== excludeId)) {
+        throw createError({
+            statusCode: 400,
+            statusMessage: '同一时间已有提醒，可在该提醒上增减渠道',
+            data: { code: 'reminder_duplicate' },
+        })
+    }
+}
+
 export async function createReminder(
     dataSource: DataSource,
     userId: string,
@@ -118,6 +144,7 @@ export async function createReminder(
     await getTaskAccess(dataSource, userId, taskId, 'editor')
     const absoluteAt = normalizeNullableTimestamp(input.absoluteAt)
     assertAnchor(input.anchor, input.offsetSeconds ?? null, absoluteAt)
+    await assertUniqueReminderSlot(dataSource, taskId, { anchor: input.anchor, offsetSeconds: input.offsetSeconds ?? null, absoluteAt })
     const id = uuidv7()
     const now = nowIso()
     await dataSource.query(
@@ -130,7 +157,7 @@ export async function createReminder(
             input.anchor,
             input.offsetSeconds ?? null,
             absoluteAt,
-            serializeReminderChannels(input.channels),
+            serializeReminderChannels([...new Set(input.channels)]),
             input.escalateAfterSeconds,
             (input.enabled ?? true) ? 1 : 0,
             now,
@@ -166,10 +193,11 @@ export async function updateReminder(
         ? existing.absolute_at
         : normalizeNullableTimestamp(input.absoluteAt)
     assertAnchor(anchor, offsetSeconds, absoluteAt)
-    const channels = input.channels ?? parseReminderChannels(existing.channels)
+    const channels = input.channels ? [...new Set(input.channels)] : parseReminderChannels(existing.channels)
     const escalateAfterSeconds = input.escalateAfterSeconds
         ?? Number(existing.escalate_after_seconds ?? 300)
     const enabled = input.enabled ?? Boolean(existing.enabled)
+    await assertUniqueReminderSlot(dataSource, taskId, { anchor, offsetSeconds, absoluteAt }, reminderId)
     await dataSource.query(
         `UPDATE reminders
          SET anchor = ?, offset_seconds = ?, absolute_at = ?, channels = ?,

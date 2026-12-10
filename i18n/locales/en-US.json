@@ -643,7 +643,11 @@
     "chooseTime": "Choose a reminder time",
     "webpush": "Browser push",
     "missingDue": "Set a due date first, or use an absolute time",
-    "missingScheduled": "Set a start time first, or use an absolute time"
+    "missingScheduled": "Set a start time first, or use an absolute time",
+    "duplicate": "A reminder already exists at this time — edit it to change channels",
+    "noExternalChannels": "No external channels configured yet; reminders go to browser push only.",
+    "configureChannels": "Configure channels",
+    "unconfiguredChannel": "{name} (not configured)"
   },
   "auth": {
     "loginSubtitle": "Sign in to keep managing your tasks.",

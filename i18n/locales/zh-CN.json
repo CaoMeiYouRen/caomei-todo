@@ -643,7 +643,11 @@
     "chooseTime": "请选择提醒时间",
     "webpush": "浏览器推送",
     "missingDue": "先设置到期日期，或改用绝对时间",
-    "missingScheduled": "先设置开始时间，或改用绝对时间"
+    "missingScheduled": "先设置开始时间，或改用绝对时间",
+    "duplicate": "同一时间已有提醒，可在该提醒上增减渠道",
+    "noExternalChannels": "还没有配置外部通道，提醒只会通过浏览器推送发送。",
+    "configureChannels": "去设置页配置",
+    "unconfiguredChannel": "{name}（未配置）"
   },
   "auth": {
     "loginSubtitle": "登录后继续管理你的任务。",

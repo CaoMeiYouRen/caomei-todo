@@ -77,6 +77,12 @@
 
             <fieldset class="reminder-channels">
                 <legend>{{ t('reminders.channels') }}</legend>
+                <p v-if="!configuringChannels && !hasExternalChannels" class="reminder-hint reminder-hint--channels">
+                    {{ t('reminders.noExternalChannels') }}
+                    <NuxtLink to="/settings">
+                        {{ t('reminders.configureChannels') }}
+                    </NuxtLink>
+                </p>
                 <CaomeiCheckbox
                     v-for="channel in channelOptions"
                     :key="channel.value"
@@ -126,7 +132,9 @@
 <script setup lang="ts">
 const { t } = useI18n({ useScope: 'global' })
 import type { ReminderAnchor, ReminderChannel, ReminderDto } from '~~/shared/types/reminders'
+import type { NotificationChannelDto } from '~~/shared/types/channels'
 import { channelDefinitions } from '~~/shared/channels/registry'
+import { isSameReminderSlot, uniqueChannels } from '~/lib/reminder-slot'
 
 const props = defineProps<{
     taskId: string
@@ -159,16 +167,54 @@ const anchorOptions = computed<Array<{ label: string, value: ReminderAnchor }>>(
     { label: t('reminders.anchorAbsolute'), value: 'absolute' },
 ])
 
-const baseChannelOptions: Array<{ label: string, value: ReminderChannel }> = [
-    { label: t('reminders.webpush'), value: 'webpush' },
-    ...channelDefinitions.map((definition) => ({
-        label: t(definition.labelKey),
-        value: definition.kind,
-    })),
-]
+const channelLabelByKind = new Map<ReminderChannel, string>([
+    ['webpush', t('reminders.webpush')],
+    ...channelDefinitions.map((definition) => [definition.kind, t(definition.labelKey)] as [ReminderChannel, string]),
+])
 
-const channelOptions = computed(() => baseChannelOptions)
-const channelLabels = computed(() => new Map<ReminderChannel, string>(channelOptions.value.map((channel) => [channel.value, channel.label])))
+// 只列「已经配置」的通道：没配置的通道推不出去，列出来只会制造噪音。
+const configuredKinds = ref<string[]>([])
+const configuringChannels = ref(true)
+
+/**
+ * 浏览器推送始终可选（无需配置）；外部通道只显示设置页已添加的。
+ * 正在编辑的提醒若引用了已删除的通道，额外补回并标注「未配置」，方便取消勾选。
+ */
+const channelOptions = computed<Array<{ label: string, value: ReminderChannel }>>(() => {
+    const options: Array<{ label: string, value: ReminderChannel }> = [
+        { label: channelLabelByKind.get('webpush') ?? t('reminders.webpush'), value: 'webpush' },
+    ]
+    for (const kind of configuredKinds.value) {
+        const value = kind as ReminderChannel
+        if (value === 'webpush' || options.some((option) => option.value === value)) {
+            continue
+        }
+        options.push({ label: channelLabelByKind.get(value) ?? kind, value })
+    }
+    for (const channel of selectedChannels.value) {
+        if (!options.some((option) => option.value === channel)) {
+            options.push({
+                label: t('reminders.unconfiguredChannel', { name: channelLabelByKind.get(channel) ?? channel }),
+                value: channel,
+            })
+        }
+    }
+    return options
+})
+const channelLabels = computed(() => new Map<ReminderChannel, string>(channelLabelByKind))
+
+const hasExternalChannels = computed(() => configuredKinds.value.length > 0)
+
+async function loadChannels(): Promise<void> {
+    try {
+        const channels = await requestFetch<NotificationChannelDto[]>('/api/notification-channels')
+        configuredKinds.value = channels.map((channel) => channel.kind)
+    } catch {
+        configuredKinds.value = []
+    } finally {
+        configuringChannels.value = false
+    }
+}
 
 function reminderLabel(reminder: ReminderDto): string {
     if (reminder.anchor === 'absolute') {
@@ -248,16 +294,26 @@ async function saveReminder(): Promise<void> {
         error.value = t('reminders.chooseTime')
         return
     }
+    const slot = {
+        anchor: anchor.value,
+        offsetSeconds: anchor.value === 'absolute' ? null : -Math.abs(offsetMinutes.value) * 60,
+        absoluteAt: anchor.value === 'absolute' && absoluteDate.value ? absoluteDate.value.toISOString() : null,
+    }
+    // 同一时间点只允许一条提醒：重复添加会让同一渠道在同一时刻推多次。
+    const duplicated = reminders.value.some((reminder) => reminder.id !== editingId.value
+        && isSameReminderSlot(reminder, slot))
+    if (duplicated) {
+        error.value = t('reminders.duplicate')
+        return
+    }
     saving.value = true
     error.value = ''
     try {
         const payload = {
-            anchor: anchor.value,
-            offsetSeconds: anchor.value === 'absolute' ? null : -Math.abs(offsetMinutes.value) * 60,
-            absoluteAt: anchor.value === 'absolute' && absoluteDate.value
-                ? absoluteDate.value.toISOString()
-                : null,
-            channels: selectedChannels.value,
+            anchor: slot.anchor,
+            offsetSeconds: slot.offsetSeconds,
+            absoluteAt: slot.absoluteAt,
+            channels: uniqueChannels(selectedChannels.value),
             escalateAfterSeconds: 300,
         }
         if (editingId.value) {
@@ -293,7 +349,10 @@ async function removeReminder(id: string): Promise<void> {
     }
 }
 
-onMounted(load)
+onMounted(() => {
+    void load()
+    void loadChannels()
+})
 watch(() => props.taskId, () => {
     resetForm()
     void load()
@@ -424,11 +483,25 @@ watch(() => props.taskId, () => {
 
 .reminder-channels {
     display: flex;
+    max-height: 132px;
     flex-wrap: wrap;
+    align-content: flex-start;
     gap: 4px 12px;
     margin: 0;
-    padding: 0;
+    overflow-y: auto;
+    padding: 0 4px 0 0;
     border: 0;
+
+    // 通道数量只受「已配置」限制；限高避免后期渠道增加把表单拉长。
+    scrollbar-width: thin;
+}
+
+.reminder-hint--channels {
+    width: 100%;
+}
+
+.reminder-hint a {
+    color: var(--caomei-color-primary);
 }
 
 .reminder-channels legend {
