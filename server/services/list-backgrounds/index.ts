@@ -1,4 +1,4 @@
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve, sep } from 'node:path'
 import { createError } from 'h3'
 import type { DataSource } from 'typeorm'
@@ -7,6 +7,7 @@ import { uuidv7 } from '../../utils/id'
 import { assertListRole } from '../lists/permissions'
 import { getList } from '../lists'
 import { logChange } from '../sync/change-log'
+import { stripImageMetadata } from './sanitize'
 
 export const MAX_BACKGROUND_SIZE = 5 * 1024 * 1024
 
@@ -192,7 +193,8 @@ export async function uploadListBackground(
     }
     const previous = await getBackgroundKey(dataSource, listId)
     await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, input.buffer)
+    // 落盘前剥离 EXIF / XMP / IPTC 等元数据，避免定位与设备信息外泄。
+    await writeFile(path, stripImageMetadata(input.buffer, image))
     try {
         await persistBackgroundKey(dataSource, userId, listId, `${CUSTOM_PREFIX}${storageKey}`)
     } catch (error) {
@@ -242,4 +244,69 @@ export async function removeListBackgroundFile(key: string | null, options: { di
         return
     }
     await removeCustomFile(storageKeyOf(key), backgroundDir(options.dir))
+}
+
+export interface BackgroundOrphanSweepResult {
+    deleted: number
+    skipped: number
+}
+
+/**
+ * 对账背景目录与索引：删除没有任何列表引用的自定义背景文件。
+ *
+ * 只清理超过 `minAgeMs`（默认 1 小时）的文件，避免删掉正在上传、尚未落库的新文件；
+ * 软删除的列表仍保留 `background_key`，因此不会被误删。
+ */
+export async function sweepOrphanBackgrounds(
+    dataSource: DataSource,
+    options: { dir?: string, now?: Date, minAgeMs?: number } = {},
+): Promise<BackgroundOrphanSweepResult> {
+    const directory = backgroundDir(options.dir)
+    const now = options.now ?? new Date()
+    const minAgeMs = options.minAgeMs ?? 3_600_000
+    const cutoff = now.getTime() - minAgeMs
+    const rows: Array<{ background_key: string | null }> = await dataSource.query(
+        `SELECT background_key FROM lists WHERE background_key LIKE '${CUSTOM_PREFIX}%'`,
+    )
+    const known = new Set(rows
+        .map((row) => row.background_key)
+        .filter((key): key is string => isCustomKey(key))
+        .map(storageKeyOf))
+    let deleted = 0
+    let skipped = 0
+    let filenames: string[]
+    try {
+        filenames = await readdir(directory)
+    } catch (error) {
+        if ((error as { code?: string }).code === 'ENOENT') {
+            return { deleted, skipped }
+        }
+        throw error
+    }
+    for (const filename of filenames) {
+        if (known.has(filename) || !STORAGE_PATTERN.test(filename)) {
+            continue
+        }
+        const path = resolveBackgroundPath(directory, filename)
+        if (!path) {
+            skipped += 1
+            continue
+        }
+        try {
+            const info = await stat(path)
+            if (!info.isFile() || info.mtimeMs > cutoff) {
+                skipped += 1
+                continue
+            }
+            await unlink(path)
+            deleted += 1
+        } catch (error) {
+            if ((error as { code?: string }).code === 'ENOENT') {
+                continue
+            }
+            skipped += 1
+            console.warn('[list-background] 孤儿清理失败', (error as { code?: string }).code ?? 'unknown')
+        }
+    }
+    return { deleted, skipped }
 }

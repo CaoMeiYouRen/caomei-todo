@@ -33,8 +33,8 @@
 | F3 | `uploadListBackground` | 写库后的日志失败不能删除已生效文件 | 初版补偿删除可能删掉新文件 | 代码审查 | 仅 UPDATE 失败时删新文件；日志失败仅告警 | fixed（代码路径） |
 | F4 | `public/backgrounds` | 预设背景为随包静态资源，不写数据目录 | 已使用 SVG 静态资源 | `shared/utils/list-background.ts` | — | fixed |
 | F5 | `Dockerfile` / compose | 背景目录落在 `/data` 卷 | 初版缺 ENV 与 compose 字面量 | `pnpm deploy:check` 负向用例 | 补 ENV、compose、`.env.example`、路径校验 | fixed（verified） |
-| F6 | 上传图片元数据 | EXIF 可携带定位等敏感信息 | 原样存储 | 代码审查 | 后续可转码剥离；当前单列表共享场景接受 | deferred（复查条件：开放公开分享时） |
-| F7 | 并发上传 | 极端并发可能留下孤儿文件 | 无对账任务 | 代码审查 | 后续参照附件孤儿扫描 | deferred（复查条件：存储量增长时） |
+| F6 | 上传图片元数据 | EXIF 可携带定位等敏感信息 | 原样存储 | 代码审查 | 落盘前按格式剥离 EXIF / XMP / IPTC / 文本块，不重新编码 | fixed（2026-12-10，verified：`sanitize.spec.ts` 4 例 + e2e「上传图片剥离 EXIF 元数据」） |
+| F7 | 并发上传 | 极端并发可能留下孤儿文件 | 无对账任务 | 代码审查 | 提醒 tick 内做孤儿对账：无引用且超过 1 小时的文件删除，软删除列表保留 | fixed（2026-12-10，verified：`orphans.spec.ts` 4 例） |
 
 ## 4. 关键实测值
 
@@ -46,12 +46,12 @@
 
 - 未在真实 Docker 容器重启后验证卷持久化；已用 compose 字面量与 `deploy:check` 静态守卫。
 - 未做病毒扫描与图片解码 bombs 演练；依赖文件头白名单与 5MB 上限。
-- 未做并发上传对账与磁盘写满演练。
-- EXIF 未剥离，已在 F6 登记。
+- 未做磁盘写满演练。
+- 元数据剥离按容器块处理，不做重编码；编码层面的隐私残留（如缩略图内嵌）不在本表范围。
 
 ## 6. 证据路径
 
-- 单测：`tests/unit/list-backgrounds/backgrounds.spec.ts`、`tests/unit/attachments/cleanup-backup.spec.ts`、`tests/unit/scripts/deploy-paths.spec.ts`
+- 单测：`tests/unit/list-backgrounds/backgrounds.spec.ts`、`sanitize.spec.ts`、`orphans.spec.ts`、`probe.spec.ts`、`tests/unit/attachments/cleanup-backup.spec.ts`、`tests/unit/scripts/deploy-paths.spec.ts`
 - e2e：`tests/e2e/backgrounds.spec.ts`
 - 审查记录：`artifacts/review-gate/2026-12-09-list-backgrounds.md`（gitignored）
 - 设计说明：`docs/design/12-list-backgrounds.md`

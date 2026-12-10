@@ -86,20 +86,16 @@ const emit = defineEmits<{
 const backgroundUrl = computed(() => props.listId
     ? listBackgroundUrl(props.backgroundKey, props.listId, props.backgroundVersion)
     : null)
-const backgroundFailed = ref(false)
+const backgroundProbe = useBackgroundProbe()
+const backgroundFailed = backgroundProbe.failed
 const hasBackground = computed(() => Boolean(backgroundUrl.value) && !backgroundFailed.value)
 
-// 图片加载失败（文件缺失 / 离线）时回退纯色头部，并避免每次渲染重复请求。
+// 图片加载失败（文件缺失 / 离线）时回退纯色头部；旧地址的失败回调不会影响新地址。
 watch(backgroundUrl, (url) => {
-    backgroundFailed.value = false
-    if (!url || !import.meta.client) {
+    if (!import.meta.client) {
         return
     }
-    const probe = new Image()
-    probe.onerror = () => {
-        backgroundFailed.value = true
-    }
-    probe.src = url
+    backgroundProbe.probe(url)
 }, { immediate: true })
 
 const sharedLabel = computed(() => {

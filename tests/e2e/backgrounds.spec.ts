@@ -118,3 +118,45 @@ test('不受支持的文件与超大文件被拒绝', async ({ page }) => {
         }
     }
 })
+
+test('上传图片剥离 EXIF 元数据', async ({ page }) => {
+    const suffix = Date.now().toString(36)
+    let listId = ''
+    try {
+        const list = await (await page.request.post('/api/lists', {
+            data: { name: `E2E 背景元数据 ${suffix}` },
+        })).json() as { id: string }
+        listId = list.id
+
+        // 最小 JPEG：SOI + 带 GPS 字样的 Exif APP1 + SOS + EOI。
+        const exifPayload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), Buffer.from('GPS 31.2,121.5', 'ascii')])
+        const segment = Buffer.alloc(4)
+        segment[0] = 0xff
+        segment[1] = 0xe1
+        segment.writeUInt16BE(exifPayload.length + 2, 2)
+        const jpeg = Buffer.concat([
+            Buffer.from([0xff, 0xd8]),
+            segment,
+            exifPayload,
+            Buffer.from([0xff, 0xda, 0x00, 0x02]),
+            Buffer.from([0xff, 0xd9]),
+        ])
+
+        const upload = await page.request.post(`/api/lists/${listId}/background`, {
+            multipart: { file: { name: 'background.jpg', mimeType: 'image/jpeg', buffer: jpeg } },
+        })
+        expect([200, 201]).toContain(upload.status())
+
+        const stored = await page.request.get(`/api/lists/${listId}/background`)
+        expect(stored.status()).toBe(200)
+        const body = await stored.body()
+        expect(body.includes(Buffer.from('Exif\0\0', 'ascii'))).toBe(false)
+        expect(body.includes(Buffer.from('GPS 31.2', 'ascii'))).toBe(false)
+        expect(body[0]).toBe(0xff)
+        expect(body[1]).toBe(0xd8)
+    } finally {
+        if (listId) {
+            await page.request.delete(`/api/lists/${listId}`)
+        }
+    }
+})

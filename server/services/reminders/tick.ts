@@ -4,6 +4,7 @@ import { purgeListInvites } from '../lists/invites'
 import { runShareNotificationTick } from '../share-notifications'
 import { cleanupExpiredAttachments } from '../attachments/cleanup'
 import { purgeExpiredTrash } from '../trash/cleanup'
+import { sweepOrphanBackgrounds } from '../list-backgrounds'
 import { safeRecord } from '../ai/audit'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
@@ -30,6 +31,7 @@ export interface ReminderTickResult {
     invitesPurged: number
     shareNotified: number
     attachmentsPurged: number
+    backgroundsSwept: number
     trashPurged: number
 }
 
@@ -44,6 +46,7 @@ export interface ReminderTickOptions {
     limit?: number
     dispatcher?: FireDispatcher
     storageDir?: string
+    backgroundsDir?: string
 }
 
 /**
@@ -238,6 +241,12 @@ export async function runReminderTick(
     } catch (error) {
         console.warn('[attachment-cleanup] 清理失败', error instanceof Error ? error.message : error)
     }
+    let backgroundsSwept = 0
+    try {
+        backgroundsSwept = (await sweepOrphanBackgrounds(dataSource, { dir: options.backgroundsDir })).deleted
+    } catch (error) {
+        console.warn('[list-background-cleanup] 孤儿对账失败', error instanceof Error ? error.message : error)
+    }
     let trashPurged = 0
     try {
         const purged = await purgeExpiredTrash(dataSource, now)
@@ -276,6 +285,7 @@ export async function runReminderTick(
         invitesPurged,
         shareNotified,
         attachmentsPurged,
+        backgroundsSwept,
         trashPurged,
     }
 }
