@@ -39,3 +39,10 @@ export function isOverdue(dueAt: string | null): boolean {
     }
     return dueDateKey(dueAt) < localDateKey()
 }
+
+/**
+ * 到期时间是否带具体时刻：本地 00:00 视为「全天」，不展示时间。
+ */
+export function hasTimeOfDay(value: Date): boolean {
+    return value.getHours() !== 0 || value.getMinutes() !== 0
+}

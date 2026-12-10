@@ -398,7 +398,8 @@
     "readonlyNotice": "Read-only: you are a viewer and cannot change this task.",
     "noNotes": "No notes",
     "statusDone": "Completed",
-    "statusTodo": "Not completed"
+    "statusTodo": "Not completed",
+    "clearDueShort": "Clear"
   },
   "notify": {
     "push": "Browser push",

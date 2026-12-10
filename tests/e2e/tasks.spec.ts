@@ -34,7 +34,10 @@ test('任务与步骤 CRUD、完成与到期', async ({ page }) => {
         await expect(page.locator('.step-item')).toHaveCount(1)
         await page.locator('.step-item__check').first().click()
 
-        await page.getByRole('button', { name: /今天到期/ }).click()
+        // 顶部到期摘要默认未设置，点「今天」后立即显示今天。
+        await expect(page.locator('.task-detail__due-value')).toHaveText('未设置')
+        await page.locator('.task-detail__due-actions').getByRole('button', { name: '今天', exact: true }).click()
+        await expect(page.locator('.task-detail__due-value')).toHaveText('今天')
         await page.locator('.task-detail__check').click()
 
         const isDesktop = (page.viewportSize()?.width ?? 0) >= 1024

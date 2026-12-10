@@ -145,6 +145,40 @@
                 </button>
             </div>
 
+            <div class="task-detail__due">
+                <span class="task-detail__due-label">{{ t('tasks.due') }}</span>
+                <span
+                    class="task-detail__due-value"
+                    :class="{'task-detail__due-value--empty': !task.dueAt}"
+                >
+                    {{ dueSummary }}
+                </span>
+                <div v-if="!isReadonly" class="task-detail__due-actions">
+                    <button
+                        type="button"
+                        class="link-action"
+                        @click="setDueToday"
+                    >
+                        {{ t('dates.today') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="link-action"
+                        @click="setDueTomorrow"
+                    >
+                        {{ t('dates.tomorrow') }}
+                    </button>
+                    <button
+                        v-if="task.dueAt"
+                        type="button"
+                        class="link-action link-action--muted"
+                        @click="clearDue"
+                    >
+                        {{ t('tasks.clearDueShort') }}
+                    </button>
+                </div>
+            </div>
+
             <div
                 v-if="!isReadonly"
                 class="task-detail__quick"
@@ -154,46 +188,15 @@
                 <button
                     type="button"
                     class="quick-action"
+                    :class="{'quick-action--on': Boolean(task.myDayOn)}"
+                    :aria-pressed="Boolean(task.myDayOn)"
                     @click="toggleMyDay"
                 >
                     <span aria-hidden="true">☀</span>
                     {{ task.myDayOn ? t('tasks.removeMyDay') : t('tasks.addMyDay') }}
                 </button>
-                <button
-                    type="button"
-                    class="quick-action"
-                    @click="setDueToday"
-                >
-                    <span aria-hidden="true">📅</span>
-                    {{ t('tasks.dueToday') }}
-                </button>
-                <button
-                    type="button"
-                    class="quick-action"
-                    @click="setDueTomorrow"
-                >
-                    <span aria-hidden="true">📅</span>
-                    {{ t('tasks.dueTomorrow') }}
-                </button>
-                <button
-                    v-if="task.dueAt"
-                    type="button"
-                    class="quick-action"
-                    @click="clearDue"
-                >
-                    <span aria-hidden="true">✕</span>
-                    {{ t('tasks.clearDue') }}
-                </button>
-                <button
-                    type="button"
-                    class="quick-action"
-                    @click="focusNotes"
-                >
-                    <span aria-hidden="true">📝</span>
-                    {{ t('tasks.notes') }}
-                </button>
                 <label class="quick-repeat">
-                    <span aria-hidden="true">↻</span>
+                    <span class="quick-repeat__label">{{ t('tasks.repeat') }}</span>
                     <CaomeiSelect
                         :model-value="repeatValue"
                         :options="repeatOptions"
@@ -406,7 +409,6 @@
                 <span>{{ t('tasks.notes') }}</span>
                 <textarea
                     v-if="!isReadonly"
-                    ref="notesRef"
                     v-model="notesDraft"
                     class="task-detail__notes"
                     rows="4"
@@ -534,7 +536,7 @@
 
 <script setup lang="ts">
 const { t } = useI18n({ useScope: 'global' })
-const { dueLabel, dateTime } = useAppDate()
+const { dueLabel, dateTime, timeOfDay } = useAppDate()
 import type { TaskDto } from '~~/shared/types/tasks'
 import type { ListMemberDto } from '~~/shared/types/lists'
 import {
@@ -581,7 +583,6 @@ const customRepeatOpen = ref(false)
 const customRule = ref('')
 const repeatError = ref('')
 const repeatSaving = ref(false)
-const notesRef = ref<HTMLTextAreaElement | null>(null)
 const members = ref<ListMemberDto[]>([])
 const assigneeSaving = ref(false)
 const assigneeError = ref('')
@@ -738,6 +739,16 @@ async function toggleStar(): Promise<void> {
 
 const todayKey = computed(() => localDateKey())
 const tomorrowKey = computed(() => addDaysKey(todayKey.value, 1))
+
+// 顶部到期摘要：今天 / 明天 / 具体日期，带具体时刻时追加时间。
+const dueSummary = computed(() => {
+    const dueAt = task.value?.dueAt
+    if (!dueAt) {
+        return t('dates.notSet')
+    }
+    const label = dueLabel(dueAt)
+    return timeOfDay(dueAt) ? `${label} · ${timeOfDay(dueAt)}` : label
+})
 
 async function toggleMyDay(): Promise<void> {
     if (!task.value) {
@@ -924,10 +935,6 @@ async function removeTaskStep(stepId: string): Promise<void> {
     } catch (cause) {
         actionError.value = apiErrorMessage(cause)
     }
-}
-
-function focusNotes(): void {
-    notesRef.value?.focus()
 }
 
 function requestDelete(): void {
@@ -1139,23 +1146,79 @@ async function confirmDelete(): Promise<void> {
     gap: 8px;
 }
 
+.task-detail__due {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    padding: 0 0 4px;
+}
+
+.task-detail__due-label {
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+}
+
+.task-detail__due-value {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.task-detail__due-value--empty {
+    color: var(--caomei-color-text-muted);
+    font-weight: 400;
+}
+
+.task-detail__due-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.link-action {
+    min-height: 36px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--caomei-radius-sm);
+    background: none;
+    color: var(--caomei-color-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+}
+
+.link-action:hover {
+    background: var(--caomei-color-bg-elevated);
+}
+
+.link-action--muted {
+    color: var(--caomei-color-text-muted);
+}
+
 .quick-action {
     display: inline-flex;
-    min-height: 40px;
+    min-height: 36px;
     align-items: center;
     gap: 6px;
-    padding: 6px 12px;
-    border: 1px solid var(--caomei-color-control-border);
+    padding: 4px 10px;
+    border: 1px solid transparent;
     border-radius: var(--caomei-radius-md);
-    background: var(--caomei-color-bg);
-    color: var(--caomei-color-text);
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text-muted);
     cursor: pointer;
     font: inherit;
     font-size: 13px;
 }
 
 .quick-action:hover {
-    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text);
+}
+
+.quick-action--on {
+    border-color: var(--caomei-color-primary);
+    color: var(--caomei-color-primary);
 }
 
 .quick-repeat {
@@ -1164,6 +1227,10 @@ async function confirmDelete(): Promise<void> {
     gap: 6px;
     color: var(--caomei-color-text-muted);
     font-size: 13px;
+}
+
+.quick-repeat__label {
+    white-space: nowrap;
 }
 
 .task-detail__action-error {

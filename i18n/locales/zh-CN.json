@@ -398,7 +398,8 @@
     "readonlyNotice": "只读：你的角色是查看者，不能修改该任务。",
     "noNotes": "暂无备注",
     "statusDone": "已完成",
-    "statusTodo": "未完成"
+    "statusTodo": "未完成",
+    "clearDueShort": "清除"
   },
   "notify": {
     "push": "浏览器推送",
