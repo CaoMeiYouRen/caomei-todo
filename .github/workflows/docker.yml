@@ -56,7 +56,9 @@ jobs:
       - run: pnpm run lint:css:check
       - run: pnpm run typecheck
       - run: pnpm run build
-      - run: pnpm run test
+      - run: pnpm run test:smoke
+      - run: pnpm run test:unit
+      - run: pnpm run test:integration
       - run: pnpm run audit:docs:check
       - run: pnpm run docs:links:check
       - run: pnpm run deploy:check

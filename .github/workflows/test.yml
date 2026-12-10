@@ -1,4 +1,5 @@
 name: Test
+
 on:
   push:
   pull_request:
@@ -7,7 +8,109 @@ on:
 permissions:
   contents: read
 
+# PR 门禁分层：质量检查 / 单元 / 集成（含应用冒烟）/ e2e smoke 并行，
+# 完整 e2e 与多浏览器矩阵由 e2e-nightly.yml、慢检查由 regression-weekly.yml 承担。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  quality:
+    name: Quality (lint / types / docs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm run ai:check
+      - run: pnpm run audit:docs:check
+      - run: pnpm run docs:links:check
+      - run: pnpm run deploy:check
+      - run: pnpm run i18n:check
+      - run: pnpm run api:errors:check
+      - run: pnpm run lint:check
+      - run: pnpm run lint:css:check
+      - run: pnpm run lint:md:check
+      - run: pnpm run typecheck
+
+  unit:
+    name: Unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm run test:unit
+
+  integration:
+    name: Integration (build / smoke / http)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm run build
+      - name: Smoke (boot / health / login / restart)
+        run: pnpm run test:smoke
+      - name: Integration (real HTTP + disk SQLite)
+        run: pnpm run test:integration
+      - name: Upload integration logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-logs
+          path: |
+            artifacts/**
+            test-results/**
+          if-no-files-found: ignore
+
+  e2e-smoke:
+    name: E2E smoke (chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run test:e2e:smoke
+      - name: Upload e2e traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-smoke-traces
+          path: |
+            test-results/**
+            playwright-report/**
+          if-no-files-found: ignore
+
   sharing-e2e:
     name: Sharing E2E
     runs-on: ubuntu-latest
@@ -34,29 +137,3 @@ jobs:
             artifacts/ui/2026-12-09-i18n
             artifacts/ui/2026-12-10-a11y-zoom
           if-no-files-found: ignore
-
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-      - name: Setup Node.js@lts environment
-        uses: actions/setup-node@v7
-        with:
-          node-version: "lts/*"
-          cache: "pnpm"
-      - run: pnpm i --frozen-lockfile
-      - run: pnpm run ai:check
-      - run: pnpm run audit:docs:check
-      - run: pnpm run docs:links:check
-      - run: pnpm run deploy:check
-      - run: pnpm run i18n:check
-      - run: pnpm run lint:check
-      - run: pnpm run lint:css:check
-      - run: pnpm run lint:md:check
-      - run: pnpm run typecheck
-      - run: pnpm run build
-      - run: pnpm run test

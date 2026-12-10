@@ -16,7 +16,7 @@
 | M4 | 已归档（有边界） | 互操作 + 打磨 | [04 §7](../design/04-roadmap.md#7-m4-互操作与打磨) · [归档](./archive/todo-archive-phases-m4.md) |
 | M5 | 已归档（有边界；真机 / 多实例 / 外部通道 / 跨机器恢复遗留） | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) · [验收](../audits/2026-12-09-m5-acceptance.md) · [归档](./archive/todo-archive-phases-m5.md) |
 | M6 | 已闭环（12 / 12） | 对齐补完与本机收口 | [04 §9](../design/04-roadmap.md#9-m6-对齐补完与本机收口) · [验收](../audits/2026-12-10-m6-acceptance.md) · [归档](./archive/todo-archive-phases-m6.md) |
-| M7 | 进行中（2 / 16） | 质量、发布与回归收口 | [04 §10](../design/04-roadmap.md#10-m7-质量发布与回归收口) · [todo](./todo.md) |
+| M7 | 进行中（3 / 16） | 质量、发布与回归收口 | [04 §10](../design/04-roadmap.md#10-m7-质量发布与回归收口) · [todo](./todo.md) |
 
 ## 状态说明
 
