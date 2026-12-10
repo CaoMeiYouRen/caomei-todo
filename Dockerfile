@@ -41,11 +41,20 @@ ENV LIST_BACKGROUNDS_DIR=/data/list-backgrounds
 
 WORKDIR /app
 
-COPY --from=docker-minifier /app /app
+# 运行时以非 root 用户启动：最小权限原则，容器逃逸 / 应用漏洞时降低影响面。
+# UID / GID 固定为 1001，便于宿主机卷授权与后续迁移。
+RUN addgroup -g 1001 -S nodejs \
+    && adduser -S -D -H -u 1001 -G nodejs nodejs \
+    && mkdir -p /data/attachments /data/artifacts /data/list-backgrounds \
+    && chown -R nodejs:nodejs /data
+
+COPY --from=docker-minifier --chown=nodejs:nodejs /app /app
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+USER nodejs
 
 CMD ["node", ".output/server/index.mjs"]

@@ -37,7 +37,12 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
     done
 fi
 
-docker image inspect "$IMAGE" --format 'container user: {{if .Config.User}}{{.Config.User}}{{else}}root{{end}}'
+container_user="$(docker image inspect "$IMAGE" --format '{{if .Config.User}}{{.Config.User}}{{else}}root{{end}}')"
+echo "container user: ${container_user}"
+if [ "${container_user}" = "root" ] && [ "${SMOKE_ALLOW_ROOT:-0}" != "1" ]; then
+    echo "::error::镜像以 root 运行；确需回退请设置 SMOKE_ALLOW_ROOT=1"
+    exit 1
+fi
 
 start() {
     docker run -d --name "$CONTAINER" \
@@ -77,4 +82,6 @@ test "$(curl -fsS -o /dev/null -w '%{http_code}' "${BASE}/login")" = "200"
 docker restart "$CONTAINER" >/dev/null
 wait_health 30
 docker exec "$CONTAINER" test -s /data/smoke.sqlite
+# /data 归属非 root 用户，容器内应能继续写入（重启后迁移 / 附件目录可写）。
+docker exec "$CONTAINER" sh -c 'touch /data/.smoke-write && rm -f /data/.smoke-write'
 echo "镜像冒烟通过：health / login / 迁移文件 / 重启"

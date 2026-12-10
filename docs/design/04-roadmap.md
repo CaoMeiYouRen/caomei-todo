@@ -279,7 +279,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 10. M7 质量、发布与回归收口
 
-> 状态：进行中（10 / 16，2026-12-10 启动）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。
+> 状态：进行中（11 / 16，2026-12-10 启动）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。
 
 **目标**：把 CI / 发布链变成可信门禁，清理 M6 审计欠账，用 E1 复评定方向；不新增用户可见功能，平台扩展留到 E1 结论之后。
 
@@ -298,7 +298,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 | 编号 | 条目 | 验收要点 |
 | --- | --- | --- |
 | M7.1.1 | Docker 自动发布 | master（代码 / 构建相关路径）触发；质量门通过后才发布；amd64 + arm64 manifest 回读；手动触发保留；`v*` tag 自动发布受 GITHUB_TOKEN 限制，后续由 Release 单独接入（未列入当前阶段） |
-| M7.1.2 | 镜像冒烟 | 构建后按 digest 在原生 amd64 / arm64 启动容器：迁移、`/api/health` 200、登录页 200、重启；记录当前 root 姿态，非 root 作为 M7.2 安全 follow-up；失败不合并 latest |
+| M7.1.2 | 镜像冒烟 | 构建后按 digest 在原生 amd64 / arm64 启动容器：迁移、`/api/health` 200、登录页 200、重启；冒烟校验容器用户不是 root（2026-12-10 起由 M7.2.5 落地）；失败不合并 latest |
 | M7.1.3 | 测试分层门禁 | 新增 `test:unit` / `test:integration` / `test:e2e:smoke` / `test:visual` 口径；PR 必跑 unit + integration + Chromium e2e smoke；文档同步 |
 | M7.1.4 | 主 e2e 与视觉 CI | 主 e2e 19 条 Chromium 入 CI；视觉 + 200% 截图 artifacts；夜间多浏览器矩阵 |
 | M7.1.5 | 周回归 CI | 周五 cron + 手动；完整 e2e / visual / unit / integration / 文档 / i18n / 安全 / 镜像冒烟；失败保留证据并可追踪 |

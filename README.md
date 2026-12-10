@@ -156,6 +156,8 @@ docker compose up -d --build
 - 生产环境 MCP HTTP 必须走 HTTPS（localhost 例外）。
 - `cron` 服务每分钟调用 `/api/internal/tick`；也可运行 `pnpm reminder:soak` 做长时间巡检。
 - 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件；`pnpm db:backup -- <target>` 会同时记录清单（库、附件、列表背景）。
+- 镜像以非 root 用户（UID/GID 1001）运行。宿主机 `./data` 已存在时先授权：`sudo chown -R 1001:1001 ./data`。
+- 需要临时回退到 root 启动（如旧卷权限来不及迁移）：`docker run --user root ...` 或回退上一个镜像 tag；回退后注意尽快迁移卷权限。
 - 恢复用 `pnpm db:restore -- <backup> --to <目录> [--force]`：先校验备份完整性、表结构与计数，再全量校验每条附件 / 背景记录的路径边界，最后换入；换入失败会自动把旧目标移回原位。
 - 部署细节见[技术架构 §14](docs/design/02-architecture.md#14-部署)。
 
