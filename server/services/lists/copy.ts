@@ -172,6 +172,14 @@ export async function copyList(
 
     try {
         await dataSource.transaction(async (manager) => {
+            // 事务内复核上限：计数与写入在同一事务，避免「检查后被并发追加」越过 1000。
+            const inTx: Array<{ count: number }> = await manager.query(
+                'SELECT COUNT(*) AS count FROM tasks WHERE list_id = ? AND deleted_at IS NULL',
+                [sourceListId],
+            )
+            if (Number(inTx[0]?.count ?? 0) > COPY_TASK_LIMIT) {
+                copyLimitError()
+            }
             const sortOrder = await maxSortOrder(manager, userId)
             await manager.query(
                 `INSERT INTO lists (id, owner_id, group_id, name, color, icon, sort_order, sort_mode, background_key, version, created_at, updated_at, deleted_at)

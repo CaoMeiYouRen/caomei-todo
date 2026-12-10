@@ -7,9 +7,9 @@ import { createDataSource } from '../../../server/database'
 import { createList, createListGroup } from '../../../server/services/lists'
 import { copyList } from '../../../server/services/lists/copy'
 import { createListInvite, redeemListInvite } from '../../../server/services/lists/invites'
-import { uploadListBackground } from '../../../server/services/list-backgrounds'
+import { sweepOrphanBackgrounds, uploadListBackground } from '../../../server/services/list-backgrounds'
 import { createStep, createTask, updateTask } from '../../../server/services/tasks'
-import { createTag, listTags } from '../../../server/services/tags'
+import { createTag, ensureTag, listTags } from '../../../server/services/tags'
 import { firstOccurrence } from '../../../shared/recurrence'
 
 const PNG = Buffer.from([
@@ -288,6 +288,88 @@ describe('列表复制', () => {
         const presetOnly = await copyList(dataSource, 'owner', list.id, '仅预设副本', { dir })
         expect(presetOnly.list.backgroundKey).toBe('preset:aurora')
         expect((await readdir(dir)).length).toBe(presetBefore + 1)
+    })
+})
+
+describe('列表复制的失败注入与并发', () => {
+    it('事务中途失败时整体回滚，并删除已复制的背景文件', async () => {
+        const list = await createList(dataSource, 'owner', { name: '回滚源' })
+        await uploadListBackground(dataSource, 'owner', list.id, { buffer: PNG }, { dir })
+        const task = await createTask(dataSource, 'owner', list.id, { title: '带步骤任务' })
+        await createStep(dataSource, 'owner', task.id, { title: '步骤一' })
+        const filesBefore = (await readdir(dir)).length
+
+        // 注入失败：任何步骤写入都触发 ABORT，事务在中间点中断。
+        await dataSource.query(
+            'CREATE TRIGGER fail_step_insert BEFORE INSERT ON task_steps BEGIN SELECT RAISE(ABORT, \'injected\'); END',
+        )
+        try {
+            await expect(copyList(dataSource, 'owner', list.id, '回滚副本', { dir })).rejects.toThrow()
+        } finally {
+            await dataSource.query('DROP TRIGGER fail_step_insert')
+        }
+
+        const lists: Array<{ id: string }> = await dataSource.query('SELECT id FROM lists WHERE name = ?', ['回滚副本'])
+        expect(lists).toEqual([])
+        const copiedTasks: Array<{ id: string }> = await dataSource.query('SELECT id FROM tasks WHERE title = ? AND list_id != ?', ['带步骤任务', list.id])
+        expect(copiedTasks).toEqual([])
+        const logs: Array<{ seq: number }> = await dataSource.query(
+            'SELECT seq FROM change_log WHERE entity = ? AND entity_id NOT IN (SELECT id FROM lists)',
+            ['list'],
+        )
+        expect(logs).toEqual([])
+        // 事务外复制的文件必须回收，目录回到复制前的状态。
+        expect((await readdir(dir)).length).toBe(filesBefore)
+    })
+
+    it('并发创建同名标签时回退到已存在行而不是 500', async () => {
+        // 模拟另一请求在 SELECT 与 INSERT 之间抢先写入同名标签。
+        let injected = false
+        const racingManager = {
+            query: async (sql: string, params?: unknown[]) => {
+                if (!injected && sql.startsWith('INSERT INTO tags')) {
+                    injected = true
+                    await dataSource.query(
+                        'INSERT INTO tags (id, owner_id, name, color, deleted_at) VALUES (?, ?, ?, ?, NULL)',
+                        ['racing-tag', 'owner', '并发标签', '#111111'],
+                    )
+                }
+                return dataSource.query(sql, params as never)
+            },
+        } as unknown as DataSource
+
+        const tag = await ensureTag(racingManager, 'owner', '并发标签')
+        expect(tag.id).toBe('racing-tag')
+        expect(injected).toBe(true)
+    })
+
+    it('两个列表连续复制同名标签只产生一条标签', async () => {
+        const first = await createList(dataSource, 'owner', { name: '并发 A' })
+        const second = await createList(dataSource, 'owner', { name: '并发 B' })
+        for (const listId of [first.id, second.id]) {
+            const task = await createTask(dataSource, 'owner', listId, { title: '同名标签任务' })
+            const tag = await createTag(dataSource, 'owner', { name: '共享标签', color: '#222222' })
+            await dataSource.query('INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)', [task.id, tag.id])
+        }
+        // SQLite 单连接不支持嵌套事务，并发语义由上面的竞态用例覆盖；这里验证复用结果。
+        await copyList(dataSource, 'owner', first.id, '并发副本 A', { dir })
+        await copyList(dataSource, 'owner', second.id, '并发副本 B', { dir })
+        const tags = await listTags(dataSource, 'owner')
+        expect(tags.filter((tag) => tag.name === '共享标签')).toHaveLength(1)
+    })
+
+    it('复制中断留下的背景文件可被孤儿对账回收', async () => {
+        const list = await createList(dataSource, 'owner', { name: '崩溃源' })
+        const sourceKey = await uploadListBackground(dataSource, 'owner', list.id, { buffer: PNG }, { dir })
+        const copy = await copyList(dataSource, 'owner', list.id, '崩溃副本', { dir })
+        const copyKey = (copy.list.backgroundKey ?? '').replace('custom:', '')
+        // 模拟副本列表行丢失（崩溃 / 手工回滚），文件仍在磁盘上。
+        await dataSource.query('DELETE FROM lists WHERE id = ?', [copy.list.id])
+        const swept = await sweepOrphanBackgrounds(dataSource, { dir, now: new Date(Date.now() + 7_200_000) })
+        expect(swept.deleted).toBe(1)
+        const files = await readdir(dir)
+        expect(files).not.toContain(copyKey)
+        expect(files).toContain(sourceKey.replace('custom:', ''))
     })
 })
 
