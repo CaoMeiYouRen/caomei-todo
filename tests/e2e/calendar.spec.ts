@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { waitForHydration } from './hydration'
 
 /**
  * 种子数据：一个当天 10:00–11:00 的任务，返回 id 供清理。
@@ -22,12 +23,14 @@ test('日历事件点击与键盘跳转到详情', async ({ page }) => {
     const { listId, taskId } = await seedCalendarTask(page, suffix, keyword)
     try {
         await page.goto('/calendar')
+        await waitForHydration(page)
         const event = page.locator('.calendar-event').filter({ hasText: keyword })
         await expect(event).toBeVisible()
         await event.click()
         await page.waitForURL(new RegExp(`/tasks/${taskId}`), { timeout: 15_000 })
 
         await page.goto('/calendar')
+        await waitForHydration(page)
         const keyboardEvent = page.locator('.calendar-event').filter({ hasText: keyword })
         await keyboardEvent.focus()
         await page.keyboard.press('Enter')

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { waitForHydration } from './hydration'
 
 interface TaskResponse {
     id: string
@@ -25,6 +26,7 @@ test('重复任务完成后推进并可跳过本次', async ({ page }) => {
 
         const width = page.viewportSize()?.width ?? 0
         await page.goto(`/lists/${listId}`)
+        await waitForHydration(page)
         await page.locator('.task-item__main').click()
         if (width < 1024) {
             await page.waitForURL(/\/tasks\//)

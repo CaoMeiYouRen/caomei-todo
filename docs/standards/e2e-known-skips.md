@@ -1,6 +1,6 @@
 # E2E 与视觉的 CI 归属与已知跳过清单
 
-> 版本：v1.1 │ 日期：2026-12-11
+> 版本：v1.2 │ 日期：2026-12-11
 > 分层口径见 [测试规范](./testing.md)；本文只登记 e2e / 视觉在 CI 的归属与当前已知跳过项。
 
 ## 1. CI 归属
@@ -52,3 +52,10 @@
 | `sort.spec.ts:8` | 「顶部添加」默认开启，新任务插到最前 | 用例显式关闭 `addToTop` 并按追加顺序断言 |
 
 新增 e2e 用例时请沿用这些写法：按 region / 精确名称定位，避免依赖默认偏好。
+
+## 5. SSR hydration 与交互时机
+
+- `page.goto()` 返回时 DOM 已可查询，但 Vue 事件监听要等 hydration 完成才挂载；此时点击 / 回车会被静默丢弃，表现为「元素可见但不响应」。
+- `tests/e2e/hydration.ts` 的 `waitForHydration(page)` 通过 `window.useNuxtApp().isHydrating === false` 等待就绪；goto 后立刻交互的用例应在导航后调用它。
+- 该信号覆盖根与布局两层 Suspense 解析后的初始子树；`ClientOnly` 内容晚一个 tick，依赖其交互时需另等元素就绪（当前项目未使用 `ClientOnly`）。
+- 典型症状：`waitForURL` 超时且 trace 显示页面仍停在原路由，或点击后详情面板不出现；先在导航后补 hydration 等待，再怀疑业务逻辑。
