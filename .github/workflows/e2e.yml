@@ -42,7 +42,7 @@ concurrency:
 
 env:
   # 夜间多浏览器矩阵只跑关键路径；清单与 skip 说明见
-  # docs/audits/2026-12-10-e2e-known-skips.md
+  # docs/standards/e2e-known-skips.md
   # 共享 runner 的滚动 p95 比本机慢约 1.6 倍，基准预算按环境放宽；本机默认 120ms。
   E2E_PERF_P95_BUDGET_MS: "300"
   E2E_NIGHTLY_SPECS: >-
@@ -145,7 +145,10 @@ jobs:
           node-version: "lts/*"
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      # auth setup 项目固定用 Chromium 登录并保存会话；firefox / webkit 腿也必须装 chromium。
+      - run: pnpm exec playwright install --with-deps chromium ${{ matrix.browser }}
+      - name: Install CJK fonts (layout parity with baselines)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: Key paths on ${{ matrix.project }}
         run: pnpm exec playwright test ${{ env.E2E_NIGHTLY_SPECS }} --config playwright.e2e.config.ts --project=${{ matrix.project }}
       - name: Upload traces and report

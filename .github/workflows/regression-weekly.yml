@@ -59,6 +59,9 @@ jobs:
     name: E2E full (chromium)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # 与 e2e.yml 共用同一预算口径；共享 runner 的滚动 p95 比本机慢约 1.6 倍。
+      E2E_PERF_P95_BUDGET_MS: "300"
     steps:
       - uses: actions/checkout@v7
       - name: Setup pnpm
@@ -70,7 +73,10 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:e2e -- --project=chromium
+      - name: Install CJK fonts (layout parity with e2e / visual)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      # 与 e2e.yml 的 chromium job 保持一致：不要用 `pnpm run ... --`，pnpm 会把 `--` 传给 Playwright，项目过滤失效并跑满四个项目。
+      - run: pnpm exec playwright test --config playwright.e2e.config.ts --project=chromium
       - name: Upload traces and report
         if: always()
         uses: actions/upload-artifact@v7
@@ -97,6 +103,8 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Install CJK fonts (baselines are rendered with Noto Sans CJK)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - run: pnpm run test:visual
       - name: Upload visual diffs
         if: always()

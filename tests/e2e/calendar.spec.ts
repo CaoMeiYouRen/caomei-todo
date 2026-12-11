@@ -75,6 +75,8 @@ test('周开始偏好影响周标题与月网格', async ({ page }) => {
 })
 
 test('设置页切换周开始后日历立即生效', async ({ page }) => {
+    const narrow = (page.viewportSize()?.width ?? 0) < 1024
+
     await page.request.put('/api/settings/preferences', { data: { weekStartsOn: 'monday' } })
     try {
         await page.goto('/settings')
@@ -86,7 +88,13 @@ test('设置页切换周开始后日历立即生效', async ({ page }) => {
             page.locator('[role="listbox"]:visible').getByRole('option', { name: '周日' }).click(),
         ])
 
-        await page.locator('.app-sidebar').getByRole('link', { name: '日历', exact: true }).click()
+        // 窄屏隐藏桌面侧栏，日历入口在抽屉里；两条路径都保持 SPA 点击。
+        if (narrow) {
+            await page.getByRole('button', { name: '打开导航' }).click()
+            await page.getByRole('dialog').getByRole('link', { name: '日历', exact: true }).click()
+        } else {
+            await page.locator('.app-sidebar').getByRole('link', { name: '日历', exact: true }).click()
+        }
         await page.waitForURL(/\/calendar/)
         await expect(page.locator('.week-day__weekday').first()).toHaveText('周日')
     } finally {
