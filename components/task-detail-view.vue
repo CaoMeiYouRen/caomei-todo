@@ -498,10 +498,12 @@
             </div>
         </template>
 
+        <!-- 任务详情抽屉内容层为 1001：弹窗需抬到 1003/1002，避免遮罩被抽屉压住 -->
         <CaomeiDialog
             v-if="!isReadonly"
             :open="customRepeatOpen"
             :title="t('tasks.customRepeat')"
+            :z-index="1003"
             size="sm"
             @update:open="customRepeatOpen = $event"
         >
@@ -539,6 +541,7 @@
             v-if="!isReadonly"
             :open="deleteOpen"
             :title="t('tasks.deleteTask')"
+            :z-index="1003"
             size="sm"
             @update:open="deleteOpen = $event"
         >

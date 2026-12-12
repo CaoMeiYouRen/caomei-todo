@@ -1,7 +1,9 @@
 <template>
+    <!-- 也用于移动端导航抽屉（内容层 1001）：显式抬到 1003/1002 -->
     <CaomeiDialog
         :open="open"
         :title="list ? t('lists.editTitle') : t('lists.newTitle')"
+        :z-index="1003"
         size="sm"
         @update:open="close"
     >
