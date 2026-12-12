@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { waitForHydration } from './hydration'
 
 test('键盘主路径与减少动效', async ({ page }) => {
     const suffix = Date.now().toString(36)
@@ -20,6 +21,7 @@ test('键盘主路径与减少动效', async ({ page }) => {
 
         await page.setViewportSize({ width: 1440, height: 900 })
         await page.goto(`/lists/${listId}`)
+        await waitForHydration(page)
 
         const input = page.getByLabel('新任务标题')
         await input.focus()
