@@ -49,7 +49,7 @@
 | 层 | 选型 | 说明 |
 | --- | --- | --- |
 | 前端框架 | Nuxt 4 + Vue 3 + TypeScript（strict） | 与现有项目一致 |
-| 组件库 | caomei-ui `^1.6.0`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.6.0 已含移动组件、手势与列表、虚拟列表、安全区、触摸密度与主题能力，见 [评估](06-caomei-ui-reevaluation.md) |
+| 组件库 | caomei-ui `^1.7.0`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.7.0 继承 1.6.0 的移动组件、手势、虚拟列表、安全区、触摸密度与主题能力，并新增模态实例级 `zIndex`，见 [评估](06-caomei-ui-reevaluation.md) |
 | 样式 | SCSS + BEM，CSS 变量；caomei-ui token | 不使用 Tailwind / UnoCSS；列表主题用列表级变量，不改全局语义色 |
 | 状态 | Pinia | 视图状态；持久数据以 IndexedDB 为准 |
 | PWA | `@vite-pwa/nuxt` | manifest `display: standalone` |
@@ -837,6 +837,8 @@ packages/
 ### 11.5 caomei-ui 1.6.0 能力对照
 
 > 1.6.0 已交付 102 个公开组件，移动组件、手势、列表与虚拟列表均已具备，原"移动缺口表"作废。详细评估见 [06](06-caomei-ui-reevaluation.md)。
+>
+> 2026-12-12 已升级到 1.7.0：新增 PageHeader / NotificationPanel / LanguageSwitcher、`Image` 预览缩放与旋转工具条、模态实例级 `zIndex` 等；本项目本轮只采用实例级 `zIndex` 修复抽屉内弹窗层级，其余能力待评估。
 
 | 需求 | 1.6.0 现状 | 本项目处置 |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v2.5 │ 日期：2026-12-09 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v2.7 │ 日期：2026-12-12 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -334,6 +334,7 @@
 | 29 | To Do 的附件限制未知 | 1.49 更新说明写单任务 25MB，当时仅个人清单 | 本项目本地附件另定上限；迁移时按实际下载 | 中 |
 | 30 | caomei-ui 1.5.0 已提供 SwipeAction / DragSort / SearchBar / List / NoticeBar / PullRefresh / InfiniteScroll / VirtualList | 不成立：1.5.0 为 91 个组件，不含上述 8 个；它们随 1.6.0（2026-12-05）发布；1.5.0 也只有 10 种语言 | 上一版评估提前计入了 1.6.0 开发期能力；依赖面与文档按 1.6.0 落位 | 高 |
 | 31 | 控件边框可以用 `--caomei-color-border` | 该 token 对白底 1.24:1、暗色 1.38:1，只适合装饰分隔线；控件边界用 `--caomei-color-control-border`（3.41 / 3.49:1） | 写入 [07 §6.4](07-microsoft-todo-parity.md#64-色彩语义) 与 [08](08-ui-design-audit.md) | 高 |
+| 32 | caomei-ui 1.6.0 | **1.7.0**（npm 实测，2026-12-12 发布） | 依赖面收敛为 `^1.7.0`；采用模态实例级 `zIndex` 修复抽屉内弹窗层级；完整视觉基线未漂移 | 高 |
 
 ## 4. 参考实现与许可
 
@@ -383,3 +384,4 @@
 | 2026-12-09 | v2.4 | 新增 ADR-034 回收站保留期清理 |
 | 2026-12-09 | v2.5 | 新增 ADR-035 国际化方案 |
 | 2026-12-09 | v2.6 | 新增 ADR-036 列表背景存储与备份语义 |
+| 2026-12-12 | v2.7 | caomei-ui 升级到 1.7.0；采用实例级 `zIndex` 修复抽屉内弹窗层级；完整视觉基线复核通过 |

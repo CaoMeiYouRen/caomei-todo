@@ -43,7 +43,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 **范围**
 
-- Nuxt 4 + TypeScript strict + caomei-ui `^1.6.0` Nuxt 模块 + Pinia + Zod。
+- Nuxt 4 + TypeScript strict + caomei-ui `^1.7.0` Nuxt 模块 + Pinia + Zod。
 - 主题基线：亮 / 暗 / 跟随系统、`data-density="touch"`、安全区 token、主题预设或品牌 token。
 - TypeORM + SQLite（WAL）初始化；一期不接 Postgres / MySQL，`DATABASE_URL` 只接受 `sqlite://`。
 - 本地账号：首用户创建命令、登录、退出、会话；关闭公开注册。
