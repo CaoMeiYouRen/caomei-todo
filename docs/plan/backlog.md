@@ -12,7 +12,7 @@
 | B09 | ActionSheet 多档高度 | 2 | 1 | 暂缓 | 当前固定 `min(90dvh, 420px)`；用 Drawer 自定义 | 待决策 |
 | B10 | 全屏 Dialog | 2 | 1 | 暂缓 | caomei-ui 仍由使用方实现；移动端优先页面 / Drawer | 待决策 |
 | B13 | en-US 文案与长文案回归 | 3 | 2 | 计划 | 一期 zh / en；M5 同步，M0 先保证不溢出 | 待决策 |
-| B14 | caomei-ui 小版本升级窗口 | 3 | 2 | 计划 | 1.x 迭代快；每次读 release notes 并重采基线 | 待决策 |
+
 | B15 | SQLite 跨机器备份 / 恢复演练 | 4 | 2 | 计划 | 架构约束：必须 `.backup` / `VACUUM INTO`；本机恢复 CLI 由 M6.3.1 承接，跨机器演练仍待环境 | 待决策 |
 | B16 | CalDAV VTODO | 2 | 1 | 暂缓 | 2026-12-07 用户裁定 M4 本轮不做；保留候选，重启需另立门槛 | 待决策 |
 | B17 | M2 遗留：72 小时提醒 soak 与部署观测 | 4 | 2 | 计划 | M2 G-M2-1；需要可长期运行实例与 `CRON_SECRET` | 待决策 |
@@ -28,6 +28,7 @@
 | B36 | E2E 工作流漂移机检 | 3 | 2 | 计划 | 周回归与 `e2e.yml` 重复手抄浏览器安装 / 字体 / 性能预算，已连续两轮漂移（run 48779416935、48612372056）；建议脚本校验 `pnpm exec` + 单项目过滤 + CJK 字体 + 预算 env，并覆盖 `test.yml` e2e-smoke 的字体缺口 | 待决策 |
 | B37 | E2E hydration 等待推广 | 3 | 2 | 计划 | 59 处 `goto`、约十余处首发即交互；判据：完整文档加载 + 首个动作依赖客户端监听 / `onMounted` 状态 + 无同步屏障。建议升级为 `gotoHydrated` 或 fixture 后分批迁移，不全库无脑套用 | 待决策 |
 
+> B14 已于 2026-12-12 完成 caomei-ui 1.7.0 升级；完整视觉基线 5/5 通过，见 [审计摘要](../audits/2026-12-12-ui-caomei-ui-1.7.md)。
 > B01 / B20 / B32–B35 已上收至 [M7 待办](./todo.md)，不在本文件复写。
 > B12（MCP server）已随 M3 归档，正文见 [M3 归档](./archive/todo-archive-phases-m3.md)。
 > B28 / B29 / B30 / B31 已随 M6 收口，正文见 [M6 归档](./archive/todo-archive-phases-m6.md)。
