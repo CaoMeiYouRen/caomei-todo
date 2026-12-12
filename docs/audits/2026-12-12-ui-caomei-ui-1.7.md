@@ -9,6 +9,7 @@
 - 定向浏览器回归 5/5 通过；完整视觉基线 5/5 通过，基线文件未改动。
 - 修复 1 个 warning：任务详情抽屉 / 移动端导航抽屉内再开弹窗时，弹窗遮罩落在抽屉内容层之下，父级抽屉不会被压暗。
 - `pnpm typecheck`、`pnpm lint:check`、`pnpm test` 通过。
+- `AGENTS.md` 的组件库约束使用 `caomei-ui 1.x`，不绑定具体小版本；当前架构 / 路线图记录 1.7.0。
 
 ## 2. audit-depth 与覆盖矩阵
 
@@ -46,7 +47,6 @@
 
 - 未覆盖 en-US 长文案、200% 缩放、Firefox / WebKit 与真机；本轮只做 Chromium。
 - 应用内图片预览仍是 `CaomeiDialog + <img>`，未采用 1.7.0 `CaomeiImage` 的缩放 / 旋转工具条；如需要该能力另立需求。
-- `AGENTS.md` 仍写 `caomei-ui ^1.6.0`，改动需单独授权；本次已同步架构 / 路线图 / 决策事实条目，历史评估文档保留 1.6.0。
 - 嵌套弹窗的回归目前由 `.tmp/ui-check/regression.e2e.ts` 临时脚本覆盖，未纳入 `tests/e2e`；建议后续补一条持久化用例。
 
 ## 6. 证据路径

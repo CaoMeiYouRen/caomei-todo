@@ -18,7 +18,7 @@
 
 ## 2. 项目判据
 
-- 组件库：`caomei-ui ^1.7.0`；禁止 PrimeVue / Vant / Element Plus；禁止 Tailwind / UnoCSS。
+- 组件库：`caomei-ui 1.x`；禁止 PrimeVue / Vant / Element Plus；禁止 Tailwind / UnoCSS。
 - 视口：320 / 390 / 768 / 1024 / 1440；关键页面另查 1920 与 200% 缩放。
 - 主题：light / dark；另查 `data-density="touch"` 与安全区。
 - 语言：zh-CN / en-US；英文长文案下 Tabbar、侧栏、列表名、详情标题不得截断。

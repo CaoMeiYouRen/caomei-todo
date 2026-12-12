@@ -23,7 +23,7 @@
 ## 2. 技术栈约束
 
 - Nuxt 4 + Vue 3 + TypeScript strict；禁止 `any` 逃逸。
-- 组件库只用 `caomei-ui ^1.6.0`；**不引入 PrimeVue / Vant / Element Plus**。
+- 组件库只用 `caomei-ui 1.x`；**不引入 PrimeVue / Vant / Element Plus**。
 - 样式用 SCSS + BEM / CSS 变量；**不使用 Tailwind / UnoCSS**。
 - 状态用 Pinia；持久化以 IndexedDB（Dexie）为准。
 - 校验用 Zod；API 入参与 MCP 入参共用 schema。
@@ -61,7 +61,7 @@
 
 ## 4. 移动端与 caomei-ui
 
-- caomei-ui 1.6.0 已提供 ActionSheet / Cell / List / Tabbar / NavBar / SearchBar / Picker / SwipeAction / PullRefresh / InfiniteScroll / DragSort / VirtualList / PinchZoom / Collapsible / Combobox、安全区与触摸密度；移动壳在应用层组装，不复制组件。
+- caomei-ui 1.x 已提供 ActionSheet / Cell / List / Tabbar / NavBar / SearchBar / Picker / SwipeAction / PullRefresh / InfiniteScroll / DragSort / VirtualList / PinchZoom / Collapsible / Combobox、安全区与触摸密度；移动壳在应用层组装，不复制组件。
 - 通用虚拟列表已由 `VirtualList` 提供；剩余缺口是日历事件视图、分组虚拟列表 + 拖拽、全屏 Dialog、ActionSheet 多档高度，先在应用层用现有原语组合。
 - 判定"移动端刚需组件"的三条标准（全部满足才提上游）：
   1. 桌面形态在触屏上明显不可用；
