@@ -122,6 +122,8 @@ pnpm check          # 以上串联
 
 ## 🐳 部署
 
+> 完整步骤、环境变量表、反向代理、备份与升级见 [部署指南](docs/guides/deployment.md)。下面只保留最短路径。
+
 每次发布同时推送到三个 registry，tag 为 `latest`、`YYYY-MM-DD` 与 `sha-<短提交>`：
 
 | Registry | 镜像 |
@@ -130,36 +132,48 @@ pnpm check          # 以上串联
 | GitHub Container Registry | `ghcr.io/caomeiyouren/caomei-todo` |
 | 阿里云 ACR | `registry.cn-hangzhou.aliyuncs.com/caomeiyouren/caomei-todo` |
 
+镜像以非 root 用户（UID/GID 1001）运行。首次 `docker run` 前先准备数据目录并授权：
+
+```bash
+mkdir -p data
+sudo chown -R 1001:1001 data
+```
+
 ```bash
 docker pull caomeiyouren/caomei-todo:latest
 docker run -d --name caomei-todo \
   --restart always \
   -p 3000:3000 \
   -v "$PWD/data:/data" \
+  -e APP_URL="https://todo.example.com" \
   -e SESSION_SECRET="<至少 32 字符>" \
   -e CRON_SECRET="<至少 16 字符>" \
+  -e MCP_TOKEN_PEPPER="<至少 32 字符>" \
+  -e MARKDOWN_MIRROR_PATH=/data/tasks.md \
   caomeiyouren/caomei-todo:latest
 ```
 
 生产环境建议钉具体 tag（`sha-<短提交>` 或日期）而不是 `latest`，便于回滚。
 
-也可以本地构建，Compose 会构建 `Dockerfile` 并挂载 `./data`：
+也可以本地构建。Compose 会构建 `Dockerfile`、挂载 `./data`，并通过 `env_file` 把 `.env` 注入容器：
 
 ```bash
+cp .env.example .env   # 首次部署；至少设置 APP_URL / SESSION_SECRET / CRON_SECRET
 docker compose up -d --build
 ```
 
 - 默认监听 `3000`；SQLite 数据落 `/data`，Compose 挂载 `./data`。
-- 生产环境必须设置 `SESSION_SECRET` 与 `CRON_SECRET`，并通过反向代理启用 HTTPS。
+- `APP_URL` 必须是对外 HTTPS origin，且与浏览器地址栏一致；Compose `environment` 会覆盖 `.env` 中的同名开发值。
+- 生产环境必须设置 `APP_URL`、`SESSION_SECRET` 与 `CRON_SECRET`，并通过反向代理启用 HTTPS。
+- 空库首次注册始终允许；打开 `/register` 创建首用户后，`ALLOW_REGISTRATION=false` 会关闭后续注册。镜像内没有 `pnpm user:create`。
 - Web Push 需要 `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`；外部通道配置需要 `ENCRYPTION_KEY`。
 - MCP / AI 需要 `MCP_TOKEN_PEPPER`（至少 32 字符）；`MCP_HTTP_BASE` 缺省用 `APP_URL`；模型单价可用 `AI_PRICING_JSON` 覆盖。
 - 生产环境 MCP HTTP 必须走 HTTPS（localhost 例外）。
-- `cron` 服务每分钟调用 `/api/internal/tick`；也可运行 `pnpm reminder:soak` 做长时间巡检。
-- 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件；`pnpm db:backup -- <target>` 会同时记录清单（库、附件、列表背景）。
-- 镜像以非 root 用户（UID/GID 1001）运行。宿主机 `./data` 已存在时先授权：`sudo chown -R 1001:1001 ./data`。
+- `cron` 服务每分钟调用 `/api/internal/tick`；没有 cron 时提醒、清理、共享通知和 Markdown 镜像都会停。
+- 备份使用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷 WAL 数据库文件；运行时镜像内没有 `pnpm db:backup`，请用宿主机 `sqlite3` 或从源码仓库执行。`pnpm db:backup -- <target>` 会同时记录清单（库、附件、列表背景）。
 - 需要临时回退到 root 启动（如旧卷权限来不及迁移）：`docker run --user root ...` 或回退上一个镜像 tag；回退后注意尽快迁移卷权限。
 - 恢复用 `pnpm db:restore -- <backup> --to <目录> [--force]`：先校验备份完整性、表结构与计数，再全量校验每条附件 / 背景记录的路径边界，最后换入；换入失败会自动把旧目标移回原位。
-- 部署细节见[技术架构 §14](docs/design/02-architecture.md#14-部署)。
+- 部署细节见[部署指南](docs/guides/deployment.md)与[技术架构 §14](docs/design/02-architecture.md#14-部署)。
 
 ## 📚 文档
 
@@ -175,6 +189,7 @@ docker compose up -d --build
 | [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
 | [To Do 对标](docs/design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
 | [UI 设计审计](docs/design/08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
+| [部署指南](docs/guides/deployment.md) | Docker Compose、环境变量、反向代理、备份、升级与排障 |
 | [规范索引](docs/standards/index.md) | 协作、开发、测试、Git、安全、审计、规划规范 |
 | [规划索引](docs/plan/roadmap.md) | 阶段状态、当前待办与 Backlog |
 

@@ -1,6 +1,6 @@
 # 真实环境验收 runbook
 
-> 版本：v1.0 │ 日期：2026-12-10
+> 版本：v1.1 │ 日期：2026-12-14
 > 覆盖 [Backlog](../plan/backlog.md) 中需要真实设备 / 外部服务 / 跨机器才能闭环的条目：B03、B15、B17、B18、B19、B25、B27。
 > 本文只准备可复跑步骤与判定标准，**不代替实际执行**；结果证据按 [验收证据模板](./acceptance-evidence-template.md) 归档。
 
@@ -8,7 +8,7 @@
 
 | 项 | 要求 |
 | --- | --- |
-| 部署实例 | 生产构建（`pnpm build`）+ 非 root 容器，`/data` 卷可写；`SESSION_SECRET` / `CRON_SECRET` / `MCP_TOKEN_PEPPER` 已设置 |
+| 部署实例 | 生产构建（`pnpm build`）+ 非 root 容器，`/data` 卷可写；`APP_URL` / `SESSION_SECRET` / `CRON_SECRET` / `MCP_TOKEN_PEPPER` 已设置 |
 | 账号 | 一个 owner 账号；需要共享 / 权限场景时再准备 viewer / editor 各一个 |
 | 时间基准 | 记录本机与服务器时区（`date -Iseconds`、`TZ`），后续时间相关断言都以服务器时区换算 |
 | 证据 | 截图命名、日志截取、计数快照，遵循 [验收证据模板](./acceptance-evidence-template.md) |
@@ -173,6 +173,7 @@
 
 ## 9. 相关文档
 
+- [部署指南](./deployment.md)：部署、环境变量、反向代理、备份与升级。
 - [Backlog](../plan/backlog.md)：条目来源与优先级。
 - [验收证据模板](./acceptance-evidence-template.md)：命名与归档结构。
 - [审计规范](../standards/audit.md)：结论与 finding 口径。
