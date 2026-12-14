@@ -36,6 +36,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 ENV DATABASE_URL=sqlite:///data/caomei-todo.sqlite
 ENV ATTACHMENTS_DIR=/data/attachments
+ENV AVATARS_DIR=/data/attachments/avatars
 ENV ARTIFACTS_DIR=/data/artifacts
 ENV LIST_BACKGROUNDS_DIR=/data/list-backgrounds
 
@@ -45,7 +46,7 @@ WORKDIR /app
 # UID / GID 固定为 1001，便于宿主机卷授权与后续迁移。
 RUN addgroup -g 1001 -S nodejs \
     && adduser -S -D -H -u 1001 -G nodejs nodejs \
-    && mkdir -p /data/attachments /data/artifacts /data/list-backgrounds \
+    && mkdir -p /data/attachments /data/attachments/avatars /data/artifacts /data/list-backgrounds \
     && chown -R nodejs:nodejs /data
 
 COPY --from=docker-minifier --chown=nodejs:nodejs /app /app

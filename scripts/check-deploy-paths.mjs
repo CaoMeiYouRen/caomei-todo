@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const REQUIRED = [
     { key: 'ATTACHMENTS_DIR', value: '/data/attachments' },
+    { key: 'AVATARS_DIR', value: '/data/attachments/avatars' },
     { key: 'ARTIFACTS_DIR', value: '/data/artifacts' },
     { key: 'LIST_BACKGROUNDS_DIR', value: '/data/list-backgrounds' },
 ]
@@ -63,7 +64,7 @@ function main() {
         process.exitCode = 1
         return
     }
-    console.info('部署路径校验通过：附件与证据目录固定到 /data')
+    console.info('部署路径校验通过：附件、头像与证据目录固定到 /data')
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
