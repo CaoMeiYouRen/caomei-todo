@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataSource } from '../../../server/database'
 import { occurrencesBetween } from '../../../shared/recurrence'
 import { buildReminderFireCandidates, materializeRemindersForTask, type ReminderRow, type ReminderTaskRow } from '../../../server/services/reminders/materialize'
@@ -187,7 +187,14 @@ describe('S07 每周重复 + 本次完成', () => {
         ) as Array<{ occurrence_at: string, state: string }>
         expect(before[0]).toEqual({ occurrence_at: '2026-12-07T01:00:00.000Z', state: 'pending' })
 
-        await updateTask(dataSource, 'user-1', 'task-1', { status: 'done' })
+        // 固定系统时间：updateTask 内部按真实时钟预生成提醒，真实日期越过 12-14 后窗口判定会漂移。
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date('2026-12-06T00:00:00.000Z'))
+        try {
+            await updateTask(dataSource, 'user-1', 'task-1', { status: 'done' })
+        } finally {
+            vi.useRealTimers()
+        }
         const taskRows = await dataSource.query(
             'SELECT status, due_at, next_occurrence_at, rrule FROM tasks WHERE id = ?',
             ['task-1'],
