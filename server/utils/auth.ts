@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { getEnv } from '../../shared/validation/env'
+import { profileNameSchema } from '../../shared/validation/profile'
 import { resolveSqlitePath } from '../database'
 import { uuidv7 } from './id'
 
@@ -76,6 +77,20 @@ export const auth = betterAuth({
                         })
                     }
                     return { data: user }
+                },
+            },
+            update: {
+                before: async (user) => {
+                    if (typeof user.name === 'string') {
+                        const parsed = profileNameSchema.safeParse(user.name)
+                        if (!parsed.success) {
+                            throw APIError.from('BAD_REQUEST', {
+                                message: parsed.error.issues[0]?.message ?? '昵称无效',
+                                code: 'INVALID_NAME',
+                            })
+                        }
+                        return { data: { ...user, name: parsed.data } }
+                    }
                 },
             },
         },
