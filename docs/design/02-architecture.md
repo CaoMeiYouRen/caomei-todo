@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.11 │ 日期：2026-12-08 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.12 │ 日期：2026-12-14 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -903,9 +903,11 @@ packages/
 
 ## 14. 部署
 
+> 可执行步骤、环境变量表、反向代理、备份与升级见[部署指南](../guides/deployment.md)；本节只保留架构约束。
+
 ### 14.1 镜像
 
-- 多阶段构建：`node:24-bookworm-slim` + pnpm；构建产物 `.output`。
+- 多阶段构建：`caomeiyouren/alpine-nodejs` 构建 + `caomeiyouren/alpine-nodejs-minimize` 运行；构建产物 `.output`。基础镜像当前使用 `latest` tag，生产构建建议按 digest 固定。
 - 一期必须保留 better-sqlite3 原生依赖；若镜像裁剪导致无法加载，先修镜像（预编译、保留原生模块），不能靠切数据库绕过——一期没有 Postgres / MySQL 实现。
 - 非 root 用户运行；`/data` 可写；附件、列表背景与原始证据目录必须位于 `/data` 挂载卷内（`ATTACHMENTS_DIR` / `LIST_BACKGROUNDS_DIR` / `ARTIFACTS_DIR`）；健康检查 `GET /api/health`。
 
@@ -918,17 +920,22 @@ packages/
 
 ```yaml
 services:
-  app:
+  server:
     image: caomeiyouren/caomei-todo:latest
+    # .env 同时用于 compose 插值与容器环境注入；environment 中的固定值优先
+    env_file:
+      - .env
     environment:
-      NUXT_PUBLIC_SITE_URL: https://todo.example.com
+      APP_URL: https://todo.example.com
       DATABASE_URL: sqlite:///data/caomei-todo.sqlite
       SESSION_SECRET: ${SESSION_SECRET}
       CRON_SECRET: ${CRON_SECRET}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
       VAPID_SUBJECT: mailto:me@example.com
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      # ENCRYPTION_KEY / MCP_TOKEN_PEPPER 等可选密钥由 env_file 注入；
+      # 未使用时不要写成空字符串，否则会触发 min 长度校验失败。
       MARKDOWN_MIRROR_PATH: /data/tasks.md
       ATTACHMENTS_DIR: /data/attachments
       LIST_BACKGROUNDS_DIR: /data/list-backgrounds
@@ -948,16 +955,16 @@ services:
     command: >
       while true; do
         curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET"
-        http://app:3000/api/internal/tick || true;
+        http://server:3000/api/internal/tick || true;
         sleep 60;
       done
 ```
 
 ### 14.3 升级
 
-1. 自动备份。
+1. 手动备份数据库、附件、列表背景与 agent 产出物（当前没有内置自动备份，见[部署指南 §6](../guides/deployment.md#6-备份与恢复)）。
 2. 拉新镜像。
-3. 启动时执行 TypeORM migration（失败则回滚到旧镜像）。
+3. 启动时执行 TypeORM migration；失败则手动回滚镜像并恢复备份。
 4. 冒烟：健康检查、登录、创建任务、提醒测试。
 5. 若迁移不可逆，保留旧数据卷快照。
 
