@@ -347,17 +347,26 @@
 
         <section class="settings-card" :aria-label="t('settings.account')">
             <h2>{{ t('settings.account') }}</h2>
-            <dl class="settings-meta">
-                <div>
-                    <dt>{{ t('settings.email') }}</dt>
-                    <dd>{{ user?.email ?? t('settings.notLoggedIn') }}</dd>
+            <div class="settings-profile">
+                <UserAvatar
+                    :image="user?.image"
+                    :name="user?.name"
+                    :email="user?.email"
+                    size="lg"
+                />
+                <div class="settings-profile__text">
+                    <p class="settings-profile__name">
+                        {{ user?.name ?? '—' }}
+                    </p>
+                    <p class="settings-profile__email">
+                        {{ user?.email ?? t('settings.notLoggedIn') }}
+                    </p>
                 </div>
-                <div>
-                    <dt>{{ t('settings.name') }}</dt>
-                    <dd>{{ user?.name ?? '—' }}</dd>
-                </div>
-            </dl>
+            </div>
             <div class="settings-actions">
+                <NuxtLink to="/profile" class="settings-link">
+                    {{ t('settings.openProfile') }}
+                </NuxtLink>
                 <CaomeiButton
                     variant="ghost"
                     tone="danger"
@@ -852,6 +861,35 @@ async function importJson(): Promise<void> {
 
 .settings-hint {
     margin: 0;
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
+}
+
+.settings-profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.settings-profile__text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.settings-profile__name,
+.settings-profile__email {
+    overflow-wrap: anywhere;
+}
+
+.settings-profile .settings-profile__name {
+    color: var(--caomei-color-text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.settings-profile .settings-profile__email {
     color: var(--caomei-color-text-muted);
     font-size: 13px;
 }

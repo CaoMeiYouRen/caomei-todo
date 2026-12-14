@@ -25,7 +25,7 @@
                 <NuxtLink
                     to="/settings"
                     class="sidebar-settings"
-                    :class="{'sidebar-settings--active': route.path.startsWith('/settings')}"
+                    :class="{'sidebar-settings--active': route.path.startsWith('/settings') || route.path.startsWith('/profile')}"
                 >
                     <span aria-hidden="true">⚙</span>
                     <span>{{ t('nav.settings') }}</span>
@@ -142,7 +142,7 @@
                 <NuxtLink
                     to="/settings"
                     class="sidebar-settings"
-                    :class="{'sidebar-settings--active': route.path.startsWith('/settings')}"
+                    :class="{'sidebar-settings--active': route.path.startsWith('/settings') || route.path.startsWith('/profile')}"
                     @click="drawerOpen = false"
                 >
                     <span aria-hidden="true">⚙</span>
@@ -293,6 +293,9 @@ const activeTab = computed(() => {
     }
     if (route.path.startsWith('/smart/') || route.path.startsWith('/trash')) {
         return ''
+    }
+    if (route.path.startsWith('/profile')) {
+        return '/settings'
     }
     return ['/', '/lists', '/search', '/settings'].includes(route.path) ? route.path : '/'
 })
