@@ -1,6 +1,6 @@
 # caomei-todo 需求与验收
 
-> 版本：v1.5 │ 日期：2026-12-06 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [里程碑](04-roadmap.md) · [迁移调研](05-migration-microsoft-todo.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.6 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [里程碑](04-roadmap.md) · [迁移调研](05-migration-microsoft-todo.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文是需求的单一事实源。需求编号在实现、测试与提交信息中复用。
 
 ## 1. 术语
@@ -169,6 +169,7 @@ MCP 工具固定为 7 个：
 | FR-UI-09 | 视觉回归基线 | P0 | 320 / 390 / 768 / 1024 / 1440 / 1920 六档、亮 / 暗两套；任务行、详情、列表头、移动壳各一张；200% 缩放；caomei-ui 升级后对比 |
 | FR-UI-10 | 列表背景图 | P1 | 预设图 + 可选自定义；暗色叠层；不支持时回退纯色 |
 | FR-UI-11 | 设置页 | P1 | 常规（顶部添加、星标置顶、完成音、删除确认、周开始、快捷键）、主题、智能清单开关 / 空态隐藏 / My Day 今天到期、账号与版本；Planner / 社交 / 诊断不做 |
+| FR-UI-12 | 个人中心 | P1 | 头像上传 / 移除（JPEG / PNG / WebP，2MB 上限）、显示名称修改、邮箱与验证状态展示、修改密码；邮箱验证 / 找回密码依赖邮件服务，未配置时明确说明 |
 
 ## 5. 非功能需求
 

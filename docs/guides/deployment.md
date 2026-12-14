@@ -1,6 +1,6 @@
 # 部署指南（Docker / 自托管 Node）
 
-> 版本：v1.1 │ 日期：2026-12-15
+> 版本：v1.2 │ 日期：2026-12-15
 > 适用范围：一期单实例 SQLite 部署，Docker Compose 为主、Node 直跑为备选。
 > 相关：[README 部署段](../../README.md#-部署) · [技术架构 §14](../design/02-architecture.md#14-部署) · [备份与本机恢复](../design/13-backup-restore.md) · [真实环境 runbook](./real-environment-runbook.md)
 
@@ -135,6 +135,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | 变量 | 默认（Docker） | 说明 |
 | --- | --- | --- |
 | `ATTACHMENTS_DIR` | `/data/attachments` | 任务附件；Compose 固定为 `/data` 下绝对路径 |
+| `AVATARS_DIR` | `/data/attachments/avatars` | 用户头像；默认放在附件目录下，随附件一起备份 |
 | `ARTIFACTS_DIR` | `/data/artifacts` | agent 产出物；只能引用该目录内的相对路径 |
 | `LIST_BACKGROUNDS_DIR` | `/data/list-backgrounds` | 列表自定义背景 |
 | `MARKDOWN_MIRROR_PATH` | `/data/tasks.md` | 每日 Markdown 镜像；生产留空会回落到容器内 `./data/tasks.md`（不持久），Docker 部署请固定 `/data/tasks.md` |
@@ -214,6 +215,7 @@ server {
 /data
 ├── caomei-todo.sqlite        # SQLite 主库（WAL 模式下还有 -wal / -shm）
 ├── attachments/              # 任务附件
+│   └── avatars/              # 用户头像（随附件备份）
 ├── list-backgrounds/         # 列表背景
 ├── artifacts/                # agent 产出物
 └── tasks.md                  # 每日 Markdown 镜像（若启用）
@@ -260,7 +262,7 @@ curl -fsS https://todo.example.com/api/health
 至少包括：
 
 - SQLite 数据库（用 `sqlite3 .backup` 或 `VACUUM INTO`，不要裸拷运行中的 WAL 文件）
-- `attachments/`
+- `attachments/`（含 `attachments/avatars/`）
 - `list-backgrounds/`
 - `artifacts/`（如果使用 agent 产出物）
 - 可选的 `tasks.md`

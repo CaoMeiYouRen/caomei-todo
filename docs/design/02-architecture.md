@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.13 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.14 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -115,6 +115,7 @@
 - schema 由 `better-auth/db/migration` 在启动期应用；不要手写迁移或复用旧 `users` / `sessions`。
 - 登录 / 注册 / 退出 / 会话读取统一走 `/api/auth/*`；客户端用 `better-auth/vue`。
 - 首用户可用 `pnpm user:create` 创建；`ALLOW_REGISTRATION=false` 时仅首用户可注册，后续注册关闭。
+- 头像存 `user.image`，文件落 `AVATARS_DIR`（默认在附件目录的 `avatars/` 下，随附件备份）；上传只接受 JPEG / PNG / WebP，服务端按文件头嗅探并剥离元数据。
 - 登录限流由 better-auth `rateLimit` 处理；会话 cookie 为 HttpOnly / SameSite，HTTPS 下 Secure。
 - 二期 caomei-auth OIDC 通过 `account` 表绑定，`user.id` 保持稳定，不重建用户。
 
@@ -909,7 +910,7 @@ packages/
 
 - 多阶段构建：`caomeiyouren/alpine-nodejs` 构建 + `caomeiyouren/alpine-nodejs-minimize` 运行；构建产物 `.output`。基础镜像当前使用 `latest` tag，生产构建建议按 digest 固定。
 - 一期必须保留 better-sqlite3 原生依赖；若镜像裁剪导致无法加载，先修镜像（预编译、保留原生模块），不能靠切数据库绕过——一期没有 Postgres / MySQL 实现。
-- 非 root 用户运行；`/data` 可写；附件、列表背景与原始证据目录必须位于 `/data` 挂载卷内（`ATTACHMENTS_DIR` / `LIST_BACKGROUNDS_DIR` / `ARTIFACTS_DIR`）；健康检查 `GET /api/health`。
+- 非 root 用户运行；`/data` 可写；附件、头像、列表背景与原始证据目录必须位于 `/data` 挂载卷内（`ATTACHMENTS_DIR` / `AVATARS_DIR` / `LIST_BACKGROUNDS_DIR` / `ARTIFACTS_DIR`）；健康检查 `GET /api/health`。
 
 ### 14.1.1 内部维护端点
 
@@ -938,6 +939,7 @@ services:
       # 未使用时不要写成空字符串，否则会触发 min 长度校验失败。
       MARKDOWN_MIRROR_PATH: /data/tasks.md
       ATTACHMENTS_DIR: /data/attachments
+      AVATARS_DIR: /data/attachments/avatars
       LIST_BACKGROUNDS_DIR: /data/list-backgrounds
       ARTIFACTS_DIR: /data/artifacts
       ATTACHMENT_RETENTION_DAYS: 30

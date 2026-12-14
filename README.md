@@ -39,6 +39,7 @@
 - M3：agent principal 与 token、指派 / 重派 / 驳回、上下文快照脱敏、`ai_runs` 成本与月度预算、产出物与 `/ai/review` 人工验收、7 个 MCP 工具（stdio + HTTP）与审计。
 - M4：日历网格与事件、ICS 导入 / 导出、我的一天的建议、快速添加识别、移动壳与 200% 缩放基线。
 - M5：列表成员与邀请、三档权限、共享指派与“分配给我”、共享通知、共享审计、附件、zh-CN / en-US、回收站与附件清理、共享性能基准。
+- 个人中心：头像上传 / 移除、显示名称、邮箱验证状态、修改密码。
 - Docker：`.output` 运行时、健康检查、`/data` 数据卷、cron 提醒容器。
 - 视觉基线：任务行 / 列表头 / 详情 / 应用壳 / 提醒卡片 / AI 验收，亮暗 × 320–1440+。
 - AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / e2e / visual / build。

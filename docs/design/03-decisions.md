@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v2.9 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v3.0 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -42,6 +42,8 @@
 | ADR-033 | 附件本地存储 + 软删除；Docker 目录固定在 /data | 已采纳 |
 | ADR-034 | 回收站物理清理默认 30 天，可配置 | 已采纳 |
 | ADR-035 | i18n 用官方模块，no_prefix + cookie 持久化 | 已采纳 |
+| ADR-036 | 列表背景：预设随包、自定义入卷、单列表一张 | 已采纳 |
+| ADR-037 | 个人中心：头像入附件卷，邮箱能力依赖邮件服务 | 已采纳 |
 
 ## 2. ADR 详情
 
@@ -297,6 +299,13 @@
 - **后果**：背景键存 `lists.background_key`；备份集多 `.backgrounds` 目录与 manifest 字段；软删除保留文件，物理清理删除；上传按文件头校验类型与 5MB 上限。
 - **复核点**：开放公开分享、需要 EXIF 剥离、或背景存储迁移到 S3 时重新评估。
 
+### ADR-037 个人中心：头像入附件卷，邮箱能力依赖邮件服务
+
+- **背景**：设置页账户区只有邮箱、名称与退出，缺少可编辑资料和头像；一期没有 SMTP / 邮件服务，不能假装完成邮箱验证或找回密码。
+- **决策**：新增 `/profile` 个人中心，支持头像上传 / 移除、显示名称修改、邮箱与验证状态展示、修改密码；头像存 `AVATARS_DIR`（默认 `ATTACHMENTS_DIR/avatars`，随附件备份），`user.image` 存 `/api/users/<id>/avatar?v=<时间戳>`；上传只接受 JPEG / PNG / WebP（2MB 上限，服务端按文件头嗅探并剥离元数据）；邮箱验证、修改邮箱与找回密码依赖邮件服务，本期只展示状态并明确不可用。
+- **后果**：新增 `AVATARS_DIR` 与 `/api/profile/avatar`、`/api/users/[id]/avatar`；备份集通过 attachments 目录包含头像；个人中心不承诺邮件能力。
+- **复核点**：接入 SMTP 后补邮箱验证、改邮箱与找回密码；头像迁移到 S3 或需要跨设备同步时重新评估。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -391,3 +400,4 @@
 | 2026-12-12 | v2.7 | caomei-ui 升级到 1.7.0；采用实例级 `zIndex` 修复抽屉内弹窗层级；完整视觉基线复核通过 |
 | 2026-12-14 | v2.8 | 修正部署文档事实：`APP_URL` 取代未读取的 `NUXT_PUBLIC_SITE_URL`；基础镜像按实际 Dockerfile 更新；明确无内置自动备份 |
 | 2026-12-15 | v2.9 | Compose 生产默认改用预构建镜像；本地构建改由 `docker-compose.build.yml` 叠加 |
+| 2026-12-15 | v3.0 | 新增 ADR-037：个人中心、头像存储与邮箱能力边界 |

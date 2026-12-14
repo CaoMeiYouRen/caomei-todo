@@ -1,6 +1,6 @@
 # 备份与本机恢复
 
-> 版本：v1.0 │ 日期：2026-12-10
+> 版本：v1.1 │ 日期：2026-12-15
 > 对应条目：M6.3.1；脚本：`scripts/backup-database.mjs`、`scripts/restore-database.mjs`。
 
 ## 1. 备份集
@@ -10,7 +10,7 @@
 | 产物 | 内容 |
 | --- | --- |
 | `<target>` | `VACUUM INTO` 生成的数据库快照 |
-| `<target>.attachments/` | 附件目录副本（若存在） |
+| `<target>.attachments/` | 附件目录副本（若存在；含 `avatars/` 用户头像） |
 | `<target>.backgrounds/` | 列表背景目录副本（若存在） |
 | `<target>.manifest.json` | 完整性、表计数（lists / tasks / steps / attachments）、附件与背景文件数、时间 |
 
