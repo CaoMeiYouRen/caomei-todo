@@ -2,6 +2,10 @@ services:
   server:
     build: .
     restart: always
+    # .env 同时用于 compose 变量替换与容器环境注入；environment 中的固定值优先级更高，
+    # 因此 .env 里本机开发用的 NODE_ENV / 相对路径不会覆盖容器内配置。
+    env_file:
+      - .env
     ports:
       - "3000:3000"
     environment:
@@ -17,7 +21,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      # ENCRYPTION_KEY / MCP_TOKEN_PEPPER 等可选密钥由 env_file 注入；
+      # 不要写成 ${ENCRYPTION_KEY:-}，未设置时会传入空串并触发 min 长度校验失败。
       MARKDOWN_MIRROR_PATH: ${MARKDOWN_MIRROR_PATH:-/data/tasks.md}
       # 固定绝对路径，避免 .env 中本地开发相对路径在容器内解析到 /app/data
       ATTACHMENTS_DIR: /data/attachments
