@@ -117,6 +117,7 @@ test('management page visual baselines', async ({ page }) => {
         { path: '/lists', name: 'lists' },
         { path: '/search', name: 'search' },
         { path: '/settings', name: 'settings' },
+        { path: '/profile', name: 'profile' },
     ]
 
     for (const theme of themes) {
