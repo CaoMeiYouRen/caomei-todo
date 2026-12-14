@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { waitForHydration } from './hydration'
 
 interface TaskResponse {
     id: string
@@ -21,6 +22,7 @@ test('快速添加解析日期、标签与重要', async ({ page }) => {
         listId = list.id
 
         await page.goto(`/lists/${listId}`)
+        await waitForHydration(page)
         const input = page.getByLabel('新任务标题')
         await input.fill(`明天下午 3 点 交周报 #${tagName} !重要`)
         await input.press('Enter')
@@ -69,6 +71,7 @@ test('快速添加高亮、退格取消与关闭识别', async ({ page }) => {
         listId = list.id
 
         await page.goto(`/lists/${listId}`)
+        await waitForHydration(page)
         const input = page.getByLabel('新任务标题')
 
         await input.fill('交周报 明天')
@@ -80,6 +83,7 @@ test('快速添加高亮、退格取消与关闭识别', async ({ page }) => {
 
         await page.evaluate(() => localStorage.setItem('caomei-todo-quick-add', '0'))
         await page.reload()
+        await waitForHydration(page)
         await input.fill('交周报 明天')
         await expect(page.locator('.add-task-row__token')).toHaveCount(0)
         await input.press('Enter')
