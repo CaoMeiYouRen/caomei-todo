@@ -14,6 +14,7 @@ describe('env schema', () => {
         expect(env.NODE_ENV).toBe('test')
         expect(env.ALLOW_REGISTRATION).toBe(false)
         expect(env.PORT).toBe(3000)
+        expect(env.AVATARS_DIR).toBe('./data/attachments/avatars')
     })
 
     it('接受布尔与字符串形式的 ALLOW_REGISTRATION', () => {
