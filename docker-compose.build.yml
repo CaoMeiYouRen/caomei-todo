@@ -1,0 +1,7 @@
+# 本地构建覆盖文件：docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  server:
+    image: caomeiyouren/caomei-todo:local
+    build:
+      context: .
+      dockerfile: Dockerfile

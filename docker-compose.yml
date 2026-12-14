@@ -1,6 +1,7 @@
 services:
   server:
-    build: .
+    # 生产使用预构建镜像；本地构建用 docker-compose.build.yml 叠加
+    image: ${CAOMEI_TODO_IMAGE:-caomeiyouren/caomei-todo:latest}
     restart: always
     # .env 同时用于 compose 变量替换与容器环境注入；environment 中的固定值优先级更高，
     # 因此 .env 里本机开发用的 NODE_ENV / 相对路径不会覆盖容器内配置。
