@@ -1,6 +1,6 @@
 # 部署指南（Docker / 自托管 Node）
 
-> 版本：v1.0 │ 日期：2026-12-14
+> 版本：v1.1 │ 日期：2026-12-15
 > 适用范围：一期单实例 SQLite 部署，Docker Compose 为主、Node 直跑为备选。
 > 相关：[README 部署段](../../README.md#-部署) · [技术架构 §14](../design/02-architecture.md#14-部署) · [备份与本机恢复](../design/13-backup-restore.md) · [真实环境 runbook](./real-environment-runbook.md)
 
@@ -12,6 +12,7 @@
 | 数据盘 | 本地磁盘；不要放 NFS / SMB / 网络盘。`/data` 必须持久化且可写 |
 | 域名与 TLS | 生产必须 HTTPS；`APP_URL` 与浏览器地址栏的 origin 完全一致 |
 | 资源 | 建议 1 vCPU / 1GB RAM 起步；附件、备份和 AI 产出物另算磁盘 |
+| 构建 | 生产只拉取预构建镜像，不在服务器上构建；本地开发 / CI 才构建 |
 | 端口 | 3000 只给反向代理访问，不要直接暴露公网 |
 | 时钟 | 主机开启 NTP。业务时间存 UTC，`TZ` 只影响进程日志与时区显示 |
 | 备份 | 升级前手动备份；当前**没有内置自动备份**，需要宿主机 cron / systemd timer |
@@ -57,10 +58,13 @@ sudo chown -R 1001:1001 data
 
 如果不做这一步，启动迁移会因 `EACCES` 失败。也可以改用 named volume，让 Docker 按镜像内 `/data` 的属主初始化。
 
-### 1.3 启动与健康检查
+### 1.3 拉取镜像并启动
+
+Compose 默认使用预构建镜像 `caomeiyouren/caomei-todo:latest`，可用 `CAOMEI_TODO_IMAGE` 覆盖镜像名 / tag：
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 docker compose ps
 curl -fsS http://127.0.0.1:3000/api/health
 ```
@@ -89,6 +93,16 @@ docker compose start server cron
 ```
 
 `pnpm user:create` 需要源码仓库和 Node.js，运行时镜像里没有这个脚本。也可以先把 3000 端口限制在 `127.0.0.1`，通过 SSH 隧道完成首用户注册，再开放反向代理。
+
+### 1.5 本地构建（可选）
+
+生产不需要在服务器上构建。需要验证本地代码时，叠加 build 覆盖文件：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
+本地构建产出 `caomeiyouren/caomei-todo:local`，不会覆盖默认的远端镜像 tag。
 
 ## 2. 环境变量
 
@@ -314,8 +328,8 @@ docker compose start server cron
 ## 7. 升级与回滚
 
 1. **先备份**：数据库、附件、背景、产出物。
-2. **固定版本**：生产不要长期使用 `latest`。把 Compose 的 `build: .` 改成 `image: caomeiyouren/caomei-todo:sha-<短提交>` 或日期 tag；本地构建时也建议固定基础镜像 digest。
-3. **拉取 / 构建**：`docker compose pull` 或 `docker compose up -d --build`。
+2. **固定版本**：生产不要长期使用 `latest`。通过 `CAOMEI_TODO_IMAGE=caomeiyouren/caomei-todo:sha-<短提交>` 或直接修改 Compose 的 `image` 固定 tag；本地构建时也建议固定基础镜像 digest。
+3. **拉取并启动**：生产执行 `docker compose pull && docker compose up -d`；本地构建使用 `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`。
 4. **观察启动**：`docker compose logs -f server`，确认 migration 成功、healthcheck 通过。
 5. **冒烟**：`/api/health`、登录、创建任务、等待一次 tick、上传附件、检查备份。
 6. **回滚**：切回上一个镜像 tag 并 `docker compose up -d`；如果 migration 不可逆，直接恢复升级前的数据快照，不要只回滚镜像。

@@ -155,11 +155,18 @@ docker run -d --name caomei-todo \
 
 生产环境建议钉具体 tag（`sha-<短提交>` 或日期）而不是 `latest`，便于回滚。
 
-也可以本地构建。Compose 会构建 `Dockerfile`、挂载 `./data`，并通过 `env_file` 把 `.env` 注入容器：
+生产使用预构建镜像。Compose 默认拉取 `caomeiyouren/caomei-todo:latest`（可用 `CAOMEI_TODO_IMAGE` 覆盖），挂载 `./data`，并通过 `env_file` 把 `.env` 注入容器：
 
 ```bash
 cp .env.example .env   # 首次部署；至少设置 APP_URL / SESSION_SECRET / CRON_SECRET
-docker compose up -d --build
+docker compose pull
+docker compose up -d
+```
+
+本地需要自行构建时，叠加 build 覆盖文件：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 - 默认监听 `3000`；SQLite 数据落 `/data`，Compose 挂载 `./data`。

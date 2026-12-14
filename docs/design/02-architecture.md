@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.12 │ 日期：2026-12-14 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.13 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -921,7 +921,7 @@ packages/
 ```yaml
 services:
   server:
-    image: caomeiyouren/caomei-todo:latest
+    image: ${CAOMEI_TODO_IMAGE:-caomeiyouren/caomei-todo:latest}
     # .env 同时用于 compose 插值与容器环境注入；environment 中的固定值优先
     env_file:
       - .env
@@ -959,6 +959,8 @@ services:
         sleep 60;
       done
 ```
+
+生产环境只拉取预构建镜像；本地需要构建时叠加 `docker-compose.build.yml`，产出 `:local` 镜像，不覆盖默认远端 tag。
 
 ### 14.3 升级
 

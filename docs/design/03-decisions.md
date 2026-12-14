@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v2.8 │ 日期：2026-12-14 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v2.9 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -338,6 +338,7 @@
 | 33 | 架构 §14.2 使用 `NUXT_PUBLIC_SITE_URL` | 运行期只读取 `APP_URL`；`NUXT_PUBLIC_SITE_URL` 未被代码读取 | 按 `APP_URL` 配置，避免登录 origin 与 MCP 基址错误 | 高 |
 | 34 | 架构 §14.1 写 `node:24-bookworm-slim` | Dockerfile 使用 `caomeiyouren/alpine-nodejs` + `alpine-nodejs-minimize` | 文档按实际镜像更新；基础镜像建议 pin digest | 高 |
 | 35 | 升级流程第 1 步"自动备份" | 代码没有内置自动备份；`scripts/backup-database.mjs` 为手动脚本 | 升级前由部署者手动备份，或用宿主机 cron / systemd timer | 高 |
+| 36 | Compose 默认从本地 `build: .` 构建 | 生产默认使用预构建 `image`；本地构建由 `docker-compose.build.yml` 叠加，产出 `:local` 镜像 | 生产不在服务器上构建，部署更快且可按 tag 回滚 | 高 |
 
 ## 4. 参考实现与许可
 
@@ -389,3 +390,4 @@
 | 2026-12-09 | v2.6 | 新增 ADR-036 列表背景存储与备份语义 |
 | 2026-12-12 | v2.7 | caomei-ui 升级到 1.7.0；采用实例级 `zIndex` 修复抽屉内弹窗层级；完整视觉基线复核通过 |
 | 2026-12-14 | v2.8 | 修正部署文档事实：`APP_URL` 取代未读取的 `NUXT_PUBLIC_SITE_URL`；基础镜像按实际 Dockerfile 更新；明确无内置自动备份 |
+| 2026-12-15 | v2.9 | Compose 生产默认改用预构建镜像；本地构建改由 `docker-compose.build.yml` 叠加 |
