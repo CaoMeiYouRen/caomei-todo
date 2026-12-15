@@ -302,8 +302,8 @@
 ### ADR-037 个人中心：头像入附件卷，邮箱能力依赖邮件服务
 
 - **背景**：设置页账户区只有邮箱、名称与退出，缺少可编辑资料和头像；一期没有 SMTP / 邮件服务，不能假装完成邮箱验证或找回密码。
-- **决策**：新增 `/profile` 个人中心，支持头像上传 / 移除、显示名称修改、邮箱与验证状态展示、修改密码；头像存 `AVATARS_DIR`（默认 `ATTACHMENTS_DIR/avatars`，随附件备份），`user.image` 存 `/api/users/<id>/avatar?v=<时间戳>`；上传只接受 JPEG / PNG / WebP（2MB 上限，服务端按文件头嗅探并剥离元数据）；邮箱验证、修改邮箱与找回密码依赖邮件服务，本期只展示状态并明确不可用。
-- **后果**：新增 `AVATARS_DIR` 与 `/api/profile/avatar`、`/api/users/[id]/avatar`；备份集通过 attachments 目录包含头像；个人中心不承诺邮件能力。
+- **决策**：新增 `/profile` 个人中心，支持头像上传 / 移除、显示名称修改、邮箱与验证状态展示、修改密码；头像存 `AVATARS_DIR`（默认 `ATTACHMENTS_DIR/avatars`，随附件备份），`user.image` 存 `/api/users/<id>/avatar?v=<时间戳>`；上传只接受 JPEG / PNG / WebP（默认 5MB 上限，`AVATAR_MAX_SIZE_MB` 可配为 1–20MB，服务端按文件头嗅探并剥离元数据）；邮箱验证、修改邮箱与找回密码依赖邮件服务，本期只展示状态并明确不可用。
+- **后果**：新增 `AVATARS_DIR`、`AVATAR_MAX_SIZE_MB` 与 `/api/profile/avatar`、`/api/profile/avatar-config`、`/api/users/[id]/avatar`；备份集通过 attachments 目录包含头像；个人中心不承诺邮件能力。
 - **复核点**：接入 SMTP 后补邮箱验证、改邮箱与找回密码；头像迁移到 S3 或需要跨设备同步时重新评估。
 
 ## 3. 事实修正

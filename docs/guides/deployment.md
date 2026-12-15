@@ -136,6 +136,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | --- | --- | --- |
 | `ATTACHMENTS_DIR` | `/data/attachments` | 任务附件；Compose 固定为 `/data` 下绝对路径 |
 | `AVATARS_DIR` | `/data/attachments/avatars` | 用户头像；默认放在附件目录下，随附件一起备份 |
+| `AVATAR_MAX_SIZE_MB` | `5` | 头像上传上限（1–20 MB）；前端提示与客户端预校验跟随该值 |
 | `ARTIFACTS_DIR` | `/data/artifacts` | agent 产出物；只能引用该目录内的相对路径 |
 | `LIST_BACKGROUNDS_DIR` | `/data/list-backgrounds` | 列表自定义背景 |
 | `MARKDOWN_MIRROR_PATH` | `/data/tasks.md` | 每日 Markdown 镜像；生产留空会回落到容器内 `./data/tasks.md`（不持久），Docker 部署请固定 `/data/tasks.md` |
@@ -203,7 +204,7 @@ server {
 要点：
 
 - `APP_URL` 必须与外部 origin 一致；反向代理必须保留 `Host`，并传 `X-Forwarded-Proto: https`（MCP HTTP 会检查协议）。
-- 附件上限 20MB、列表背景上限 5MB；`client_max_body_size` 至少 25m。
+- 附件上限 20MB、列表背景上限 5MB、头像默认 5MB（`AVATAR_MAX_SIZE_MB` 可配至 20MB）；`client_max_body_size` 至少 25m。
 - better-auth 默认只从单值 `X-Forwarded-For` 解析客户端 IP；用 `$proxy_add_x_forwarded_for` 追加出多个 IP 时会退回共享限流桶。建议像上面一样覆盖为真实客户端 IP。
 - 把 Compose 的端口改为 `127.0.0.1:3000:3000`，或用防火墙只放行反向代理，不要让 3000 直接暴露公网。
 

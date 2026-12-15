@@ -28,6 +28,7 @@ services:
       # 固定绝对路径，避免 .env 中本地开发相对路径在容器内解析到 /app/data
       ATTACHMENTS_DIR: /data/attachments
       AVATARS_DIR: /data/attachments/avatars
+      AVATAR_MAX_SIZE_MB: ${AVATAR_MAX_SIZE_MB:-5}
       ARTIFACTS_DIR: /data/artifacts
       LIST_BACKGROUNDS_DIR: /data/list-backgrounds
       ATTACHMENT_RETENTION_DAYS: ${ATTACHMENT_RETENTION_DAYS:-30}

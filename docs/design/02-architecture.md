@@ -115,7 +115,7 @@
 - schema 由 `better-auth/db/migration` 在启动期应用；不要手写迁移或复用旧 `users` / `sessions`。
 - 登录 / 注册 / 退出 / 会话读取统一走 `/api/auth/*`；客户端用 `better-auth/vue`。
 - 首用户可用 `pnpm user:create` 创建；`ALLOW_REGISTRATION=false` 时仅首用户可注册，后续注册关闭。
-- 头像存 `user.image`，文件落 `AVATARS_DIR`（默认在附件目录的 `avatars/` 下，随附件备份）；上传只接受 JPEG / PNG / WebP，服务端按文件头嗅探并剥离元数据。
+- 头像存 `user.image`，文件落 `AVATARS_DIR`（默认在附件目录的 `avatars/` 下，随附件备份）；上传只接受 JPEG / PNG / WebP，默认上限 5MB（`AVATAR_MAX_SIZE_MB` 可配为 1–20），服务端按文件头嗅探并剥离元数据。
 - 登录限流由 better-auth `rateLimit` 处理；会话 cookie 为 HttpOnly / SameSite，HTTPS 下 Secure。
 - 二期 caomei-auth OIDC 通过 `account` 表绑定，`user.id` 保持稳定，不重建用户。
 
@@ -940,6 +940,7 @@ services:
       MARKDOWN_MIRROR_PATH: /data/tasks.md
       ATTACHMENTS_DIR: /data/attachments
       AVATARS_DIR: /data/attachments/avatars
+      AVATAR_MAX_SIZE_MB: 5
       LIST_BACKGROUNDS_DIR: /data/list-backgrounds
       ARTIFACTS_DIR: /data/artifacts
       ATTACHMENT_RETENTION_DAYS: 30
