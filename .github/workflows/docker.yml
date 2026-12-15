@@ -433,21 +433,14 @@ jobs:
           readme-filepath: ./README.md
           short-description: "自己拥有的个人任务管理器 · Microsoft To Do 的精神续作 · AI 原生"
           enable-url-completion: true
-      # 目前不支持 demo 模式，仅部署主站；后续支持 demo 后再单独增加演示站步骤。
       - name: Deploy to Jenkins
         if: ${{ github.repository == 'CaoMeiYouRen/caomei-todo' }}
         env:
-          ACR_PUBLISHED: ${{ steps.publish-acr.outcome == 'success' && steps.publish-acr.outputs.published == 'true' }}
           JENKINS_URL: ${{ secrets.JENKINS_URL }}
           JENKINS_TOKEN: ${{ secrets.JENKINS_TOKEN }}
           JENKINS_JOB_TOKEN: ${{ secrets.JENKINS_JOB_TOKEN }}
         run: |
           set -euo pipefail
-          # Jenkins 构建机在国内：优先使用阿里云 ACR，ACR 发布降级时回退 Docker Hub。
-          if [ "${ACR_PUBLISHED}" = "true" ]; then
-            image="registry.cn-hangzhou.aliyuncs.com/${{ env.REPO }}:${{ env.TAG }}"
-          else
-            image="${{ env.REPO }}:${{ env.TAG }}"
-          fi
+          image="${{ env.REPO }}:${{ env.TAG }}"
           curl -fsSL --user "${JENKINS_TOKEN}" \
             "${JENKINS_URL%/}/job/caomei-todo/buildWithParameters?token=${JENKINS_JOB_TOKEN}&DOCKER_IMAGE=${image}"
