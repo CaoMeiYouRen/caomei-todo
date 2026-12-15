@@ -26,7 +26,7 @@
                         ref="avatarUploadRef"
                         mode="basic"
                         accept="image/jpeg,image/png,image/webp"
-                        :max-file-size="2 * 1024 * 1024"
+                        :max-file-size="avatarMaxFileSize"
                         :auto="true"
                         :disabled="avatarUploading || removingAvatar"
                         custom-upload
@@ -46,7 +46,7 @@
                     </CaomeiButton>
                 </div>
                 <p class="profile-hint">
-                    {{ t('profile.avatarHint') }}
+                    {{ t('profile.avatarHint', {size: avatarMaxSizeMb}) }}
                 </p>
             </div>
             <p
@@ -214,7 +214,12 @@
 </template>
 
 <script setup lang="ts">
-import { changePasswordSchema, profileNameSchema, PROFILE_NAME_MAX } from '~~/shared/validation/profile'
+import {
+    AVATAR_MAX_SIZE_MB_DEFAULT,
+    changePasswordSchema,
+    profileNameSchema,
+    PROFILE_NAME_MAX,
+} from '~~/shared/validation/profile'
 import { authClient } from '~/lib/auth-client'
 
 const { user, refreshSession, logout } = useAuth()
@@ -224,6 +229,11 @@ const requestFetch = useRequestFetch()
 if (!user.value) {
     await refreshSession()
 }
+
+const avatarConfig = await requestFetch<{ maxSizeBytes: number, maxSizeMb: number }>('/api/profile/avatar-config')
+    .catch(() => null)
+const avatarMaxSizeMb = avatarConfig?.maxSizeMb ?? AVATAR_MAX_SIZE_MB_DEFAULT
+const avatarMaxFileSize = avatarConfig?.maxSizeBytes ?? avatarMaxSizeMb * 1024 * 1024
 
 const name = ref(user.value?.name ?? '')
 const savingName = ref(false)
@@ -473,7 +483,10 @@ async function changePassword(): Promise<void> {
     gap: 6px;
     color: var(--caomei-color-text);
     font-size: 14px;
-    font-weight: 600;
+}
+
+.profile-field > span {
+    font-weight: 500;
 }
 
 .profile-check {
@@ -513,26 +526,27 @@ async function changePassword(): Promise<void> {
 .profile-meta {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     margin: 0;
     font-size: 14px;
 }
 
 .profile-meta div {
     display: flex;
-    justify-content: space-between;
-    gap: 12px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
 }
 
 .profile-meta dt {
-    color: var(--caomei-color-text-muted);
+    color: var(--caomei-color-text);
+    font-weight: 500;
 }
 
 .profile-meta dd {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
     gap: 8px;
     margin: 0;
     overflow-wrap: anywhere;
@@ -589,15 +603,6 @@ async function changePassword(): Promise<void> {
 
     .profile-form {
         max-width: none;
-    }
-
-    .profile-meta div {
-        flex-direction: column;
-        gap: 4px;
-    }
-
-    .profile-meta dd {
-        justify-content: flex-start;
     }
 }
 </style>

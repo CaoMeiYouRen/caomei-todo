@@ -23,9 +23,17 @@
 
             <div class="sidebar-footer">
                 <NuxtLink
+                    to="/profile"
+                    class="sidebar-link"
+                    :class="{'sidebar-link--active': route.path.startsWith('/profile')}"
+                >
+                    <span aria-hidden="true">👤</span>
+                    <span>{{ t('nav.profile') }}</span>
+                </NuxtLink>
+                <NuxtLink
                     to="/settings"
-                    class="sidebar-settings"
-                    :class="{'sidebar-settings--active': route.path.startsWith('/settings') || route.path.startsWith('/profile')}"
+                    class="sidebar-link"
+                    :class="{'sidebar-link--active': route.path.startsWith('/settings')}"
                 >
                     <span aria-hidden="true">⚙</span>
                     <span>{{ t('nav.settings') }}</span>
@@ -140,9 +148,18 @@
             <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
             <div class="drawer-footer">
                 <NuxtLink
+                    to="/profile"
+                    class="sidebar-link"
+                    :class="{'sidebar-link--active': route.path.startsWith('/profile')}"
+                    @click="drawerOpen = false"
+                >
+                    <span aria-hidden="true">👤</span>
+                    <span>{{ t('nav.profile') }}</span>
+                </NuxtLink>
+                <NuxtLink
                     to="/settings"
-                    class="sidebar-settings"
-                    :class="{'sidebar-settings--active': route.path.startsWith('/settings') || route.path.startsWith('/profile')}"
+                    class="sidebar-link"
+                    :class="{'sidebar-link--active': route.path.startsWith('/settings')}"
                     @click="drawerOpen = false"
                 >
                     <span aria-hidden="true">⚙</span>
@@ -423,7 +440,7 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     margin-top: auto;
 }
 
-.sidebar-settings {
+.sidebar-link {
     display: flex;
     min-height: 44px;
     align-items: center;
@@ -435,13 +452,13 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     text-decoration: none;
 }
 
-.sidebar-settings:hover,
-.sidebar-settings--active {
+.sidebar-link:hover,
+.sidebar-link--active {
     background: var(--caomei-color-bg);
     color: var(--caomei-color-text);
 }
 
-.sidebar-settings--active {
+.sidebar-link--active {
     font-weight: 600;
 }
 

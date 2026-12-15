@@ -10,6 +10,13 @@ test.skip(({ browserName }) => browserName === 'webkit', 'Headless WebKit 文件
 test('个人中心可更新名称、上传与移除头像', async ({ page }) => {
     await page.goto('/profile')
     await page.waitForLoadState('networkidle')
+    const avatarConfig = await (await page.request.get('/api/profile/avatar-config')).json() as {
+        maxSizeBytes: number
+        maxSizeMb: number
+    }
+    expect(avatarConfig.maxSizeMb).toBe(5)
+    expect(avatarConfig.maxSizeBytes).toBe(5 * 1024 * 1024)
+    await expect(page.getByText('支持 JPEG / PNG / WebP，最大 5MB。')).toBeVisible()
 
     const nameInput = page.getByLabel('显示名称')
     const originalName = await nameInput.inputValue()
@@ -53,4 +60,21 @@ test('修改密码表单校验新密码一致性', async ({ page }) => {
     await page.getByLabel('确认新密码').fill('different-password')
     await page.getByRole('button', { name: '修改密码' }).click()
     await expect(page.getByText('两次输入的新密码不一致')).toBeVisible()
+})
+
+test('侧栏个人中心入口位于设置上方并可跳转', async ({ page }, testInfo) => {
+    await page.goto('/settings')
+    await page.waitForLoadState('networkidle')
+    const mobile = testInfo.project.name === 'mobile-chromium'
+    if (mobile) {
+        await page.getByRole('button', { name: '打开导航' }).click()
+    }
+    const footer = page.locator(mobile ? '.drawer-footer' : '.sidebar-footer')
+    const links = footer.getByRole('link')
+    await expect(links).toHaveCount(2)
+    await expect(links.nth(0)).toContainText('个人中心')
+    await expect(links.nth(1)).toContainText('设置')
+    await links.nth(0).click()
+    await expect(page).toHaveURL(/\/profile$/)
+    await expect(page.locator('.profile-page')).toBeVisible()
 })
