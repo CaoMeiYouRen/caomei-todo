@@ -516,7 +516,7 @@ async function redeemInvite(): Promise<void> {
         await Promise.all([refreshLists(), refreshCounts()])
     } catch (reason) {
         inviteError.value = true
-        inviteMessage.value = (reason as { statusMessage?: string }).statusMessage ?? t('settings.inviteInvalid')
+        inviteMessage.value = apiErrorMessage(reason, t('settings.inviteInvalid'))
     } finally {
         joining.value = false
     }

@@ -55,7 +55,7 @@ export function assertTransition(from: TaskStatus, to: TaskStatus, actor: Transi
         if (from !== 'blocked_on_agent' || to !== 'awaiting_human') {
             throw createError({
                 statusCode: 409,
-                statusMessage: `agent 不能把任务从 ${from} 迁移到 ${to}`,
+                message: `agent 不能把任务从 ${from} 迁移到 ${to}`,
             })
         }
         return
@@ -67,7 +67,7 @@ export function assertTransition(from: TaskStatus, to: TaskStatus, actor: Transi
     if (!allowed.includes(to)) {
         throw createError({
             statusCode: 409,
-            statusMessage: `不允许从 ${from} 迁移到 ${to}`,
+            message: `不允许从 ${from} 迁移到 ${to}`,
         })
     }
 }
@@ -110,7 +110,7 @@ async function selectTaskState(dataSource: DataSource, ownerId: string, taskId: 
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 404, statusMessage: '任务不存在' })
+        throw createError({ statusCode: 404, message: '任务不存在' })
     }
     return row
 }
@@ -147,7 +147,7 @@ async function selectAssignmentById(dataSource: DataSource, id: string): Promise
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 404, statusMessage: '指派记录不存在' })
+        throw createError({ statusCode: 404, message: '指派记录不存在' })
     }
     return row
 }
@@ -173,13 +173,13 @@ export async function completeAssignment(
 ): Promise<{ assignment: TaskAssignmentDto, task: TaskDto }> {
     const task = await selectTaskState(dataSource, agent.ownerId, taskId)
     if (task.assignee_type !== 'agent' || task.assignee_id !== agent.id) {
-        throw createError({ statusCode: 404, statusMessage: '任务未指派给该 agent' })
+        throw createError({ statusCode: 404, message: '任务未指派给该 agent' })
     }
     assertTransition(task.status, 'awaiting_human', 'agent')
 
     const assignment = await selectLatestActiveAssignment(dataSource, taskId)
     if (!assignment || assignment.agent_id !== agent.id) {
-        throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
+        throw createError({ statusCode: 409, message: '任务没有进行中的指派' })
     }
 
     await dataSource.query(
@@ -206,7 +206,7 @@ export async function confirmAssignment(
 
     const assignment = await selectLatestAssignment(dataSource, taskId)
     if (!assignment) {
-        throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
+        throw createError({ statusCode: 409, message: '任务没有进行中的指派' })
     }
 
     const now = nowIso()
@@ -258,15 +258,15 @@ export async function failAssignment(
 
     const task = await selectTaskState(dataSource, agent.ownerId, taskId)
     if (task.assignee_type !== 'agent' || task.assignee_id !== agent.id) {
-        throw createError({ statusCode: 404, statusMessage: '任务未指派给该 agent' })
+        throw createError({ statusCode: 404, message: '任务未指派给该 agent' })
     }
     if (task.status !== 'blocked_on_agent') {
-        throw createError({ statusCode: 409, statusMessage: '只有 blocked_on_agent 的任务可以报告失败' })
+        throw createError({ statusCode: 409, message: '只有 blocked_on_agent 的任务可以报告失败' })
     }
 
     const assignment = await selectLatestActiveAssignment(dataSource, taskId)
     if (!assignment || assignment.agent_id !== agent.id) {
-        throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
+        throw createError({ statusCode: 409, message: '任务没有进行中的指派' })
     }
 
     const exhausted = Number(assignment.attempt) >= maxAttempts

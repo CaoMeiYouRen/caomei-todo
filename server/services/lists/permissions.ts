@@ -34,11 +34,11 @@ function nowIso(): string {
 }
 
 function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+    throw createError({ statusCode: 404, message })
 }
 
 function forbidden(message: string): never {
-    throw createError({ statusCode: 403, statusMessage: message })
+    throw createError({ statusCode: 403, message })
 }
 
 export function roleSatisfies(role: ListRole, required: ListRole): boolean {

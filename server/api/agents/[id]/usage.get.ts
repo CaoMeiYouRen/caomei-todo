@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event)
     const id = getRouterParam(event, 'id')
     if (!id) {
-        throw createError({ statusCode: 400, statusMessage: '缺少 agent ID' })
+        throw createError({ statusCode: 400, message: '缺少 agent ID' })
     }
     const query = readValidatedQuery(event, agentUsageQuerySchema)
     const dataSource = await getDataSource()

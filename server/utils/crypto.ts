@@ -7,7 +7,7 @@ const VERSION = 'v1'
 function encryptionKey(): Buffer {
     const secret = getEnv().ENCRYPTION_KEY
     if (!secret) {
-        throw createError({ statusCode: 503, statusMessage: '未配置 ENCRYPTION_KEY' })
+        throw createError({ statusCode: 503, message: '未配置 ENCRYPTION_KEY' })
     }
     return createHash('sha256').update(secret).digest()
 }

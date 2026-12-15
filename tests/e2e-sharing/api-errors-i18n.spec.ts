@@ -20,13 +20,13 @@ test('en-US API 错误为英文且带稳定 code，zh-CN 行为不变', async ({
     const viewer = await browser.newContext()
     await viewer.addCookies([{ name: 'caomei-todo-locale', value: 'en-US', domain: '127.0.0.1', path: '/' }])
 
-    const unauthEn = await (await en.request.get('/api/lists')).json() as { statusMessage: string, data?: { code?: string } }
-    expect(unauthEn.statusMessage).toBe('Please sign in')
-    expect(unauthEn.statusMessage).not.toMatch(HAN)
+    const unauthEn = await (await en.request.get('/api/lists')).json() as { message: string, data?: { code?: string } }
+    expect(unauthEn.message).toBe('Please sign in')
+    expect(unauthEn.message).not.toMatch(HAN)
     expect(unauthEn.data?.code).toBe('unauthorized')
 
-    const unauthZh = await (await zh.request.get('/api/lists')).json() as { statusMessage: string }
-    expect(unauthZh.statusMessage).toBe('请先登录')
+    const unauthZh = await (await zh.request.get('/api/lists')).json() as { message: string }
+    expect(unauthZh.message).toBe('请先登录')
 
     await signUp(en, `owner-${Date.now()}@errors.test`)
     const list = await (await en.request.post('/api/lists', { data: { name: '错误本地化' } })).json() as { id: string }
@@ -38,12 +38,12 @@ test('en-US API 错误为英文且带稳定 code，zh-CN 行为不变', async ({
 
     const forbidden = await viewer.request.put(`/api/tasks/${task.id}`, { data: { title: '越权' } })
     expect(forbidden.status()).toBe(403)
-    const forbiddenBody = await forbidden.json() as { statusMessage: string, data?: { code?: string } }
-    expect(forbiddenBody.statusMessage).not.toMatch(HAN)
+    const forbiddenBody = await forbidden.json() as { message: string, data?: { code?: string } }
+    expect(forbiddenBody.message).not.toMatch(HAN)
     expect(forbiddenBody.data?.code).toBe('task_forbidden')
 
-    const invalidInvite = await (await en.request.post('/api/list-invites/redeem', { data: { code: 'invalid-code' } })).json() as { statusMessage: string, data?: { code?: string } }
-    expect(invalidInvite.statusMessage).not.toMatch(HAN)
+    const invalidInvite = await (await en.request.post('/api/list-invites/redeem', { data: { code: 'invalid-code' } })).json() as { message: string, data?: { code?: string } }
+    expect(invalidInvite.message).not.toMatch(HAN)
     expect(invalidInvite.data?.code).toBe('invite_invalid')
 
     // better-auth 不经 Nitro error hook，但自身返回英文；这里固定该行为。
@@ -56,8 +56,8 @@ test('en-US API 错误为英文且带稳定 code，zh-CN 行为不变', async ({
 
     const notFound = await en.request.put('/api/lists/missing-list', { data: { name: 'x' } })
     expect(notFound.status()).toBe(404)
-    const notFoundBody = await notFound.json() as { statusMessage: string, data?: { code?: string } }
-    expect(notFoundBody.statusMessage).not.toMatch(HAN)
+    const notFoundBody = await notFound.json() as { message: string, data?: { code?: string } }
+    expect(notFoundBody.message).not.toMatch(HAN)
     expect(notFoundBody.data?.code).toBe('list_not_found')
 
     for (const context of [en, zh, viewer]) {

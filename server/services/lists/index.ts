@@ -34,11 +34,11 @@ interface GroupRow {
 }
 
 function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+    throw createError({ statusCode: 404, message })
 }
 
 function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+    throw createError({ statusCode: 400, message })
 }
 
 function nowIso(): string {

@@ -145,7 +145,7 @@ export async function createTaskForAgent(
                 listId = snapshot.lists[0]?.id
             }
             if (!listId) {
-                throw createError({ statusCode: 409, statusMessage: '没有可用的列表' })
+                throw createError({ statusCode: 409, message: '没有可用的列表' })
             }
             const payload: CreateTaskInput = {
                 title: input.title,
@@ -215,7 +215,7 @@ export async function completeTaskForAgent(
 export async function getAgendaForAgent(dataSource: DataSource, agent: AgentIdentity, today?: string): Promise<AgentAgenda> {
     const date = today ?? localDateKey()
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        throw createError({ statusCode: 400, statusMessage: 'today 需为 YYYY-MM-DD' })
+        throw createError({ statusCode: 400, message: 'today 需为 YYYY-MM-DD' })
     }
     const todayStart = localDayStartIso(date)
     const tomorrowStart = localDayStartIso(addDaysKey(date, 1))

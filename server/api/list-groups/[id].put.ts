@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event)
     const id = getRouterParam(event, 'id')
     if (!id) {
-        throw createError({ statusCode: 400, statusMessage: '缺少分组 ID' })
+        throw createError({ statusCode: 400, message: '缺少分组 ID' })
     }
     const input = await readValidatedJson(event, updateListGroupSchema)
     const dataSource = await getDataSource()

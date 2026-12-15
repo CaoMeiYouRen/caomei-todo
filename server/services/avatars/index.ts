@@ -18,7 +18,7 @@ export interface AvatarFile {
 }
 
 function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+    throw createError({ statusCode: 400, message })
 }
 
 /**
@@ -57,7 +57,7 @@ export function avatarTooLargeMessage(maxSizeMb = avatarMaxSizeMb()): string {
 export function validateAvatarDeclaredLength(raw: string | null | undefined): number {
     const length = Number(raw ?? 0)
     if (!Number.isFinite(length) || length <= 0) {
-        throw createError({ statusCode: 411, statusMessage: '上传需要 Content-Length' })
+        throw createError({ statusCode: 411, message: '上传需要 Content-Length' })
     }
     if (length > avatarMaxSizeBytes() + 1024 * 1024) {
         badRequest(avatarTooLargeMessage())

@@ -226,7 +226,7 @@ async function loadActivity(offset = 0): Promise<void> {
         activityOffset.value = offset + page.length
         activityHasMore.value = page.length === ACTIVITY_PAGE
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.loadActivityFailed')
+        error.value = apiErrorMessage(reason, t('share.loadActivityFailed'))
     } finally {
         activityLoading.value = false
     }
@@ -262,7 +262,7 @@ async function load(): Promise<void> {
             : []
         await loadActivity(0)
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.loadFailed')
+        error.value = apiErrorMessage(reason, t('share.loadFailed'))
     } finally {
         loadingMembers.value = false
     }
@@ -280,7 +280,7 @@ async function changeRole(member: ListMemberDto, role: string): Promise<void> {
         })
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.updateFailed')
+        error.value = apiErrorMessage(reason, t('share.updateFailed'))
     }
 }
 
@@ -290,7 +290,7 @@ async function removeMember(member: ListMemberDto): Promise<void> {
         await $fetch(`/api/lists/${props.list.id}/members/${member.userId}`, { method: 'DELETE' })
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.removeFailed')
+        error.value = apiErrorMessage(reason, t('share.removeFailed'))
     }
 }
 
@@ -305,7 +305,7 @@ async function createInvite(): Promise<void> {
         createdCode.value = result.code
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.createInviteFailed')
+        error.value = apiErrorMessage(reason, t('share.createInviteFailed'))
     } finally {
         creating.value = false
     }
@@ -317,7 +317,7 @@ async function revokeInvite(invite: ListInviteDto): Promise<void> {
         await $fetch(`/api/lists/${props.list.id}/invites/${invite.id}`, { method: 'DELETE' })
         await load()
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('share.revokeFailed')
+        error.value = apiErrorMessage(reason, t('share.revokeFailed'))
     }
 }
 

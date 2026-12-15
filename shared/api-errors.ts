@@ -191,7 +191,7 @@ export function translateApiError(message: string): ApiErrorEntry | null {
 }
 
 /**
- * 按状态码回退通用英文，保证 en-US 下不直接展示中文 statusMessage。
+ * 按状态码回退通用英文，保证 en-US 下不直接展示中文 message。
  */
 export function fallbackApiError(statusCode: number): ApiErrorEntry {
     if (statusCode === 401) {

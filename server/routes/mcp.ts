@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     if (protocol !== 'https' && !isLoopback(url.hostname)) {
         throw createError({
             statusCode: 426,
-            statusMessage: 'MCP HTTP 生产环境必须使用 HTTPS（localhost 例外）',
+            message: 'MCP HTTP 生产环境必须使用 HTTPS（localhost 例外）',
         })
     }
 

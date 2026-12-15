@@ -663,7 +663,7 @@ async function changeAssignee(value: string | number | null | undefined): Promis
         await load()
     } catch (reason) {
         assigneeError.value = !import.meta.client || navigator.onLine
-            ? (reason as { statusMessage?: string }).statusMessage ?? t('tasks.assignFailed')
+            ? apiErrorMessage(reason, t('tasks.assignFailed'))
             : t('tasks.offlineAssign')
     } finally {
         assigneeSaving.value = false

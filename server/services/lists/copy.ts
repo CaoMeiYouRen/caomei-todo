@@ -72,7 +72,7 @@ function nowIso(): string {
 function copyLimitError(): never {
     throw createError({
         statusCode: 400,
-        statusMessage: '单个列表最多复制 1000 个任务',
+        message: '单个列表最多复制 1000 个任务',
         data: { code: 'list_copy_limit' },
     })
 }
@@ -162,7 +162,7 @@ export async function copyList(
     )
     const source = listRows[0]
     if (!source) {
-        throw createError({ statusCode: 404, statusMessage: '列表不存在' })
+        throw createError({ statusCode: 404, message: '列表不存在' })
     }
 
     const directory = backgroundDir(options.dir)

@@ -29,7 +29,7 @@ export function parseBearerToken(header: string | undefined): string | null {
 }
 
 function unauthorized(): never {
-    throw createError({ statusCode: 401, statusMessage: '无效的 agent token' })
+    throw createError({ statusCode: 401, message: '无效的 agent token' })
 }
 
 /**
@@ -44,7 +44,7 @@ export function checkAgentRateLimit(agentId: string, now = Date.now()): void {
     }
     current.count += 1
     if (current.count > limit) {
-        throw createError({ statusCode: 429, statusMessage: 'agent 请求过于频繁' })
+        throw createError({ statusCode: 429, message: 'agent 请求过于频繁' })
     }
 }
 
@@ -122,7 +122,7 @@ export async function authenticateAgentToken(
  */
 export function assertAgentScope(agent: AgentPrincipal, scope: AgentScope): void {
     if (!agent.scopes.includes(scope)) {
-        throw createError({ statusCode: 403, statusMessage: `agent 缺少 ${scope} 权限` })
+        throw createError({ statusCode: 403, message: `agent 缺少 ${scope} 权限` })
     }
 }
 

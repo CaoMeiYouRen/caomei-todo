@@ -34,7 +34,7 @@ export function checkInviteRedeemRate(input: InviteRedeemLimitInput): void {
     if (userCount > RATE_MAX_ATTEMPTS || ipCount > RATE_MAX_ATTEMPTS) {
         throw createError({
             statusCode: 429,
-            statusMessage: '尝试过于频繁，请稍后再试',
+            message: '尝试过于频繁，请稍后再试',
             data: { code: 'invite_rate_limited' },
         })
     }

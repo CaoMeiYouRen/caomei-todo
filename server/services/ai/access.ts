@@ -27,7 +27,7 @@ export async function requireOwnedTask(
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 404, statusMessage: '任务不存在' })
+        throw createError({ statusCode: 404, message: '任务不存在' })
     }
     return row
 }
@@ -60,7 +60,7 @@ export async function requireActiveAssignment(
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 409, statusMessage: '任务没有进行中的指派' })
+        throw createError({ statusCode: 409, message: '任务没有进行中的指派' })
     }
     return { taskId: row.task_id, attempt: Number(row.attempt) }
 }

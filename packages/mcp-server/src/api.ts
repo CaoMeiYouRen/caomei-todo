@@ -76,8 +76,8 @@ export interface HttpTodoApiOptions {
 }
 
 interface ApiErrorBody {
-    statusMessage?: string
     message?: string
+    statusMessage?: string
     code?: string
 }
 
@@ -146,7 +146,7 @@ export class HttpTodoApi implements TodoApi {
         if (!response.ok) {
             const body = await response.json().catch(() => ({})) as ApiErrorBody
             throw new ApiError(
-                body.statusMessage ?? body.message ?? `请求失败（HTTP ${response.status}）`,
+                body.message ?? body.statusMessage ?? `请求失败（HTTP ${response.status}）`,
                 response.status,
                 body.code,
             )

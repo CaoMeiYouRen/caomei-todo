@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
     const form = await readMultipartFormData(event)
     const file = form?.find((item) => item.name === 'file')
     if (!file) {
-        throw createError({ statusCode: 400, statusMessage: '缺少文件' })
+        throw createError({ statusCode: 400, message: '缺少文件' })
     }
     const saved = await saveAvatar(user.id, file.data)
     const version = Date.parse(saved.updatedAt) || Date.now()

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 扫描 server/ 下面向用户的中文 statusMessage，确保已在 shared/api-errors 注册。
+ * 扫描 server/ 下面向用户的中文 createError message，确保已在 shared/api-errors 注册。
  * 动态插值消息由运行时按状态码回退通用英文，这里只校验静态字面量。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -10,8 +10,9 @@ import { translateApiError } from '../shared/api-errors.ts'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CJK = /[\u4e00-\u9fff]/
-const STATUS_MESSAGE = /statusMessage:\s*(?:`([^`]+)`|'([^']+)'|"([^"]+)")/g
-const HELPER_MESSAGE = /\b(?:badRequest|forbidden|notFound|conflict)\(\s*'([^']+)'/g
+const CREATE_ERROR = /\bcreateError\(\s*\{([\s\S]*?)\}\s*\)/g
+const MESSAGE_LITERAL = /\bmessage:\s*(?:`([^`]+)`|'([^']+)'|"([^"]+)")/g
+const HELPER_MESSAGE = /\b(?:badRequest|forbidden|notFound|conflict)\(\s*(?:'([^']+)'|"([^"]+)")/g
 
 function sourceFiles(directory, out = []) {
     for (const entry of readdirSync(directory)) {
@@ -30,11 +31,13 @@ export function collectUnmapped(files) {
     for (const file of files) {
         const content = readFileSync(file, 'utf8')
         const messages = []
-        for (const match of content.matchAll(STATUS_MESSAGE)) {
-            messages.push(match[1] ?? match[2] ?? match[3] ?? '')
+        for (const call of content.matchAll(CREATE_ERROR)) {
+            for (const match of (call[1] ?? '').matchAll(MESSAGE_LITERAL)) {
+                messages.push(match[1] ?? match[2] ?? match[3] ?? '')
+            }
         }
         for (const match of content.matchAll(HELPER_MESSAGE)) {
-            messages.push(match[1] ?? '')
+            messages.push(match[1] ?? match[2] ?? '')
         }
         for (const message of messages) {
             if (!CJK.test(message) || message.includes('${')) {

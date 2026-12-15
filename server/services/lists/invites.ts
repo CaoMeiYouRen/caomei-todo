@@ -40,7 +40,7 @@ export interface RedeemedListInvite {
 }
 
 function inviteError(statusCode: number, code: string, message: string): never {
-    throw createError({ statusCode, statusMessage: message, data: { code } })
+    throw createError({ statusCode, message, data: { code } })
 }
 
 function badRequest(message: string, code = 'invite_invalid'): never {

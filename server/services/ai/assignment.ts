@@ -26,11 +26,11 @@ interface AssignmentRow {
 }
 
 function conflict(message: string): never {
-    throw createError({ statusCode: 409, statusMessage: message })
+    throw createError({ statusCode: 409, message })
 }
 
 function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+    throw createError({ statusCode: 400, message })
 }
 
 function nowIso(): string {
@@ -62,7 +62,7 @@ async function selectAgent(dataSource: DataSource, ownerId: string, agentId: str
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 404, statusMessage: 'Agent 不存在' })
+        throw createError({ statusCode: 404, message: 'Agent 不存在' })
     }
     if (!row.enabled) {
         badRequest('Agent 已禁用')

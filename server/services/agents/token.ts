@@ -42,7 +42,7 @@ export function parseAgentToken(token: string): { agentId: string, secret: strin
 function pepper(): string {
     const value = getEnv().MCP_TOKEN_PEPPER
     if (!value) {
-        throw createError({ statusCode: 503, statusMessage: 'MCP_TOKEN_PEPPER 未配置' })
+        throw createError({ statusCode: 503, message: 'MCP_TOKEN_PEPPER 未配置' })
     }
     return value
 }

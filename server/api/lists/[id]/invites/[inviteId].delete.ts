@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const listId = getRouterParam(event, 'id')
     const inviteId = getRouterParam(event, 'inviteId')
     if (!listId || !inviteId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少列表或邀请 ID' })
+        throw createError({ statusCode: 400, message: '缺少列表或邀请 ID' })
     }
     const dataSource = await getDataSource()
     await revokeListInvite(dataSource, user.id, listId, inviteId)

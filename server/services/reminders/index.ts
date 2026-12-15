@@ -14,11 +14,11 @@ export interface ReminderReceiver {
 }
 
 function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+    throw createError({ statusCode: 404, message })
 }
 
 function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+    throw createError({ statusCode: 400, message })
 }
 
 function nowIso(): string {
@@ -129,7 +129,7 @@ async function assertUniqueReminderSlot(
     if (rows.some((row) => row.id !== excludeId)) {
         throw createError({
             statusCode: 400,
-            statusMessage: '同一时间已有提醒，可在该提醒上增减渠道',
+            message: '同一时间已有提醒，可在该提醒上增减渠道',
             data: { code: 'reminder_duplicate' },
         })
     }

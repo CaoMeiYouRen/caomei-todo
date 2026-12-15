@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const taskId = getRouterParam(event, 'id')
     const reminderId = getRouterParam(event, 'reminderId')
     if (!taskId || !reminderId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少任务或提醒 ID' })
+        throw createError({ statusCode: 400, message: '缺少任务或提醒 ID' })
     }
     const dataSource = await getDataSource()
     await deleteReminder(dataSource, user.id, taskId, reminderId)

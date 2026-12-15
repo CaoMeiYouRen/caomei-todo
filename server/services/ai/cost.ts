@@ -35,7 +35,7 @@ function monthRange(month: string): { start: string, end: string } {
     const year = Number(yearText)
     const monthIndex = Number(monthText) - 1
     if (!Number.isInteger(year) || !Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
-        throw createError({ statusCode: 400, statusMessage: 'month 需为 YYYY-MM' })
+        throw createError({ statusCode: 400, message: 'month 需为 YYYY-MM' })
     }
     const start = new Date(Date.UTC(year, monthIndex, 1)).toISOString()
     const end = new Date(Date.UTC(year, monthIndex + 1, 1)).toISOString()
@@ -50,7 +50,7 @@ async function selectAgentBudget(dataSource: DataSource, ownerId: string, agentI
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 404, statusMessage: 'Agent 不存在' })
+        throw createError({ statusCode: 404, message: 'Agent 不存在' })
     }
     return row
 }
@@ -135,6 +135,6 @@ export async function assertBudgetAvailable(
 ): Promise<void> {
     const decision = await getBudgetDecision(dataSource, ownerId, agentId)
     if (decision.message) {
-        throw createError({ statusCode: 409, statusMessage: decision.message })
+        throw createError({ statusCode: 409, message: decision.message })
     }
 }

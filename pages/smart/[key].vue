@@ -12,7 +12,7 @@ const keys: SmartListKey[] = ['my-day', 'important', 'planned', 'assigned', 'all
 const view = computed<SmartListKey>(() => {
     const key = typeof route.params.key === 'string' ? route.params.key : ''
     if (!keys.includes(key as SmartListKey)) {
-        throw createError({ statusCode: 404, statusMessage: '智能清单不存在' })
+        throw createError({ statusCode: 404, message: '智能清单不存在' })
     }
     return key as SmartListKey
 })

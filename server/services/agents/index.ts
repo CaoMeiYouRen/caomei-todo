@@ -20,7 +20,7 @@ export interface AgentRow {
 }
 
 function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+    throw createError({ statusCode: 404, message })
 }
 
 function nowIso(): string {

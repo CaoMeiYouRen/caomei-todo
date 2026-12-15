@@ -57,18 +57,18 @@ function replay<T>(row: RequestRow, key: IdempotentKey): T {
     if (row.request_hash !== key.requestHash) {
         throw createError({
             statusCode: 409,
-            statusMessage: '同一个 clientRequestId 不能用于不同的请求参数',
+            message: '同一个 clientRequestId 不能用于不同的请求参数',
         })
     }
     if (row.status === 'succeeded' && row.response !== null) {
         return JSON.parse(row.response) as T
     }
     if (row.status === 'pending') {
-        throw createError({ statusCode: 409, statusMessage: '同一请求正在处理中' })
+        throw createError({ statusCode: 409, message: '同一请求正在处理中' })
     }
     throw createError({
         statusCode: 409,
-        statusMessage: `上次请求失败：${row.last_error ?? '未知错误'}`,
+        message: `上次请求失败：${row.last_error ?? '未知错误'}`,
     })
 }
 
@@ -97,7 +97,7 @@ export async function executeIdempotent<T>(
         if (raced) {
             return replay<T>(raced, key)
         }
-        throw createError({ statusCode: 409, statusMessage: '请求冲突，请重试' })
+        throw createError({ statusCode: 409, message: '请求冲突，请重试' })
     }
 
     try {

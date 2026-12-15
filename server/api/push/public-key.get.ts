@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
     await requireUser(event)
     const config = getVapidConfig()
     if (!config) {
-        throw createError({ statusCode: 503, statusMessage: 'Web Push 未配置 VAPID 密钥' })
+        throw createError({ statusCode: 503, message: 'Web Push 未配置 VAPID 密钥' })
     }
     return { publicKey: config.publicKey }
 })

@@ -15,11 +15,11 @@ interface TagRow {
 }
 
 function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+    throw createError({ statusCode: 404, message })
 }
 
 function conflict(message: string): never {
-    throw createError({ statusCode: 409, statusMessage: message })
+    throw createError({ statusCode: 409, message })
 }
 
 function mapTag(row: TagRow): TagDto {
@@ -229,7 +229,7 @@ export async function setTaskTags(
 ): Promise<TagDto[]> {
     await getTaskAccess(dataSource, ownerId, taskId, 'editor')
     if (new Set(tagIds).size !== tagIds.length) {
-        throw createError({ statusCode: 400, statusMessage: '标签不能重复' })
+        throw createError({ statusCode: 400, message: '标签不能重复' })
     }
     if (tagIds.length > 0) {
         const placeholders = tagIds.map(() => '?').join(', ')
@@ -238,7 +238,7 @@ export async function setTaskTags(
             [ownerId, ...tagIds],
         )
         if (rows.length !== tagIds.length) {
-            throw createError({ statusCode: 400, statusMessage: '标签不存在或不属于当前用户' })
+            throw createError({ statusCode: 400, message: '标签不存在或不属于当前用户' })
         }
     }
     await dataSource.transaction(async (manager) => {

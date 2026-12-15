@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const taskId = getRouterParam(event, 'id')
     const attachmentId = getRouterParam(event, 'attachmentId')
     if (!taskId || !attachmentId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少任务或附件 ID' })
+        throw createError({ statusCode: 400, message: '缺少任务或附件 ID' })
     }
     const dataSource = await getDataSource()
     const file = await readAttachment(dataSource, user.id, taskId, attachmentId)

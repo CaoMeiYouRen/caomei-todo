@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event)
     const key = getRouterParam(event, 'key')
     if (!key || !isSmartListKey(key)) {
-        throw createError({ statusCode: 400, statusMessage: '未知的智能清单' })
+        throw createError({ statusCode: 400, message: '未知的智能清单' })
     }
     const today = readTodayQuery(event)
     const dataSource = await getDataSource()

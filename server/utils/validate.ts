@@ -23,7 +23,7 @@ function parseOrThrow<T>(schema: ZodType<T>, value: unknown): T {
         const path = issue?.path.join('.')
         throw createError({
             statusCode: 400,
-            statusMessage: issue ? `${path ? `${path}: ` : ''}${issue.message}` : '请求参数无效',
+            message: issue ? `${path ? `${path}: ` : ''}${issue.message}` : '请求参数无效',
         })
     }
     return result.data

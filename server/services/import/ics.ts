@@ -135,7 +135,7 @@ export async function importIcs(
     await getList(dataSource, ownerId, input.listId)
     const parsed = parseIcs(input.text, input.timeZone)
     if (!parsed.tasks.length) {
-        throw createError({ statusCode: 400, statusMessage: '没有找到可导入的 VTODO' })
+        throw createError({ statusCode: 400, message: '没有找到可导入的 VTODO' })
     }
 
     return dataSource.transaction(async (manager) => {

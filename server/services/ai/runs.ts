@@ -52,7 +52,7 @@ async function selectRun(dataSource: DataSource, id: string): Promise<RunRow> {
     )
     const row = rows[0]
     if (!row) {
-        throw createError({ statusCode: 404, statusMessage: '运行记录不存在' })
+        throw createError({ statusCode: 404, message: '运行记录不存在' })
     }
     return row
 }
@@ -83,7 +83,7 @@ export async function startRun(
     const budget = await getBudgetDecision(dataSource, agent.ownerId, agent.id)
     if (budget.message) {
         await failAssignment(dataSource, agent, input.taskId, budget.message, { maxAttempts: 1 })
-        throw createError({ statusCode: 409, statusMessage: budget.message })
+        throw createError({ statusCode: 409, message: budget.message })
     }
 
     const id = uuidv7()
@@ -106,10 +106,10 @@ export async function updateRun(
 ): Promise<AiRunDto> {
     const existing = await selectRun(dataSource, runId)
     if (existing.agent_id !== agent.id) {
-        throw createError({ statusCode: 404, statusMessage: '运行记录不存在' })
+        throw createError({ statusCode: 404, message: '运行记录不存在' })
     }
     if (existing.status !== 'running') {
-        throw createError({ statusCode: 409, statusMessage: '运行记录已结束' })
+        throw createError({ statusCode: 409, message: '运行记录已结束' })
     }
 
     const model = input.model !== undefined ? input.model : existing.model
@@ -121,12 +121,12 @@ export async function updateRun(
             costUsd = calculateCost(model, tokensIn, tokensOut)
         } catch (error) {
             if (error instanceof UnknownModelError) {
-                throw createError({ statusCode: 400, statusMessage: error.message })
+                throw createError({ statusCode: 400, message: error.message })
             }
             throw error
         }
     } else if (tokensIn > 0 || tokensOut > 0) {
-        throw createError({ statusCode: 400, statusMessage: '缺少模型，无法计算成本' })
+        throw createError({ statusCode: 400, message: '缺少模型，无法计算成本' })
     }
 
     const fields: string[] = []
@@ -172,7 +172,7 @@ export async function listRunsForTask(
         [taskId, ownerId],
     )
     if (!owned[0]) {
-        throw createError({ statusCode: 404, statusMessage: '任务不存在' })
+        throw createError({ statusCode: 404, message: '任务不存在' })
     }
     const rows: RunRow[] = await dataSource.query(
         `SELECT id, task_id, agent_id, attempt, status, model, tokens_in, tokens_out, cost_usd, started_at, finished_at, last_error

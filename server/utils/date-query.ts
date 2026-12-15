@@ -13,7 +13,7 @@ export function readTodayQuery(event: H3Event): string {
         return `${now.getFullYear()}-${month}-${day}`
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-        throw createError({ statusCode: 400, statusMessage: 'today 需为 YYYY-MM-DD' })
+        throw createError({ statusCode: 400, message: 'today 需为 YYYY-MM-DD' })
     }
     return raw
 }

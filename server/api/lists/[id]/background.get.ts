@@ -9,12 +9,12 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event)
     const listId = getRouterParam(event, 'id')
     if (!listId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少列表 ID' })
+        throw createError({ statusCode: 400, message: '缺少列表 ID' })
     }
     const dataSource = await getDataSource()
     const background = await readListBackground(dataSource, user.id, listId)
     if (!background) {
-        throw createError({ statusCode: 404, statusMessage: '背景不存在' })
+        throw createError({ statusCode: 404, message: '背景不存在' })
     }
     setHeader(event, 'content-type', background.mime)
     setHeader(event, 'cache-control', 'private, max-age=300')

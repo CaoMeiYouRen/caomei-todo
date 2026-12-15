@@ -92,7 +92,7 @@ describe('agent 鉴权', () => {
         ]
         for (const token of cases) {
             await expect(authenticateAgentToken(dataSource, token))
-                .rejects.toMatchObject({ statusCode: 401, statusMessage: '无效的 agent token' })
+                .rejects.toMatchObject({ statusCode: 401, message: '无效的 agent token' })
         }
 
         await updateAgent(dataSource, 'user-1', created.id, { enabled: false })

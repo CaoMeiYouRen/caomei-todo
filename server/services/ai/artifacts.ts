@@ -20,11 +20,11 @@ interface ArtifactRow {
 }
 
 function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+    throw createError({ statusCode: 400, message })
 }
 
 function notFound(message: string): never {
-    throw createError({ statusCode: 404, statusMessage: message })
+    throw createError({ statusCode: 404, message })
 }
 
 export function mapArtifact(row: ArtifactRow): TaskArtifactDto {

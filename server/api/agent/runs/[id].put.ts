@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const agent = await requireAgentScope(event, 'tasks:write')
     const id = getRouterParam(event, 'id')
     if (!id) {
-        throw createError({ statusCode: 400, statusMessage: '缺少运行记录 ID' })
+        throw createError({ statusCode: 400, message: '缺少运行记录 ID' })
     }
     const input = await readValidatedJson(event, updateRunSchema)
     const dataSource = await getDataSource()

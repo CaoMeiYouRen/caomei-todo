@@ -15,11 +15,11 @@ function matches(provided: string, expected: string): boolean {
 export function assertCronSecret(event: H3Event): void {
     const expected = getEnv().CRON_SECRET
     if (!expected) {
-        throw createError({ statusCode: 503, statusMessage: 'CRON_SECRET 未配置' })
+        throw createError({ statusCode: 503, message: 'CRON_SECRET 未配置' })
     }
     const header = getHeader(event, 'authorization') ?? ''
     const provided = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : ''
     if (!matches(provided, expected)) {
-        throw createError({ statusCode: 401, statusMessage: '无效的 CRON_SECRET' })
+        throw createError({ statusCode: 401, message: '无效的 CRON_SECRET' })
     }
 }

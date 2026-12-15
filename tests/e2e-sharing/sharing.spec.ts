@@ -173,7 +173,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
             await route.fulfill({
                 status: 500,
                 contentType: 'application/json',
-                body: JSON.stringify({ statusMessage: '上传失败' }),
+                body: JSON.stringify({ message: '上传失败' }),
             })
             return
         }

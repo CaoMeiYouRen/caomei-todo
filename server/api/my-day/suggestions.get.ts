@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     const query = getQuery(event)
     const rawTz = typeof query.tz === 'string' ? query.tz : 'UTC'
     if (!isValidTimeZone(rawTz)) {
-        throw createError({ statusCode: 400, statusMessage: '时区无效' })
+        throw createError({ statusCode: 400, message: '时区无效' })
     }
     const dataSource = await getDataSource()
     return listMyDaySuggestions(dataSource, user.id, today, rawTz)

@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const listId = getRouterParam(event, 'id')
     const memberId = getRouterParam(event, 'userId')
     if (!listId || !memberId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少列表或成员 ID' })
+        throw createError({ statusCode: 400, message: '缺少列表或成员 ID' })
     }
     const dataSource = await getDataSource()
     await removeListMember(dataSource, user.id, listId, memberId)

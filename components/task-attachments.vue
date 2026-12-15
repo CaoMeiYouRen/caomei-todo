@@ -205,7 +205,7 @@ async function load(): Promise<void> {
         attachments.value = await $fetch<AttachmentDto[]>(`/api/tasks/${props.taskId}/attachments`)
         await loadThumbs(attachments.value)
     } catch (reason) {
-        error.value = (reason as { statusMessage?: string }).statusMessage ?? t('attachments.loadFailed')
+        error.value = apiErrorMessage(reason, t('attachments.loadFailed'))
     } finally {
         loading.value = false
     }
@@ -249,8 +249,8 @@ function upload(file: File): Promise<void> {
                 return
             }
             try {
-                const body = JSON.parse(request.responseText) as { statusMessage?: string, message?: string }
-                error.value = body.statusMessage ?? body.message ?? t('attachments.uploadFailed')
+                const body = JSON.parse(request.responseText) as { message?: string, statusMessage?: string }
+                error.value = body.message ?? body.statusMessage ?? t('attachments.uploadFailed')
             } catch {
                 error.value = t('attachments.uploadFailed')
             }
@@ -300,7 +300,7 @@ async function confirmDelete(): Promise<void> {
         await load()
         uploadInput.value?.focus()
     } catch (reason) {
-        deleteError.value = (reason as { statusMessage?: string }).statusMessage ?? t('attachments.deleteFailed')
+        deleteError.value = apiErrorMessage(reason, t('attachments.deleteFailed'))
     } finally {
         deleting.value = false
     }

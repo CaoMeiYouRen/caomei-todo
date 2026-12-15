@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event)
     const listId = getRouterParam(event, 'id')
     if (!listId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少列表 ID' })
+        throw createError({ statusCode: 400, message: '缺少列表 ID' })
     }
     const dataSource = await getDataSource()
     await assertListRole(dataSource, user.id, listId, 'editor')
@@ -21,7 +21,7 @@ export default defineEventHandler(async (event) => {
     const form = await readMultipartFormData(event)
     const file = form?.find((item) => item.name === 'file')
     if (!file) {
-        throw createError({ statusCode: 400, statusMessage: '缺少文件' })
+        throw createError({ statusCode: 400, message: '缺少文件' })
     }
     const backgroundKey = await uploadListBackground(dataSource, user.id, listId, { buffer: file.data })
     setResponseStatus(event, 201)

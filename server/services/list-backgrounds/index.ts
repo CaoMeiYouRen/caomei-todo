@@ -26,7 +26,7 @@ export interface ListBackgroundFile {
 }
 
 function badRequest(message: string): never {
-    throw createError({ statusCode: 400, statusMessage: message })
+    throw createError({ statusCode: 400, message })
 }
 
 export function backgroundDir(custom?: string): string {
@@ -53,7 +53,7 @@ export function resolveBackgroundPath(directory: string, storageKey: string): st
 export function validateDeclaredLength(raw: string | null | undefined): number {
     const length = Number(raw ?? 0)
     if (!Number.isFinite(length) || length <= 0) {
-        throw createError({ statusCode: 411, statusMessage: '上传需要 Content-Length' })
+        throw createError({ statusCode: 411, message: '上传需要 Content-Length' })
     }
     if (length > MAX_BACKGROUND_SIZE + 1024 * 1024) {
         badRequest('背景图不能超过 5MB')

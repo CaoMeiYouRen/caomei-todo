@@ -15,7 +15,7 @@ export async function requireUser(event: H3Event): Promise<SessionUser> {
     if (!session?.user) {
         throw createError({
             statusCode: 401,
-            statusMessage: '请先登录',
+            message: '请先登录',
         })
     }
     return {

@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     const query = getQuery(event)
     const raw = typeof query.q === 'string' ? query.q : ''
     if (raw.length > 200) {
-        throw createError({ statusCode: 400, statusMessage: '搜索词最多 200 个字符' })
+        throw createError({ statusCode: 400, message: '搜索词最多 200 个字符' })
     }
     const includeCompleted = query.includeCompleted === 'true'
     const dataSource = await getDataSource()

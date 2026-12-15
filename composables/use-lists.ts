@@ -10,13 +10,13 @@ interface FetchErrorLike {
     message?: string
 }
 
-export function apiErrorMessage(error: unknown): string {
+export function apiErrorMessage(error: unknown, fallback = '操作失败，请稍后重试'): string {
     const candidate = error as FetchErrorLike | null
     return candidate?.data?.message
         ?? candidate?.data?.statusMessage
         ?? candidate?.statusMessage
         ?? candidate?.message
-        ?? '操作失败，请稍后重试'
+        ?? fallback
 }
 
 /**

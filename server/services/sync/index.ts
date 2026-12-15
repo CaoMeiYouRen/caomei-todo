@@ -28,8 +28,8 @@ function rejectionCodeOf(error: unknown): 'forbidden' | 'not_found' | 'invalid' 
 }
 
 function messageOf(error: unknown): string {
-    const candidate = error as { statusMessage?: string, message?: string }
-    return candidate.statusMessage ?? candidate.message ?? '操作失败'
+    const candidate = error as { message?: string, statusMessage?: string }
+    return candidate.message || candidate.statusMessage || '操作失败'
 }
 
 export async function pullChanges(
@@ -145,7 +145,7 @@ export async function pushOps(
                 delete rest.listId
                 const parsed = createTaskSchema.safeParse(rest)
                 if (!parsed.success) {
-                    throw createError({ statusCode: 400, statusMessage: parsed.error.issues[0]?.message ?? '任务参数无效' })
+                    throw createError({ statusCode: 400, message: parsed.error.issues[0]?.message ?? '任务参数无效' })
                 }
                 const task = await createTask(dataSource, ownerId, listId, parsed.data, { id: op.entityId })
                 result = { opId: op.opId, status: 'applied', result: task }
@@ -161,7 +161,7 @@ export async function pushOps(
                 } else {
                     const parsed = updateTaskSchema.safeParse(op.payload ?? {})
                     if (!parsed.success) {
-                        throw createError({ statusCode: 400, statusMessage: parsed.error.issues[0]?.message ?? '任务参数无效' })
+                        throw createError({ statusCode: 400, message: parsed.error.issues[0]?.message ?? '任务参数无效' })
                     }
                     const task = await updateTask(dataSource, ownerId, op.entityId, parsed.data)
                     result = { opId: op.opId, status: 'applied', result: task }

@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
     const taskId = getRouterParam(event, 'id')
     const artifactId = getRouterParam(event, 'artifactId')
     if (!taskId || !artifactId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少任务或产出物 ID' })
+        throw createError({ statusCode: 400, message: '缺少任务或产出物 ID' })
     }
     const dataSource = await getDataSource()
     const file = await resolveArtifactFile(dataSource, user.id, taskId, artifactId)

@@ -43,24 +43,24 @@ export async function importJsonPackage(
 
     for (const list of pkg.lists) {
         if (list.groupId && !groupIds.has(list.groupId)) {
-            throw createError({ statusCode: 400, statusMessage: `列表 ${list.name} 引用了不存在的分组` })
+            throw createError({ statusCode: 400, message: `列表 ${list.name} 引用了不存在的分组` })
         }
     }
     for (const task of pkg.tasks) {
         if (!listIds.has(task.listId)) {
-            throw createError({ statusCode: 400, statusMessage: `任务 ${task.title} 引用了不存在的列表` })
+            throw createError({ statusCode: 400, message: `任务 ${task.title} 引用了不存在的列表` })
         }
         for (const tag of task.tags) {
             if (!tagIds.has(tag.id)) {
-                throw createError({ statusCode: 400, statusMessage: `任务 ${task.title} 引用了不存在的标签` })
+                throw createError({ statusCode: 400, message: `任务 ${task.title} 引用了不存在的标签` })
             }
         }
     }
     if (taskIds.size !== pkg.tasks.length) {
-        throw createError({ statusCode: 400, statusMessage: '任务 ID 重复' })
+        throw createError({ statusCode: 400, message: '任务 ID 重复' })
     }
     if (listIds.size !== pkg.lists.length) {
-        throw createError({ statusCode: 400, statusMessage: '列表 ID 重复' })
+        throw createError({ statusCode: 400, message: '列表 ID 重复' })
     }
 
     const incomingListIds = pkg.lists.map((list) => list.id)
@@ -73,7 +73,7 @@ export async function importJsonPackage(
         if (existing.some((row) => row.owner_id !== ownerId)) {
             throw createError({
                 statusCode: 409,
-                statusMessage: '导入包包含他人的共享列表，请重新导出仅含本人列表的备份',
+                message: '导入包包含他人的共享列表，请重新导出仅含本人列表的备份',
                 data: { code: 'IMPORT_SHARED_LIST' },
             })
         }
@@ -104,7 +104,7 @@ export async function importJsonPackage(
                 ids,
             )
             if (existing.length) {
-                throw createError({ statusCode: 409, statusMessage: '导入包与现有数据 ID 冲突，请先清空或更换导入包' })
+                throw createError({ statusCode: 409, message: '导入包与现有数据 ID 冲突，请先清空或更换导入包' })
             }
         }
 

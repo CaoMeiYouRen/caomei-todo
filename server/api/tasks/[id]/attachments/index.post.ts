@@ -10,18 +10,18 @@ export default defineEventHandler(async (event) => {
     const user = await requireUser(event)
     const taskId = getRouterParam(event, 'id')
     if (!taskId) {
-        throw createError({ statusCode: 400, statusMessage: '缺少任务 ID' })
+        throw createError({ statusCode: 400, message: '缺少任务 ID' })
     }
     const declaredLength = Number(getHeader(event, 'content-length') ?? 0)
     if (Number.isFinite(declaredLength) && declaredLength > 21 * 1024 * 1024) {
-        throw createError({ statusCode: 400, statusMessage: '单个附件不能超过 20MB' })
+        throw createError({ statusCode: 400, message: '单个附件不能超过 20MB' })
     }
     const dataSource = await getDataSource()
     await getTaskAccess(dataSource, user.id, taskId, 'editor')
     const form = await readMultipartFormData(event)
     const file = form?.find((item) => item.name === 'file')
     if (!file) {
-        throw createError({ statusCode: 400, statusMessage: '缺少文件' })
+        throw createError({ statusCode: 400, message: '缺少文件' })
     }
     return createAttachment(dataSource, user.id, taskId, {
         buffer: file.data,
