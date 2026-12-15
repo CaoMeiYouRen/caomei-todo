@@ -1,6 +1,6 @@
 # 部署指南（Docker / 自托管 Node）
 
-> 版本：v1.2 │ 日期：2026-12-15
+> 版本：v1.3 │ 日期：2026-12-16
 > 适用范围：一期单实例 SQLite 部署，Docker Compose 为主、Node 直跑为备选。
 > 相关：[README 部署段](../../README.md#-部署) · [技术架构 §14](../design/02-architecture.md#14-部署) · [备份与本机恢复](../design/13-backup-restore.md) · [真实环境 runbook](./real-environment-runbook.md)
 
@@ -103,6 +103,13 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 本地构建产出 `caomeiyouren/caomei-todo:local`，不会覆盖默认的远端镜像 tag。
+
+### 1.6 自动部署（GitHub Actions → Jenkins）
+
+`master` 代码改动触发 `docker.yml` 构建并发布多架构镜像；merge 作业在镜像校验与 README 同步后，会触发 Jenkins 主站任务 `caomei-todo`，传入本次 `caomeiyouren/caomei-todo:sha-<短提交>` 镜像参数。也可以在 Actions 中手动触发 `Publish Docker Image`（`workflow_dispatch`）。
+
+- 仓库需配置 secrets：`JENKINS_URL`（Jenkins 根地址）、`JENKINS_TOKEN`（触发用户凭据）、`JENKINS_JOB_TOKEN`（job token）。
+- 若 Jenkins job 不在根路径，`JENKINS_URL` 应按实际 job 路径配置，并同步调整工作流中的 job 路径。
 
 ## 2. 环境变量
 
