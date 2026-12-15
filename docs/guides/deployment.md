@@ -205,7 +205,7 @@ server {
 
 - `APP_URL` 必须与外部 origin 一致；反向代理必须保留 `Host`，并传 `X-Forwarded-Proto: https`（MCP HTTP 会检查协议）。
 - 附件上限 20MB、列表背景上限 5MB、头像默认 5MB（`AVATAR_MAX_SIZE_MB` 可配至 20MB）；`client_max_body_size` 至少 25m。
-- better-auth 默认只从单值 `X-Forwarded-For` 解析客户端 IP；用 `$proxy_add_x_forwarded_for` 追加出多个 IP 时会退回共享限流桶。建议像上面一样覆盖为真实客户端 IP。
+- better-auth 从单值 `X-Forwarded-For` 解析客户端 IP；服务入口会保留反向代理写入的值，缺失时用连接地址补齐（直接访问容器端口也能限流）。用 `$proxy_add_x_forwarded_for` 追加多个 IP 时仍会退回共享限流桶，建议像上面一样覆盖为真实客户端 IP。
 - 把 Compose 的端口改为 `127.0.0.1:3000:3000`，或用防火墙只放行反向代理，不要让 3000 直接暴露公网。
 
 ## 4. 数据卷与权限
