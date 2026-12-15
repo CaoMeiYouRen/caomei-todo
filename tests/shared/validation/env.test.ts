@@ -15,6 +15,14 @@ describe('env schema', () => {
         expect(env.ALLOW_REGISTRATION).toBe(false)
         expect(env.PORT).toBe(3000)
         expect(env.AVATARS_DIR).toBe('./data/attachments/avatars')
+        expect(env.AVATAR_MAX_SIZE_MB).toBe(5)
+    })
+
+    it('AVATAR_MAX_SIZE_MB 接受 1–20 的整数，越界或非整数失败', () => {
+        expect(parseEnv({ ...valid, AVATAR_MAX_SIZE_MB: '10' }).AVATAR_MAX_SIZE_MB).toBe(10)
+        expect(() => parseEnv({ ...valid, AVATAR_MAX_SIZE_MB: '0' })).toThrow('AVATAR_MAX_SIZE_MB')
+        expect(() => parseEnv({ ...valid, AVATAR_MAX_SIZE_MB: '21' })).toThrow('AVATAR_MAX_SIZE_MB')
+        expect(() => parseEnv({ ...valid, AVATAR_MAX_SIZE_MB: '1.5' })).toThrow('AVATAR_MAX_SIZE_MB')
     })
 
     it('接受布尔与字符串形式的 ALLOW_REGISTRATION', () => {

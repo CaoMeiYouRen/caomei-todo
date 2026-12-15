@@ -9,7 +9,7 @@ describe('API 错误本地化', () => {
 
     it('个人中心错误返回稳定 code 与英文', () => {
         expect(translateApiError('昵称不能超过 50 个字符')).toEqual({ code: 'profile_name_too_long', en: 'Display name must be at most 50 characters' })
-        expect(translateApiError('头像不能超过 2MB')).toEqual({ code: 'avatar_too_large', en: 'Avatar must be at most 2MB' })
+        expect(translateApiError('头像不能超过 5MB')).toEqual({ code: 'avatar_too_large', en: 'Avatar must be at most 5MB' })
         expect(translateApiError('仅支持 JPEG / PNG / WebP 头像')).toEqual({ code: 'unsupported_avatar_type', en: 'Only JPEG / PNG / WebP avatars are supported' })
     })
 

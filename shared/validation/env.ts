@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+    AVATAR_MAX_SIZE_MB_DEFAULT,
+    AVATAR_MAX_SIZE_MB_MAX,
+    AVATAR_MAX_SIZE_MB_MIN,
+} from './profile'
 
 const booleanish = z.union([
     z.boolean(),
@@ -34,6 +39,10 @@ export const envSchema = z.object({
     ARTIFACTS_DIR: z.string().trim().default('./data/artifacts'),
     ATTACHMENTS_DIR: z.string().trim().default('./data/attachments'),
     AVATARS_DIR: z.string().trim().default('./data/attachments/avatars'),
+    AVATAR_MAX_SIZE_MB: z.coerce.number().int()
+        .min(AVATAR_MAX_SIZE_MB_MIN)
+        .max(AVATAR_MAX_SIZE_MB_MAX)
+        .default(AVATAR_MAX_SIZE_MB_DEFAULT),
     ATTACHMENT_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
     MARKDOWN_MIRROR_PATH: z.string().trim().optional(),

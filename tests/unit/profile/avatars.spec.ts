@@ -3,12 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-    MAX_AVATAR_SIZE,
     avatarDir,
+    avatarMaxSizeBytes,
+    avatarMaxSizeMb,
     deleteAvatar,
     readAvatar,
     resolveAvatarPath,
     saveAvatar,
+    validateAvatarDeclaredLength,
     validateAvatarUpload,
 } from '../../../server/services/avatars'
 
@@ -41,9 +43,63 @@ describe('用户头像', () => {
         expect(validateAvatarUpload(JPEG)).toEqual({ ext: 'jpg', mime: 'image/jpeg' })
         expect(validateAvatarUpload(PNG)).toEqual({ ext: 'png', mime: 'image/png' })
         expect(() => validateAvatarUpload(Buffer.alloc(0))).toThrow('头像不能为空')
-        expect(() => validateAvatarUpload(Buffer.concat([PNG, Buffer.alloc(MAX_AVATAR_SIZE)])))
-            .toThrow('头像不能超过 2MB')
+        expect(() => validateAvatarUpload(Buffer.concat([PNG, Buffer.alloc(avatarMaxSizeBytes())])))
+            .toThrow(`头像不能超过 ${avatarMaxSizeMb()}MB`)
         expect(() => validateAvatarUpload(Buffer.from('GIF89a'))).toThrow('仅支持 JPEG / PNG / WebP 头像')
+    })
+
+    it('头像大小上限由 AVATAR_MAX_SIZE_MB 控制，非法值回退默认 5MB', () => {
+        const previous = process.env.AVATAR_MAX_SIZE_MB
+        try {
+            delete process.env.AVATAR_MAX_SIZE_MB
+            expect(avatarMaxSizeMb()).toBe(5)
+            expect(avatarMaxSizeBytes()).toBe(5 * 1024 * 1024)
+
+            process.env.AVATAR_MAX_SIZE_MB = '1'
+            expect(avatarMaxSizeMb()).toBe(1)
+            expect(() => validateAvatarUpload(Buffer.concat([PNG, Buffer.alloc(1024 * 1024)])))
+                .toThrow('头像不能超过 1MB')
+
+            process.env.AVATAR_MAX_SIZE_MB = '0'
+            expect(avatarMaxSizeMb()).toBe(5)
+            process.env.AVATAR_MAX_SIZE_MB = '21'
+            expect(avatarMaxSizeMb()).toBe(5)
+            process.env.AVATAR_MAX_SIZE_MB = 'not-a-number'
+            expect(avatarMaxSizeMb()).toBe(5)
+        } finally {
+            if (previous === undefined) {
+                delete process.env.AVATAR_MAX_SIZE_MB
+            } else {
+                process.env.AVATAR_MAX_SIZE_MB = previous
+            }
+        }
+    })
+
+    it('上传前要求 Content-Length，超限按配置提前拒绝', () => {
+        const previous = process.env.AVATAR_MAX_SIZE_MB
+        try {
+            delete process.env.AVATAR_MAX_SIZE_MB
+            const max = avatarMaxSizeBytes()
+            expect(validateAvatarDeclaredLength(String(max + 1024 * 1024))).toBe(max + 1024 * 1024)
+            expect(() => validateAvatarDeclaredLength(undefined)).toThrow('上传需要 Content-Length')
+            expect(() => validateAvatarDeclaredLength('0')).toThrow('上传需要 Content-Length')
+            try {
+                validateAvatarDeclaredLength(null)
+                expect.unreachable('缺少 Content-Length 应抛错')
+            } catch (error) {
+                expect((error as { statusCode?: number }).statusCode).toBe(411)
+            }
+            expect(() => validateAvatarDeclaredLength(String(max + 2 * 1024 * 1024))).toThrow('头像不能超过 5MB')
+
+            process.env.AVATAR_MAX_SIZE_MB = '3'
+            expect(() => validateAvatarDeclaredLength(String(5 * 1024 * 1024))).toThrow('头像不能超过 3MB')
+        } finally {
+            if (previous === undefined) {
+                delete process.env.AVATAR_MAX_SIZE_MB
+            } else {
+                process.env.AVATAR_MAX_SIZE_MB = previous
+            }
+        }
     })
 
     it('保存、读取、覆盖与删除头像文件', async () => {

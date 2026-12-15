@@ -4,8 +4,11 @@ import { createError } from 'h3'
 import { sniffBackgroundImage, type BackgroundImage } from '../list-backgrounds'
 import { stripImageMetadata } from '../list-backgrounds/sanitize'
 import { attachmentDir } from '../attachments'
-
-export const MAX_AVATAR_SIZE = 2 * 1024 * 1024
+import {
+    AVATAR_MAX_SIZE_MB_DEFAULT,
+    AVATAR_MAX_SIZE_MB_MAX,
+    AVATAR_MAX_SIZE_MB_MIN,
+} from '../../../shared/validation/profile'
 
 const AVATAR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -32,6 +35,36 @@ export function avatarDir(custom?: string): string {
     return resolve(attachmentDir(), 'avatars')
 }
 
+export function avatarMaxSizeMb(): number {
+    const configured = Number(process.env.AVATAR_MAX_SIZE_MB ?? AVATAR_MAX_SIZE_MB_DEFAULT)
+    if (!Number.isInteger(configured) || configured < AVATAR_MAX_SIZE_MB_MIN || configured > AVATAR_MAX_SIZE_MB_MAX) {
+        return AVATAR_MAX_SIZE_MB_DEFAULT
+    }
+    return configured
+}
+
+export function avatarMaxSizeBytes(): number {
+    return avatarMaxSizeMb() * 1024 * 1024
+}
+
+export function avatarTooLargeMessage(maxSizeMb = avatarMaxSizeMb()): string {
+    return `头像不能超过 ${maxSizeMb}MB`
+}
+
+/**
+ * 上传前校验 Content-Length：缺失或非正数拒绝（防止 chunked 无上限缓冲），超过上限提前 400。
+ */
+export function validateAvatarDeclaredLength(raw: string | null | undefined): number {
+    const length = Number(raw ?? 0)
+    if (!Number.isFinite(length) || length <= 0) {
+        throw createError({ statusCode: 411, statusMessage: '上传需要 Content-Length' })
+    }
+    if (length > avatarMaxSizeBytes() + 1024 * 1024) {
+        badRequest(avatarTooLargeMessage())
+    }
+    return length
+}
+
 export function resolveAvatarPath(directory: string, userId: string): string | null {
     if (!AVATAR_ID_PATTERN.test(userId)) {
         return null
@@ -44,8 +77,8 @@ export function validateAvatarUpload(buffer: Buffer): BackgroundImage {
     if (buffer.length === 0) {
         badRequest('头像不能为空')
     }
-    if (buffer.length > MAX_AVATAR_SIZE) {
-        badRequest('头像不能超过 2MB')
+    if (buffer.length > avatarMaxSizeBytes()) {
+        badRequest(avatarTooLargeMessage())
     }
     const image = sniffBackgroundImage(buffer)
     if (!image) {

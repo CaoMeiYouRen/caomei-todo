@@ -3,6 +3,9 @@ import { z } from 'zod'
 export const PROFILE_NAME_MAX = 50
 export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 128
+export const AVATAR_MAX_SIZE_MB_DEFAULT = 5
+export const AVATAR_MAX_SIZE_MB_MIN = 1
+export const AVATAR_MAX_SIZE_MB_MAX = 20
 
 export const profileNameSchema = z.string()
     .trim()
