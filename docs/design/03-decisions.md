@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v3.0 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v3.1 │ 日期：2026-12-17 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -205,7 +205,7 @@
 
 - **背景**：主 PWA 使用 Workbox `generateSW`，直接注入 push 监听需要改用 `injectManifest` 或依赖不稳定的 `importScripts`，会冒离线缓存回归风险。
 - **决策**：保留主 Workbox SW；新增 `/push-worker.js`，scope `/push/`，只处理 `push` 与 `notificationclick`；订阅绑定该独立 registration。
-- **后果**：两个 Service Worker 并存；通知点击在 `/push/` scope 内无法直接 `clients.matchAll` 应用窗口，统一 `clients.openWindow(url)`。若重复窗口成为问题，再迁移主 SW 到 `injectManifest`。
+- **后果**：两个 Service Worker 并存；通知点击在 `/push/` scope 内无法直接 `clients.matchAll` 应用窗口，统一 `clients.openWindow(url)`。若重复窗口成为问题，再迁移主 SW 到 `injectManifest`。`navigator.serviceWorker.getRegistration('/push/')` 会按最长前缀匹配返回根 scope 的主 worker，必须校验 `registration.scope` 路径为 `/push/`，否则订阅会误绑到没有 `push` 监听的 Workbox worker。
 - **复核点**：出现通知点击开新窗口的明确投诉，或 Workbox 主线支持稳定注入 push。
 
 ### ADR-024 提醒删除用 `enabled=0` 软停用
@@ -401,3 +401,4 @@
 | 2026-12-14 | v2.8 | 修正部署文档事实：`APP_URL` 取代未读取的 `NUXT_PUBLIC_SITE_URL`；基础镜像按实际 Dockerfile 更新；明确无内置自动备份 |
 | 2026-12-15 | v2.9 | Compose 生产默认改用预构建镜像；本地构建改由 `docker-compose.build.yml` 叠加 |
 | 2026-12-15 | v3.0 | 新增 ADR-037：个人中心、头像存储与邮箱能力边界 |
+| 2026-12-17 | v3.1 | 修正 ADR-023 实现注意事项：校验 `getRegistration('/push/')` 返回的 scope，避免订阅绑定到根 Workbox worker |
