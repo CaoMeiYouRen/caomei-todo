@@ -1,6 +1,6 @@
 # 部署指南（Docker / 自托管 Node）
 
-> 版本：v1.4 │ 日期：2026-12-17
+> 版本：v1.5 │ 日期：2026-12-18
 > 适用范围：一期单实例 SQLite 部署，Docker Compose 为主、Node 直跑为备选。
 > 相关：[README 部署段](../../README.md#-部署) · [技术架构 §14](../design/02-architecture.md#14-部署) · [备份与本机恢复](../design/13-backup-restore.md) · [真实环境 runbook](./real-environment-runbook.md)
 
@@ -150,7 +150,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `ATTACHMENT_RETENTION_DAYS` | `30` | 过期附件清理 |
 | `TRASH_RETENTION_DAYS` | `30` | 回收站物理清理 |
 | `TZ` | `Asia/Shanghai` | 仅影响进程本地时间与日志 |
-| `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
+| `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`；`info` 记录 API 访问与推送投递，`debug` 额外包含轮询 / 健康检查成功请求 |
 
 ### 2.4 密钥轮换的影响
 
@@ -384,6 +384,8 @@ docker compose start server cron
 - [ ] 重启容器后数据仍在
 - [ ] 反向代理 HTTPS 正常，`APP_URL` 与地址栏一致
 - [ ] 日志中没有 5xx、密钥泄露或重复提醒
+
+日志排查：默认 `LOG_LEVEL=info` 会输出结构化请求日志（方法、路径、状态、耗时）与 Web Push 投递日志；`/api/sync/pull`、`/api/health`、`/api/internal/tick` 的成功请求在 `info` 级别静默，改为 `debug` 可看。若测试提醒显示已发送但未收到，先核对站点构建是否实际更新（`/_nuxt/builds/latest.json` 的 `timestamp`）、推送订阅是否已迁移到 `/push/` worker，以及系统勿扰 / 浏览器通知权限。
 
 ## 11. Node 直跑（备选）
 
