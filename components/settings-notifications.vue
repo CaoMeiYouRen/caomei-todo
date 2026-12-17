@@ -228,6 +228,7 @@ const {
     refresh: refreshPush,
     subscribe: subscribePush,
     unsubscribe: unsubscribePush,
+    migrateLegacySubscription: migrateLegacyPush,
 } = usePushSubscription()
 const {
     capability,
@@ -419,7 +420,10 @@ async function sendTest(): Promise<void> {
 }
 
 onMounted(() => {
-    void refreshPush()
+    void (async () => {
+        await refreshPush()
+        await migrateLegacyPush()
+    })()
     void loadChannels()
     void loadDeliveries()
 })

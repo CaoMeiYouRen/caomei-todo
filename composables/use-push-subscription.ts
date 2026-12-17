@@ -174,49 +174,79 @@ export function usePushSubscription() {
         }
     }
 
+    async function registerSubscription(): Promise<void> {
+        if (!isSupported()) {
+            throw new Error('当前浏览器不支持 Web Push')
+        }
+        if (Notification.permission === 'denied') {
+            throw new Error('通知权限已被拒绝，请在浏览器设置中恢复')
+        }
+        if (Notification.permission !== 'granted') {
+            const permission = await Notification.requestPermission()
+            if (permission !== 'granted') {
+                throw new Error('未获得通知权限')
+            }
+        }
+        const { publicKey } = await $fetch<{ publicKey: string }>('/api/push/public-key')
+        const registration = await getPushRegistration()
+        const existing = await registration.pushManager.getSubscription()
+        const subscription = existing ?? await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: toApplicationServerKey(publicKey),
+        })
+        const json = subscription.toJSON()
+        if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
+            throw new Error('浏览器返回的订阅信息不完整')
+        }
+        await $fetch('/api/push/subscriptions', {
+            method: 'POST',
+            body: {
+                endpoint: json.endpoint,
+                keys: {
+                    p256dh: json.keys.p256dh,
+                    auth: json.keys.auth,
+                },
+                userAgent: navigator.userAgent,
+            },
+        })
+        await cleanupLegacyRootSubscription(json.endpoint)
+        state.value.permission = Notification.permission
+        state.value.subscribed = true
+    }
+
     async function subscribe(): Promise<void> {
         state.value.error = ''
         state.value.busy = true
         try {
-            if (!isSupported()) {
-                throw new Error('当前浏览器不支持 Web Push')
-            }
-            if (Notification.permission === 'denied') {
-                throw new Error('通知权限已被拒绝，请在浏览器设置中恢复')
-            }
-            if (Notification.permission !== 'granted') {
-                const permission = await Notification.requestPermission()
-                if (permission !== 'granted') {
-                    throw new Error('未获得通知权限')
-                }
-            }
-            const { publicKey } = await $fetch<{ publicKey: string }>('/api/push/public-key')
-            const registration = await getPushRegistration()
-            const existing = await registration.pushManager.getSubscription()
-            const subscription = existing ?? await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: toApplicationServerKey(publicKey),
-            })
-            const json = subscription.toJSON()
-            if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
-                throw new Error('浏览器返回的订阅信息不完整')
-            }
-            await $fetch('/api/push/subscriptions', {
-                method: 'POST',
-                body: {
-                    endpoint: json.endpoint,
-                    keys: {
-                        p256dh: json.keys.p256dh,
-                        auth: json.keys.auth,
-                    },
-                    userAgent: navigator.userAgent,
-                },
-            })
-            await cleanupLegacyRootSubscription(json.endpoint)
-            state.value.permission = Notification.permission
-            state.value.subscribed = true
+            await registerSubscription()
         } catch (error) {
             state.value.error = error instanceof Error ? error.message : '订阅失败'
+        } finally {
+            state.value.busy = false
+        }
+    }
+
+    /**
+     * 旧版本把订阅绑到了根 scope 的离线 worker；授权仍有效时自动迁移到独立推送 worker。
+     */
+    async function migrateLegacySubscription(): Promise<boolean> {
+        if (!isSupported() || Notification.permission !== 'granted' || state.value.busy || state.value.subscribed) {
+            return false
+        }
+        try {
+            const root = await getRootRegistration()
+            if (!root) {
+                return false
+            }
+            if (!await root.pushManager.getSubscription()) {
+                return false
+            }
+            state.value.busy = true
+            state.value.error = ''
+            await registerSubscription()
+            return true
+        } catch {
+            return false
         } finally {
             state.value.busy = false
         }
@@ -249,5 +279,5 @@ export function usePushSubscription() {
         }
     }
 
-    return { state, refresh, subscribe, unsubscribe }
+    return { state, refresh, subscribe, unsubscribe, migrateLegacySubscription }
 }

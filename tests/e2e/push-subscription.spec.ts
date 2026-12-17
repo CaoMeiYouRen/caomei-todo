@@ -7,7 +7,7 @@ interface PushTestState {
     staleUnsubscribed: boolean
 }
 
-test('订阅绑定独立 /push/ worker 并清理根 scope 旧订阅', async ({ context, page, browserName }) => {
+test('旧根 scope 订阅自动迁移到独立 /push/ worker', async ({ context, page, browserName }) => {
     test.skip(browserName !== 'chromium', '依赖 Chromium 通知权限与 Service Worker 模拟')
     await context.grantPermissions(['notifications'], { origin: 'http://127.0.0.1:3000' })
 
@@ -72,20 +72,18 @@ test('订阅绑定独立 /push/ worker 并清理根 scope 旧订阅', async ({ c
         body: JSON.stringify({ publicKey: 'AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA' }),
     }))
 
-    await page.goto('/settings')
+    // 先加载首页让主 PWA 根 scope worker 激活，复现旧订阅所在环境
+    await page.goto('/')
     await waitForHydration(page)
-    // 等主 PWA 根 scope Service Worker 就绪，复现 getRegistration('/push/') 前缀匹配场景
     await page.evaluate(async () => {
         await navigator.serviceWorker.ready
     })
 
     const notifyBlock = page.getByRole('region', { name: '浏览器推送' })
-    await expect(notifyBlock.getByRole('button', { name: '启用通知' })).toBeVisible()
-    await expect(notifyBlock.getByRole('button', { name: '重新订阅' })).toHaveCount(0)
-
     const postPromise = page.waitForResponse((response) => response.url().endsWith('/api/push/subscriptions') && response.request().method() === 'POST')
     const deletePromise = page.waitForResponse((response) => response.url().endsWith('/api/push/subscriptions') && response.request().method() === 'DELETE')
-    await notifyBlock.getByRole('button', { name: '启用通知' }).click()
+    await page.goto('/settings')
+    await waitForHydration(page)
     const [postResponse, deleteResponse] = await Promise.all([postPromise, deletePromise])
 
     expect(postResponse.status()).toBe(201)
@@ -95,6 +93,7 @@ test('订阅绑定独立 /push/ worker 并清理根 scope 旧订阅', async ({ c
     })
     expect((deleteResponse.request().postDataJSON() as { endpoint: string }).endpoint).toBe(staleEndpoint)
     await expect(notifyBlock.getByRole('button', { name: '重新订阅' })).toBeVisible()
+    await expect(notifyBlock.getByRole('button', { name: '启用通知' })).toHaveCount(0)
 
     const state = await page.evaluate(() => (window as unknown as { __pushTest: PushTestState }).__pushTest)
     expect(state.registerCalls).toContainEqual({ url: '/push-worker.js', scope: '/push/' })
