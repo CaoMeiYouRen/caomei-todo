@@ -6,6 +6,7 @@ import { cleanupExpiredAttachments } from '../attachments/cleanup'
 import { purgeExpiredTrash } from '../trash/cleanup'
 import { sweepOrphanBackgrounds } from '../list-backgrounds'
 import { safeRecord } from '../ai/audit'
+import { logEvent } from '../../utils/log'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
@@ -273,6 +274,15 @@ export async function runReminderTick(
         }
     } catch (error) {
         console.warn('[trash-cleanup] 清理失败', error instanceof Error ? error.message : error)
+    }
+    if (claimed > 0 || failed > 0 || materialized > 0) {
+        logEvent(failed > 0 ? 'warn' : 'info', 'reminders', '提醒 tick 处理完成', {
+            materialized,
+            scanned: due.length,
+            claimed,
+            sent,
+            failed,
+        })
     }
     return {
         materialized,

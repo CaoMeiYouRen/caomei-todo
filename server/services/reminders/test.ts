@@ -3,6 +3,7 @@ import { visibleListParams, visibleListSql } from '../lists/access'
 import type { ReminderChannel, ReminderDeliveryDto } from '../../../shared/types/reminders'
 import { sendTestExternal } from '../push/external'
 import { sendTestWebPush } from '../push/webpush'
+import { logEvent } from '../../utils/log'
 import { uuidv7 } from '../../utils/id'
 
 export interface TestReminderResult {
@@ -19,6 +20,11 @@ export async function sendTestReminder(
     const result = channel === 'webpush'
         ? await sendTestWebPush(dataSource, userId)
         : await sendTestExternal(dataSource, userId, channel)
+    logEvent(result.ok ? 'info' : 'warn', 'reminders', '处理测试提醒', {
+        channel,
+        ok: result.ok,
+        error: result.ok ? undefined : (result.error || '测试发送失败'),
+    })
     const now = new Date().toISOString()
     await dataSource.query(
         `INSERT INTO reminder_test_logs (id, user_id, channel, state, attempts, last_error, created_at)

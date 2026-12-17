@@ -2,6 +2,7 @@ import type { DataSource } from 'typeorm'
 import { sendNotification, setVapidDetails } from 'web-push'
 import { resolveReminderReceiver } from '../reminders'
 import type { DispatchResult, FireDispatcher, ReminderFireRow } from '../reminders/types'
+import { logEvent } from '../../utils/log'
 import { getVapidConfig } from './subscriptions'
 
 interface SubscriptionRow {
@@ -18,6 +19,7 @@ async function sendPayloadToSubscriptions(
 ): Promise<DispatchResult> {
     const config = getVapidConfig()
     if (!config) {
+        logEvent('warn', 'push', 'Web Push 未配置 VAPID')
         return { ok: false, error: '未配置 VAPID 密钥', retryable: false }
     }
     const rows = await dataSource.query(
@@ -27,6 +29,7 @@ async function sendPayloadToSubscriptions(
         [userId],
     ) as SubscriptionRow[]
     if (rows.length === 0) {
+        logEvent('info', 'push', 'Web Push 无可用订阅')
         return { ok: false, error: '没有可用的推送订阅', retryable: false }
     }
 
@@ -45,6 +48,7 @@ async function sendPayloadToSubscriptions(
             const statusCode = (error as { statusCode?: number }).statusCode
             if (statusCode === 404 || statusCode === 410) {
                 await dataSource.query('DELETE FROM push_subscriptions WHERE id = ?', [row.id])
+                logEvent('debug', 'push', '移除失效推送订阅', { statusCode })
                 continue
             }
             await dataSource.query(
@@ -58,10 +62,24 @@ async function sendPayloadToSubscriptions(
             lastError = error instanceof Error ? error.message : '推送失败'
         }
     }
+    const failed = rows.length - delivered
     if (delivered > 0) {
+        logEvent('info', 'push', 'Web Push 已提交', {
+            subscriptions: rows.length,
+            delivered,
+            failed,
+        })
         return { ok: true }
     }
-    return { ok: false, error: lastError || '没有成功送达的订阅', retryable }
+    const message = lastError || '没有成功送达的订阅'
+    logEvent('warn', 'push', 'Web Push 投递失败', {
+        subscriptions: rows.length,
+        delivered,
+        failed,
+        retryable,
+        error: message.slice(0, 200),
+    })
+    return { ok: false, error: message, retryable }
 }
 
 /**
