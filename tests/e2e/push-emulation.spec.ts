@@ -18,7 +18,8 @@ test('Chrome 手机端模拟完成 Web Push 订阅与测试提醒', async ({ pag
     await expect(page.getByRole('button', { name: '关闭通知' })).toBeVisible({ timeout: 20_000 })
 
     const endpoint = await page.evaluate(async () => {
-        const registration = await navigator.serviceWorker.getRegistration('/push/')
+        const registrations = await navigator.serviceWorker.getRegistrations()
+        const registration = registrations.find((item) => new URL(item.scope).pathname === '/push/')
         const subscription = await registration?.pushManager.getSubscription()
         return subscription?.endpoint ?? ''
     })
