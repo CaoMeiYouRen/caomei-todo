@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v3.1 │ 日期：2026-12-17 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v3.2 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -44,6 +44,7 @@
 | ADR-035 | i18n 用官方模块，no_prefix + cookie 持久化 | 已采纳 |
 | ADR-036 | 列表背景：预设随包、自定义入卷、单列表一张 | 已采纳 |
 | ADR-037 | 个人中心：头像入附件卷，邮箱能力依赖邮件服务 | 已采纳 |
+| ADR-038 | E1 复评结论：继续自研（排除转向 Vikunja + CalDAV） | 已采纳（用户裁定） |
 
 ## 2. ADR 详情
 
@@ -306,6 +307,14 @@
 - **后果**：新增 `AVATARS_DIR`、`AVATAR_MAX_SIZE_MB` 与 `/api/profile/avatar`、`/api/profile/avatar-config`、`/api/users/[id]/avatar`；备份集通过 attachments 目录包含头像；个人中心不承诺邮件能力。
 - **复核点**：接入 SMTP 后补邮箱验证、改邮箱与找回密码；头像迁移到 S3 或需要跨设备同步时重新评估。
 
+### ADR-038 E1 复评结论：继续自研（2026-12-19 用户决定）
+
+- **背景**：立项文件 §3 的退出条件 E1 要求对比 Vikunja + CalDAV，判断提醒可靠性、迁移成本与日常体验是否明显不足。2026-12-07 与 2026-12-10 两次暂缓后，用户于 2026-12-19 给出实际使用反馈与方向结论。
+- **决策**：**继续自研**，明确排除转向 Vikunja + CalDAV；现阶段不再在「自研还是替代」上卡住；未来若重新评估 E1，另立评估并取得用户确认后再启动。
+- **依据**：用户决策（2026-12-19）。使用反馈背景见 [E1 复评结论](14-e1-review.md)。
+- **后果**：M7.3.1 关闭；M7.4 可启动多库可移植预研，但不切换默认 SQLite；Vikunja 仍留在参考实现与许可清单中仅作对照；不迁移数据，不扩展本次范围。
+- **复核点**：用户主动要求重新评估；或出现 E3 / E4 等退出条件信号时，按立项文件 §3.2 的对应条件处理（降级 / 冻结）；若需要重新开启 E1 评估，另立评估并取得用户确认。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -402,3 +411,4 @@
 | 2026-12-15 | v2.9 | Compose 生产默认改用预构建镜像；本地构建改由 `docker-compose.build.yml` 叠加 |
 | 2026-12-15 | v3.0 | 新增 ADR-037：个人中心、头像存储与邮箱能力边界 |
 | 2026-12-17 | v3.1 | 修正 ADR-023 实现注意事项：校验 `getRegistration('/push/')` 返回的 scope，避免订阅绑定到根 Workbox worker |
+| 2026-12-19 | v3.2 | 新增 ADR-038：用户决定 E1 复评结论为继续自研（排除转向 Vikunja + CalDAV）；关闭 M7.3.1 |
