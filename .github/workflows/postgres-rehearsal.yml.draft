@@ -1,0 +1,114 @@
+# 草案（M7.4.2）：Postgres 演练工作流，不生效。
+# GitHub Actions 只加载 .yml / .yaml；本文件后缀为 .yml.draft，不会被调度。
+# 激活前必须完成 docs/design/15-postgres-rehearsal.md §3 前置，并改名为 postgres-rehearsal.yml。
+name: Postgres Rehearsal (Draft)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrate-and-integration:
+    name: Postgres migration & integration (Draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: caomei_todo_rehearsal
+          POSTGRES_USER: caomei_todo
+          POSTGRES_PASSWORD: caomei_todo_rehearsal_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U caomei_todo -d caomei_todo_rehearsal"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://caomei_todo:caomei_todo_rehearsal_password@127.0.0.1:5432/caomei_todo_rehearsal
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - name: Draft guard (未完成前置时快速失败)
+        run: |
+          node -e "const fs=require('node:fs');const source=fs.readFileSync('shared/validation/env.ts','utf8');if(!source.includes('postgres://')){console.error('Postgres 适配尚未实现：见 docs/design/15-postgres-rehearsal.md §3');process.exit(1)}"
+      # 待实现接口占位：按 docs/design/15-postgres-rehearsal.md §4 替换为实际演练步骤。
+      - name: Build (planned)
+        run: pnpm run build
+      - name: Startup migration + health smoke (planned)
+        run: pnpm run test:smoke
+      - name: Core integration (planned)
+        run: pnpm run test:integration
+      - name: Upload rehearsal logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: postgres-rehearsal-logs
+          path: |
+            artifacts/**
+            test-results/**
+          if-no-files-found: ignore
+
+  e2e-smoke:
+    name: Postgres core e2e smoke (Draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: caomei_todo_rehearsal
+          POSTGRES_USER: caomei_todo
+          POSTGRES_PASSWORD: caomei_todo_rehearsal_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U caomei_todo -d caomei_todo_rehearsal"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://caomei_todo:caomei_todo_rehearsal_password@127.0.0.1:5432/caomei_todo_rehearsal
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+      - name: Setup Node.js@lts environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          cache: "pnpm"
+      - run: pnpm i --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Draft guard (未完成前置时快速失败)
+        run: |
+          node -e "const fs=require('node:fs');const source=fs.readFileSync('shared/validation/env.ts','utf8');if(!source.includes('postgres://')){console.error('Postgres 适配尚未实现：见 docs/design/15-postgres-rehearsal.md §3');process.exit(1)}"
+      # 待实现接口占位：reset-e2e-db 与 Playwright 配置需支持按 DATABASE_URL 选择数据库。
+      - name: Build (planned)
+        run: pnpm run build
+      - name: Core e2e smoke (planned)
+        run: pnpm run test:e2e:smoke
+      - name: Upload e2e traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: postgres-rehearsal-e2e
+          path: |
+            test-results/**
+            playwright-report/**
+          if-no-files-found: ignore

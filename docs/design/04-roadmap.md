@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.8 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.9 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -279,7 +279,7 @@ M6 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 10. M7 质量、发布与回归收口
 
-> 状态：进行中（15 / 16，2026-12-10 启动）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。2026-12-19 用户决定 E1 复评结论为「继续自研」，M7.3.1 关闭并解除 M7.4 阻塞（见 [E1 复评结论](14-e1-review.md)）；M7.4.1 审计完成（见 [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md)）。
+> 状态：进行中（16 / 16，2026-12-10 启动；原子条目已完成，待阶段收口）。用户确认范围 A，并追加 Docker 发布与测试门禁要求。2026-12-19 用户决定 E1 复评结论为「继续自研」，M7.3.1 关闭并解除 M7.4 阻塞（见 [E1 复评结论](14-e1-review.md)）；M7.4.1 审计完成（见 [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md)）；M7.4.2 演练方案草案完成（见 [Postgres 演练方案](15-postgres-rehearsal.md)）。
 
 **目标**：把 CI / 发布链变成可信门禁，清理 M6 审计欠账，用 E1 复评定方向；不新增用户可见功能，平台扩展留到 E1 结论之后。
 

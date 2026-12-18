@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v1.3 │ 日期：2026-12-10
+> 版本：v1.4 │ 日期：2026-12-19
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -25,6 +25,9 @@
 | [caomei-ui 评估](../design/06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
 | [To Do 对标](../design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
 | [UI 设计审计](../design/08-ui-design-audit.md) | 设计阶段 blocker / warning 与修复闭环 |
+| [E1 复评结论](../design/14-e1-review.md) | 2026-12-19 用户决定继续自研；使用反馈背景与后续边界 |
+| [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md) | M7.4.1 方言清单、阻断与工作量估算 |
+| [Postgres 演练方案](../design/15-postgres-rehearsal.md) | M7.4.2 CI service、迁移 / 核心 e2e 草案与未验证项 |
 | [阶段索引](../plan/roadmap.md) | 阶段状态索引 |
 | [当前阶段待办](../plan/todo.md) | 当前阶段进度与原子条目 |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
@@ -64,4 +67,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目处于 **M6 对齐补完与本机收口**：M1–M5 已按边界归档，M6 的 12 条已登记并处于进行中（0 / 12），等待首次开工。阶段进度见 [当前阶段待办](../plan/todo.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
+项目处于 **M7 质量、发布与回归收口**：M0–M6 已归档，M7 的 16 条原子条目已完成（16 / 16），阶段收口与归档待后续确认。阶段进度见 [当前阶段待办](../plan/todo.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
