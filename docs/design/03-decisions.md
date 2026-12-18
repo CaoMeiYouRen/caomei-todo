@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v3.2 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
+> 版本：v3.3 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -357,6 +357,7 @@
 | 34 | 架构 §14.1 写 `node:24-bookworm-slim` | Dockerfile 使用 `caomeiyouren/alpine-nodejs` + `alpine-nodejs-minimize` | 文档按实际镜像更新；基础镜像建议 pin digest | 高 |
 | 35 | 升级流程第 1 步"自动备份" | 代码没有内置自动备份；`scripts/backup-database.mjs` 为手动脚本 | 升级前由部署者手动备份，或用宿主机 cron / systemd timer | 高 |
 | 36 | Compose 默认从本地 `build: .` 构建 | 生产默认使用预构建 `image`；本地构建由 `docker-compose.build.yml` 叠加，产出 `:local` 镜像 | 生产不在服务器上构建，部署更快且可按 tag 回滚 | 高 |
+| 37 | 架构 §5.7 要求 ID 统一 `varchar(36)`、不使用部分索引、自增交给 TypeORM | 现有迁移使用 `text` 主键与短文本列；`idx_tasks_source_uid` 为部分索引；`change_log.seq` 使用 `AUTOINCREMENT`；布尔列以 `integer` 0/1 存储并配合 `= 1/0` | M7.4.1 审计登记为 Postgres / MySQL 适配阻断；见 [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md) | 高 |
 
 ## 4. 参考实现与许可
 
@@ -412,3 +413,4 @@
 | 2026-12-15 | v3.0 | 新增 ADR-037：个人中心、头像存储与邮箱能力边界 |
 | 2026-12-17 | v3.1 | 修正 ADR-023 实现注意事项：校验 `getRegistration('/push/')` 返回的 scope，避免订阅绑定到根 Workbox worker |
 | 2026-12-19 | v3.2 | 新增 ADR-038：用户决定 E1 复评结论为继续自研（排除转向 Vikunja + CalDAV）；关闭 M7.3.1 |
+| 2026-12-19 | v3.3 | 新增事实修正 #37：记录迁移实现与架构 §5.7 可移植性清单的偏差；M7.4.1 审计登记多库阻断与工作量 |

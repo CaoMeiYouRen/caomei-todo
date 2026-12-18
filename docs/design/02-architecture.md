@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.14 │ 日期：2026-12-15 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.15 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -498,6 +498,8 @@ CREATE INDEX idx_audit_entity ON audit_log (entity, entity_id, at);
 ### 5.7 二期数据库可移植性清单
 
 一期不写 Postgres / MySQL 适配，但实体与查询必须避免把自己锁死在 SQLite。二期接入前逐条核对：
+
+> 2026-12-19 实测与工作量见 [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md)（M7.4.1）；报告同时列出当前迁移与下表的偏差，本期不修改迁移。
 
 | # | 规则 | 原因 |
 | --- | --- | --- |

@@ -7,6 +7,7 @@
 - UI：`YYYY-MM-DD-ui-<scope>.md`
 - 安全：`YYYY-MM-DD-security-<scope>.md`
 - 依赖：`YYYY-MM-DD-deps-<scope>.md`
+- 架构 / 预研：`YYYY-MM-DD-arch-<scope>.md`
 
 ## 摘要至少包含
 
