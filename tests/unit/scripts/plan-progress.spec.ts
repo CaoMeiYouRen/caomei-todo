@@ -65,6 +65,19 @@ describe('规划进度门禁', () => {
         expect(result.ok).toBe(true)
     })
 
+    it('当前无进行中阶段时通过且不要求进度表', () => {
+        const todo = '# 当前阶段待办\n\n**当前无进行中阶段。**\n\n- 下一阶段待用户授权。\n'
+        const result = checkPlanProgress({ todo, roadmap, planDir })
+        expect(result.errors).toEqual([])
+        expect(result.ok).toBe(true)
+    })
+
+    it('同时包含无进行中阶段与进行中阶段时仍按阶段校验', () => {
+        const todo = `${fixture({ done: 5 })} 当前无进行中阶段\n`
+        const result = checkPlanProgress({ todo, roadmap, planDir })
+        expect(result.errors.map((error) => error.rule)).toContain('phase-done')
+    })
+
     it('说明性小节不计入原子条目数', () => {
         const todo = fixture({ atomic: 16, extra: '#### 阻塞说明：M7.1.4（2026-12-10）\n\n说明文字\n' })
         const result = checkPlanProgress({ todo, roadmap, planDir })

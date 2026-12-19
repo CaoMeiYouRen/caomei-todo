@@ -20,6 +20,7 @@ const DEFAULT_PLAN_DIR = join(projectRoot, 'docs/plan')
 const COMPLETED_STATUS = new Set(['已完成', '已闭环'])
 const EMPTY_CELL = new Set(['—', '-', ''])
 const PHASE_PROGRESS = /进行中（\s*(\d+)\s*\/\s*(\d+)\s*）/
+const NO_ACTIVE_PHASE = /当前无进行中阶段/
 const ROW_COUNTS = /(\d+)\s*\/\s*(\d+)/
 const ROW_CAPACITY = /计划\s*(\d+)\s*→\s*(\d+)/
 const CAPACITY_GATE = /(\d+)\s*条[、,]\s*(\d+)\s*[–~-]\s*(\d+)\s*人日/
@@ -160,9 +161,10 @@ export function checkPlanProgress({ todo, roadmap, planDir = DEFAULT_PLAN_DIR })
     }
 
     const phase = parsePhase(todo)
-    if (!phase) {
-        push({ rule: 'phase-total', message: '未找到段首「进行中（x / N）」' })
-    } else {
+    const noActivePhase = NO_ACTIVE_PHASE.test(todo)
+    if (!phase && !noActivePhase) {
+        push({ rule: 'phase-total', message: '未找到段首「进行中（x / N）」或「当前无进行中阶段」' })
+    } else if (phase) {
         const rows = parseProgressRows(todo)
         const atomic = countAtomicItems(todo)
         if (rows.length === 0) {
