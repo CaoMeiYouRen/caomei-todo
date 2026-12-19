@@ -1,10 +1,12 @@
+import * as rrule from 'rrule'
 import dayjs from 'dayjs'
 import timezone from 'dayjs/plugin/timezone.js'
 import utc from 'dayjs/plugin/utc.js'
-import { RRule } from 'rrule'
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
+
+const { RRule } = rrule
 
 function normalizeRule(rule: string): string {
     return rule.replace(/^RRULE:/i, '').trim()

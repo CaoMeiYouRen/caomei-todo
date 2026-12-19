@@ -29,7 +29,7 @@ Thumbs.db
 
 # Runtime data (SQLite / migrations / local uploads)
 data/
-migration/
+/migration/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

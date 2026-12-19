@@ -42,6 +42,7 @@
     "test:e2e:sharing": "pnpm build && playwright test --config playwright.sharing.config.ts",
     "test:calendar:tz": "cross-env TZ=UTC vitest run tests/unit/calendar && cross-env TZ=America/Los_Angeles vitest run tests/unit/calendar",
     "db:restore": "node scripts/restore-database.mjs",
+    "migrate:mstodo": "tsx scripts/migrate-mstodo.ts",
     "api:errors:check": "node --experimental-strip-types scripts/check-api-errors.mjs",
     "plan:check": "node scripts/check-plan-progress.mjs",
     "test:e2e:smoke": "playwright test tests/e2e/login.spec.ts tests/e2e/lists.spec.ts tests/e2e/tasks.spec.ts --config playwright.e2e.config.ts --project=chromium"
