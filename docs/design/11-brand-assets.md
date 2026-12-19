@@ -60,7 +60,7 @@
 4. 同一张母版生成亮暗两套图标；不要在两张原始图之间来回切换，避免细节跳动。
 5. Web/PWA 无法按 `prefers-color-scheme` 自动切换安装图标；manifest 默认使用奶白底板，暗色图标作为备选资产。
 6. 图标最小留白：普通 `any` 图标主体约占 78%；maskable 使用无速度线主体并缩到 74%，避免圆形遮罩裁出半截速度线。
-7. 表单控件的焦点环覆盖为 `--caomei-color-text`，避免与 danger 错误红混淆；通用 `:focus-visible` 仍使用 primary。
+7. 表单控件焦点表达使用 `caomei-ui 1.8.0` 默认的中性边框加深 + 中性微光（`--caomei-field-focus-border-color: var(--caomei-color-text)`、`--caomei-field-focus-shadow` 12%），应用不再重复覆盖；通用 `:focus-visible` 仍使用 primary。
 
 ## 5. 重新生成
 
@@ -78,3 +78,4 @@ pnpm icons:generate
 - 2026-12-08：favicon 选择 B（红色底板 + 奶白表盘 + 绿叶），理由是 16 / 32px 可读性明显优于透明 A 方案。
 - 2026-12-08：实现阶段专项 UI 复核通过：侧栏 logo 28px、登录页 64px、favicon 16 / 32px 在亮暗背景下均可见；320 / 390 / 768 / 1024 / 1440 无横向溢出。证据见 [`docs/audits/2026-12-08-brand-ui.md`](../audits/2026-12-08-brand-ui.md)。
 - 2026-12-08：Review Gate Pass（工作区未提交）。审查记录：`artifacts/review-gate/2026-12-08-brand.md`（gitignored）。
+- 2026-12-19：caomei-ui 1.8.0 起默认提供文本控件中性焦点，移除应用层 `.caomei-field` / `.caomei-select` 焦点 token 覆盖；证据见 [caomei-ui 1.8.0 升级视觉回归](../audits/2026-12-19-ui-caomei-ui-1.8.md)。

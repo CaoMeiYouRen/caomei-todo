@@ -49,7 +49,7 @@
 | 层 | 选型 | 说明 |
 | --- | --- | --- |
 | 前端框架 | Nuxt 4 + Vue 3 + TypeScript（strict） | 与现有项目一致 |
-| 组件库 | caomei-ui `^1.7.0`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.7.0 继承 1.6.0 的移动组件、手势、虚拟列表、安全区、触摸密度与主题能力，并新增模态实例级 `zIndex`，见 [评估](06-caomei-ui-reevaluation.md) |
+| 组件库 | caomei-ui `^1.8.0`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.8.0 继承 1.7.0 的移动组件、手势、虚拟列表、安全区、触摸密度与主题能力，并新增默认浮层堆栈与中性焦点表达，见 [评估](06-caomei-ui-reevaluation.md) |
 | 样式 | SCSS + BEM，CSS 变量；caomei-ui token | 不使用 Tailwind / UnoCSS；列表主题用列表级变量，不改全局语义色 |
 | 状态 | Pinia | 视图状态；持久数据以 IndexedDB 为准 |
 | PWA | `@vite-pwa/nuxt` | manifest `display: standalone` |
@@ -842,6 +842,8 @@ packages/
 > 1.6.0 已交付 102 个公开组件，移动组件、手势、列表与虚拟列表均已具备，原"移动缺口表"作废。详细评估见 [06](06-caomei-ui-reevaluation.md)。
 >
 > 2026-12-12 已升级到 1.7.0：新增 PageHeader / NotificationPanel / LanguageSwitcher、`Image` 预览缩放与旋转工具条、模态实例级 `zIndex` 等；本项目本轮只采用实例级 `zIndex` 修复抽屉内弹窗层级，其余能力待评估。
+>
+> 2026-12-19 已升级到 1.8.0：`Dialog` / `Drawer` / `ConfirmDialog` 默认按打开顺序自动分层，锚定浮层从所属层派生、`Toast` / `Image` 置顶；文本控件默认中性焦点；`InputNumber` 步进按钮宽度动态收缩；`Picker` 默认可见行数改为有界自动（3–7 行）。本项目移除 5 处手动 `z-index` 补丁与字段焦点 token 覆盖，采用默认浮层堆栈与中性焦点，其余能力待评估。
 
 | 需求 | 1.6.0 现状 | 本项目处置 |
 | --- | --- | --- |
