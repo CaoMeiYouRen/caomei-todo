@@ -91,11 +91,10 @@
             </li>
         </ul>
 
-        <!-- 任务详情抽屉内容层为 1001：弹窗需抬到 1003/1002，避免遮罩被抽屉压住 -->
+        <!-- 任务详情抽屉内的弹窗；层级由 caomei-ui 默认浮层栈按打开顺序自动分配 -->
         <CaomeiDialog
             :open="Boolean(preview)"
             :title="t('attachments.previewTitle')"
-            :z-index="1003"
             size="md"
             @update:open="closePreview"
         >
@@ -110,7 +109,6 @@
         <CaomeiDialog
             :open="Boolean(deleteTarget)"
             :title="t('attachments.deleteTitle')"
-            :z-index="1003"
             size="sm"
             @update:open="closeDelete"
         >

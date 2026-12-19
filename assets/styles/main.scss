@@ -2,12 +2,6 @@
     color-scheme: light;
 }
 
-.caomei-field,
-.caomei-select {
-    --caomei-field-focus-border-color: var(--caomei-color-text);
-    --caomei-field-focus-shadow: 0 0 0 2px color-mix(in srgb, var(--caomei-color-text) 18%, transparent);
-}
-
 :root.dark {
     --caomei-color-primary: #ef7a7a;
     --caomei-color-primary-foreground: #18181b;
