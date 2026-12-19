@@ -215,16 +215,26 @@
                 role="group"
                 :aria-label="t('tasks.quickActions')"
             >
-                <button
-                    type="button"
-                    class="quick-action"
-                    :class="{'quick-action--on': Boolean(task.myDayOn)}"
-                    :aria-pressed="Boolean(task.myDayOn)"
-                    @click="toggleMyDay"
-                >
-                    <span aria-hidden="true">☀</span>
-                    {{ task.myDayOn ? t('tasks.removeMyDay') : t('tasks.addMyDay') }}
-                </button>
+                <div class="task-detail__quick-actions">
+                    <button
+                        type="button"
+                        class="quick-action"
+                        :class="{'quick-action--on': Boolean(task.myDayOn)}"
+                        :aria-pressed="Boolean(task.myDayOn)"
+                        @click="toggleMyDay"
+                    >
+                        <span aria-hidden="true">☀</span>
+                        {{ task.myDayOn ? t('tasks.removeMyDay') : t('tasks.addMyDay') }}
+                    </button>
+                    <button
+                        v-if="task.rrule"
+                        type="button"
+                        class="quick-action"
+                        @click="skipCurrent"
+                    >
+                        {{ t('tasks.skipOccurrence') }}
+                    </button>
+                </div>
                 <label class="quick-repeat">
                     <span class="quick-repeat__label">{{ t('tasks.repeat') }}</span>
                     <CaomeiSelect
@@ -233,14 +243,6 @@
                         @update:model-value="changeRepeat"
                     />
                 </label>
-                <button
-                    v-if="task.rrule"
-                    type="button"
-                    class="quick-action"
-                    @click="skipCurrent"
-                >
-                    {{ t('tasks.skipOccurrence') }}
-                </button>
             </div>
 
             <p
@@ -1043,12 +1045,14 @@ async function confirmDelete(): Promise<void> {
 <style scoped lang="scss">
 .task-detail {
     display: flex;
+    container-name: task-detail;
     flex-direction: column;
     gap: 20px;
     padding: 20px;
     border: 1px solid var(--caomei-color-border);
     border-radius: var(--caomei-radius-lg);
     background: var(--caomei-color-bg);
+    container-type: inline-size;
 }
 
 .task-detail__head {
@@ -1214,7 +1218,15 @@ async function confirmDelete(): Promise<void> {
 
 .task-detail__quick {
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.task-detail__quick-actions {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
 }
 
@@ -1262,7 +1274,7 @@ async function confirmDelete(): Promise<void> {
     gap: 4px;
 }
 
-@media (width <= 480px) {
+@container task-detail (max-width: 520px) {
     .task-detail__due,
     .task-detail__start {
         grid-template-columns: minmax(0, 1fr);
@@ -1275,7 +1287,11 @@ async function confirmDelete(): Promise<void> {
 }
 
 .link-action {
+    display: inline-flex;
     min-height: 36px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
     padding: 4px 8px;
     border: 0;
     border-radius: var(--caomei-radius-sm);
@@ -1284,6 +1300,7 @@ async function confirmDelete(): Promise<void> {
     cursor: pointer;
     font: inherit;
     font-size: 13px;
+    white-space: nowrap;
 }
 
 .link-action:hover {
@@ -1297,6 +1314,7 @@ async function confirmDelete(): Promise<void> {
 .quick-action {
     display: inline-flex;
     min-height: 36px;
+    max-width: 100%;
     align-items: center;
     gap: 6px;
     padding: 4px 10px;
@@ -1307,6 +1325,7 @@ async function confirmDelete(): Promise<void> {
     cursor: pointer;
     font: inherit;
     font-size: 13px;
+    white-space: nowrap;
 }
 
 .quick-action:hover {
@@ -1319,15 +1338,40 @@ async function confirmDelete(): Promise<void> {
 }
 
 .quick-repeat {
-    display: inline-flex;
+    --caomei-select-max-width: none;
+
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: 64px minmax(0, 240px);
     align-items: center;
-    gap: 6px;
+    gap: 8px 12px;
     color: var(--caomei-color-text-muted);
     font-size: 13px;
 }
 
 .quick-repeat__label {
+    color: var(--caomei-color-text-muted);
+    font-size: 13px;
     white-space: nowrap;
+}
+
+@container task-detail (max-width: 520px) {
+    .quick-repeat {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+}
+
+@media (width <= 767px) {
+    .task-detail__due-actions .link-action {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .quick-action {
+        min-height: 44px;
+    }
 }
 
 .task-detail__action-error {
