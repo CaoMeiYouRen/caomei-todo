@@ -42,5 +42,5 @@ minimumReleaseAgeExclude:
   - '@commitizen/config@1.0.1'
   - commitizen@5.1.0
   - eslint-config-cmyr@3.0.0-beta.4
-  # 2026-12-12 升级窗口；发布满 7 天后复核移除。
-  - caomei-ui@1.7.0
+  # 2026-12-19 升级窗口；发布满 7 天后复核移除。
+  - caomei-ui@1.8.0
