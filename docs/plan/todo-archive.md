@@ -1,6 +1,6 @@
 # 待办归档
 
-> 版本：v1.6 │ 日期：2026-12-09
+> 版本：v1.7 │ 日期：2026-12-19
 > 只保留已收口阶段的索引；阶段正文在需要时迁入 `archive/todo-archive-phases-*.md`。归档规则见 [规划规范](../standards/planning.md) §8。
 
 ## 归档索引
@@ -14,6 +14,7 @@
 | M4 | 互操作与打磨：日历、ICS、建议、高亮、移动壳、性能 / 视觉基线 | 已归档（有边界）；第三方 ICS 验收 / 列表背景图遗留 | [todo-archive-phases-m4](./archive/todo-archive-phases-m4.md) | 2026-12-07 |
 | M5 | 共享与打磨：权限、成员、指派、通知、审计、附件、i18n、清理、性能 | 已归档（有边界）；真机 / 多实例 / 外部通道 / 跨机器恢复遗留 | [todo-archive-phases-m5](./archive/todo-archive-phases-m5.md) | 2026-12-09 |
 | M6 | 对齐补完与本机收口：偏好、背景、复制、只读、离线拒绝、恢复、文案、F6/缩放 | 已闭环（12 / 12）；环境类验收留 Backlog | [todo-archive-phases-m6](./archive/todo-archive-phases-m6.md) | 2026-12-10 |
+| M7 | 质量、发布与回归收口：CI / Docker 发布、审计 follow-up、E1、多库预研、环境验收准备 | 已归档（16 / 16；附 2 项遗留：发布运行阻塞、CodeQL 复扫）；环境类验收留 Backlog | [todo-archive-phases-m7](./archive/todo-archive-phases-m7.md) | 2026-12-19 |
 
 ## 说明
 

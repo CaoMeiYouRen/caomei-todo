@@ -1,6 +1,6 @@
 # Backlog
 
-> 版本：v1.13 │ 日期：2026-12-19
+> 版本：v1.14 │ 日期：2026-12-19
 > 只承载**尚未获得启动授权**的候选；准入、双轴与上收规则见 [规划规范](../standards/planning.md)。已进入当前阶段的条目不在本文件复写。
 
 ## 短期候选
@@ -30,11 +30,14 @@
 | B39 | 最小管理后台（用户 / 实例元数据） | 3 | 2 | 暂缓 | 当前自托管可信用户、数据按 `user_id` 隔离；仅开放注册或多人托管时评估；只做用户状态与实例配置，不读任务正文、不做 impersonation | 待决策 |
 | B40 | 邮件服务与账户自助（邮箱验证 / 改邮箱 / 找回密码） | 3 | 2 | 暂缓 | 个人中心目前只显示邮箱验证状态；无 SMTP 无法完成验证、改邮箱与找回密码；触发条件：公开注册或非技术用户自助恢复 | 待决策 |
 | B41 | 设置页非 auto 主题整页加载 hydration mismatch | 2 | 2 | 暂缓 | 2026-12-16 UI 审计发现：localStorage 主题在 hydration 前写入客户端状态，SSR 仍渲染“跟随系统”，整页加载 `/settings` 时控制台报 hydration mismatch；`auto` 主题无报错，侧栏改动无关 | 待决策 |
+| B42 | master 镜像发布恢复（Docker Hub 登录 401） | 5 | 5 | 立即 | 2026-12-19 `Publish Docker Image` run 50478907058：Build (amd64) `Login to Docker Hub` 401 失败，Build (arm64) 成功、merge 跳过；最新 master 未发布，需复核 `DOCKER_USERNAME` / `DOCKER_PASSWORD` 后复跑（见 [M7 验收](../audits/2026-12-19-m7-acceptance.md) §5） | 待决策 |
+| B43 | CodeQL 安全告警复扫关闭（#2 high ReDoS、#4 medium workflow permissions） | 5 | 5 | 立即 | 2026-12-19 Code Scanning open：#2 `js/polynomial-redos`（`security_severity_level=high`，`packages/mcp-server/src/api.ts:93`）与 #4 `actions/missing-workflow-permissions`（medium，`docker.yml`）；本地已逐字符去尾斜杠、补顶层 permissions 并补单测，未 push，待推送后复扫确认关闭（见 [M7 验收](../audits/2026-12-19-m7-acceptance.md) §5） | 待决策 |
 
 > B38–B40 来自 2026-12-15 管理员定位评估：当前不做应用内管理员，先补实例维护者 CLI；最小后台仅在开放注册或多人托管时评估。B40 承接个人中心暂缓的邮箱 / 找回密码能力。
 > B41 来自 [个人中心反馈 UI 审计](../audits/2026-12-16-ui-profile-feedback.md)，与侧栏 / 个人中心改动无关，留待后续独立处理。
+> M7 已于 2026-12-19 收口归档（16 / 16；附 2 项遗留：发布运行阻塞、CodeQL 复扫）；未完环境类验收见 B03 / B15 / B17 / B18 / B19 / B25 / B27，发布恢复见 B42，CodeQL 告警复扫见 B43，见 [M7 验收](../audits/2026-12-19-m7-acceptance.md)。
 > B14 已于 2026-12-12 完成 caomei-ui 1.7.0 升级；完整视觉基线 5/5 通过，见 [审计摘要](../audits/2026-12-12-ui-caomei-ui-1.7.md)。
-> B01 / B20 / B32–B35 已上收至 [M7 待办](./todo.md)，不在本文件复写。
+> B01 / B20 / B32–B35 已上收至 M7 并随 [M7 归档](./archive/todo-archive-phases-m7.md) 归档，不在本文件复写。
 > B12（MCP server）已随 M3 归档，正文见 [M3 归档](./archive/todo-archive-phases-m3.md)。
 > B28 / B29 / B30 / B31 已随 M6 收口，正文见 [M6 归档](./archive/todo-archive-phases-m6.md)。
 

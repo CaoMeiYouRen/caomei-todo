@@ -25,11 +25,11 @@
 
 ## ⚠️ 当前状态
 
-项目处于 **M6 对齐补完与本机收口**：M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨均已按边界归档；M6 的 12 条原子条目已登记并处于进行中（0 / 12），等待首次开工。真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收仍留有边界。
+项目当前**无进行中阶段**：M0–M6 已按边界归档，M7 质量、发布与回归收口已于 2026-12-19 收口归档（16 / 16；附 2 项遗留：发布运行阻塞、CodeQL 复扫）；下一阶段（M8 等）与真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
 
 已经落地：
 
-- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.6.0` + Pinia + Zod。
+- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.8.0` + Pinia + Zod。
 - 本地账号：better-auth 邮箱密码登录 / 注册 / 会话、首用户 CLI、全局路由守卫。
 - SQLite / TypeORM：WAL、migration、`/api/health`、`VACUUM INTO` 备份脚本。
 - PWA：manifest、图标、Service Worker、断网回退 `/offline`。
@@ -44,11 +44,11 @@
 - 视觉基线：任务行 / 列表头 / 详情 / 应用壳 / 提醒卡片 / AI 验收，亮暗 × 320–1440+。
 - AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / e2e / visual / build。
 
-正在建设：
+阶段进展：
 
-- M6 对齐补完与本机收口：列表背景图与复制、常规设置与周开始、viewer 只读、离线拒绝引导、本机恢复、服务端文案、F6 与 200% 缩放；本轮不做二期平台能力与真机验收。
+- M7 质量、发布与回归收口已于 2026-12-19 归档（16 / 16）：Docker 发布与镜像冒烟、测试分层门禁、主 e2e / 视觉 / 周回归 CI、进度门禁、M6 审计 follow-up、E1 复评（继续自研）、多库可移植预研、真实环境 runbook；下一阶段（M8 等）待用户授权。
 
-> 路线图与验收见 [M0–M6 里程碑](docs/design/04-roadmap.md) 与 [当前阶段待办](docs/plan/todo.md)。未发布版本不保证数据兼容。
+> 路线图与验收见 [M0–M7 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
 
@@ -231,9 +231,9 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**M6 对齐补完与本机收口（进行中 0 / 12，等待首次开工）**，见[当前阶段待办](docs/plan/todo.md)。
-- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界），见[待办归档](docs/plan/todo-archive.md)。
-- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §10](docs/design/04-roadmap.md#10-二期候选m6-之后)。
+- 当前阶段：**无进行中阶段**；M7 质量、发布与回归收口已于 2026-12-19 归档（16 / 16；附 2 项遗留：发布运行阻塞、CodeQL 复扫），见[阶段索引](docs/plan/roadmap.md) / [M7 归档](docs/plan/archive/todo-archive-phases-m7.md)。
+- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16），见[待办归档](docs/plan/todo-archive.md)。
+- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)。
 - 未授权候选与真机 / 跨机器验证：见[Backlog](docs/plan/backlog.md)。
 
 ## 🤝 贡献

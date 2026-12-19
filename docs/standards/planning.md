@@ -1,6 +1,6 @@
 # 规划规范
 
-> 版本：v2.3 │ 日期：2026-12-10
+> 版本：v2.4 │ 日期：2026-12-19
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
@@ -102,14 +102,15 @@
 ## 8. 归档
 
 - 阶段收口后，把阶段正文迁入 `todo-archive.md`（后续按需拆 `archive/todo-archive-phases-*.md`），`todo.md` 只保留“当前无进行中阶段”或下一阶段。
+- `todo.md` 为「当前无进行中阶段」时，`pnpm plan:check` 只校验归档链接，不要求进度表。
 - 已闭环 / 已归档内容不得在 `todo.md` 与 `backlog.md` 保留交付摘要。
 - 归档时同步：`roadmap` 状态、ADR / 架构文档、`docs/plan/todo.md`、审计记录。
 - 未闭环项必须有载体（issue / backlog / 待办），不能只留在会话里。
 
 ## 9. 本项目当前映射
 
-- M0–M6 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段：`docs/plan/todo.md`（M7，2026-12-10 启动）。
+- M0–M7 的范围与验收：`docs/design/04-roadmap.md`。
+- 当前阶段：`docs/plan/todo.md`（当前无进行中阶段；M7 已于 2026-12-19 归档）。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`；M0–M6 正文见 `docs/plan/archive/`。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0–M7 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。
