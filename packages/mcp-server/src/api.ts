@@ -81,6 +81,15 @@ interface ApiErrorBody {
     code?: string
 }
 
+/** 逐字符去掉尾部斜杠，避免正则回溯（CodeQL js/polynomial-redos）。 */
+function trimTrailingSlashes(value: string): string {
+    let end = value.length
+    while (end > 0 && value.charCodeAt(end - 1) === 47) {
+        end -= 1
+    }
+    return value.slice(0, end)
+}
+
 /**
  * 薄客户端：所有调用都走 REST，不接触数据库。
  */
@@ -90,7 +99,7 @@ export class HttpTodoApi implements TodoApi {
     private readonly fetchImpl: typeof fetch
 
     constructor(options: HttpTodoApiOptions) {
-        this.baseUrl = options.baseUrl.replace(/\/+$/, '')
+        this.baseUrl = trimTrailingSlashes(options.baseUrl)
         this.token = options.token
         this.fetchImpl = options.fetchImpl ?? fetch
     }
