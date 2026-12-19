@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.10 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.12 │ 日期：2026-12-20 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -21,8 +21,9 @@ M0 脚手架 ──► M1 核心 CRUD + 离线 ──► M2 提醒 ──► M3 
 | M5 | 小范围共享 | 10–12 天 | 权限、共享指派与提醒 |
 | M6 | 对齐补完与本机收口 | 28–32 天 | 复制列表的标签隔离、恢复覆盖保护、F6 可拦截性 |
 | M7 | 质量、发布与回归收口 | 32–36 天 | CI / 发布链、多库预研与真实环境验收准备 |
+| M8 | 数据迁入与边界收口 | 4–8 天 | Microsoft Graph 语义 / 外部凭据、M7 遗留外部动作 |
 
-M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11。一期只交付 SQLite。
+M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 先处理用户数据迁入与 M7 边界收口，见 §12。一期只交付 SQLite。
 
 ## 2. 通用完成定义（DoD）
 
@@ -352,7 +353,54 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 3. 三种库的备份 / 恢复各演练一次。
 4. 不出现只有某一种库能跑的查询；方言差异收敛在 repository 层。
 
-## 12. 不在里程碑内
+## 12. M8 数据迁入与边界收口
+
+> 状态：进行中（10 / 12，2026-12-20 启动；用户已选定方案 A：C3 前置 + C1 主方向，C2 是否并入待确认、未纳入当前范围）。当前正文与进度见 [todo.md](../plan/todo.md)，候选评估见 [候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
+
+**目标**：闭合 M7 遗留的发布 / 安全 / PR / issue 边界中可本地完成的部分；交付 Microsoft To Do 一次性只读迁入 CLI、字段映射、保真限制、幂等映射、dry-run、测试与文档。
+
+**范围**：M8.1 M7 遗留收尾（B42 本地复核、B43 本地安全修复核验、PR #3 只读审查、issue #1/#2 分诊、外部动作跟踪）；M8.2 Microsoft To Do 只读迁入（CLI 骨架、Graph 只读导出骨架、字段映射与限制、recurrence 转换、幂等 import-map / dry-run、测试与文档、真实账号联调占位）。
+
+**范围外**：C2 多端同步体验实现（待用户确认是否并入）；C4-C7 候选；真实 Microsoft 账号授权与 Graph 导出、push / Docker secrets / PR 合并 / issue 关闭等外部动作；附件内容下载；运行时 delta / 双向同步；把 Graph 引入应用运行时。
+
+**依赖**：M7 已归档；已有 JSON 导入契约、重复规则引擎与迁移调研；真实 Graph 联调另需用户提供 Entra 应用、个人账号 `Tasks.Read` 授权与样本数据。
+
+**环境要求**：本地 Node / `tsx`；不依赖外部凭据可完成本地 CLI / 映射 / 测试；外部步骤需 D2 / D3 授权。
+
+**新增依赖**：无新增运行时依赖（CLI 复用已有 `dayjs` / `rrule` / `tsx`）。
+
+### 12.1 主线与原子条目
+
+| 编号 | 条目 | 验收要点 |
+| --- | --- | --- |
+| M8.1.1 | B42 发布故障复核与恢复清单 | 记录 50478907058 失败 / arm64 成功 / merge 跳过与历史成功 run；workflow / deploy 本地验证；恢复清单给用户 |
+| M8.1.2 | B43 本地安全修复核验与复扫准备 | 验证 MCP ReDoS / workflow permissions 本地修复与测试；当前 alert 仍 open，不宣称关闭；准备推送复扫清单 |
+| M8.1.3 | PR #3 只读审查与合并建议 | 核对 semver override diff 与 PR checks；给用户决策建议；不合并 |
+| M8.1.4 | issue #1/#2 只读分诊与关闭建议 | 确认 bot issue 内容 / 来源与建议；不关闭 |
+| M8.1.5 | 外部收尾执行（D3） | push 后 CodeQL 复扫、Docker secrets / 新发布 run、PR / issue 决定；本轮阻塞 |
+| M8.2.1 | CLI 骨架与 raw 导入 / 输出 | `pnpm migrate:mstodo` 参数、raw 目录 / JSON 读写、输出契约、dry-run 不写文件 |
+| M8.2.2 | Graph To Do 只读导出骨架 | 只读分页 / checklists / 429 重试 / 同源校验 / token 仅环境变量；不实现 OAuth 登录 |
+| M8.2.3 | 字段映射与保真限制 | 清单 / 任务 / 状态 / 重要度 / 日期 / 步骤 / 标签 / 提醒 / HTML 备注；不可得项警告 |
+| M8.2.4 | Graph recurrence → RRULE | 六种 pattern 与三种 range；多星期 / 无效规则告警；时区 / DST |
+| M8.2.5 | 幂等 import-map / dry-run / 去重 | 重复运行 create 0 / unchanged N；源变更 update；重复源键跳过；损坏映射拒绝 |
+| M8.2.6 | 测试与迁移文档 | 单测 + 迁移指南 + 门禁；明确本地 / 外部边界 |
+| M8.2.7 | 真实账号联调与样本核对（D2） | Entra / 个人账号 Tasks.Read 授权后真实导出、10 重复规则 + 10 提醒样本核对；本轮阻塞 |
+
+### 12.2 验收
+
+| 编号 | 验收点 |
+| --- | --- |
+| M8-A1 | C3 本地复核与 PR / issue 只读审查完成；外部动作未被擅自执行 |
+| M8-A2 | C1 CLI 骨架、raw 读取 / 输出、dry-run 与 import.json 契约可用 |
+| M8-A3 | 字段映射、HTML 备注、提醒、重复规则与保真限制有测试与警告 |
+| M8-A4 | 重复运行幂等且源变更只标 update；损坏 import-map 拒绝 |
+| M8-A5 | `pnpm check` 全绿；独立 Review Gate Pass；文档与规划同步 |
+
+**容量**：12 个原子条目，计划 7 人日（区间 4–8），单条目 ≤10 代码文件 / ≤800 行新增（测试、截图与生成物不计）。
+
+**风险与缓解**：外部凭据 / 授权未到位 → 只完成本地部分并登记阻塞；Graph 规则语义差异 → 警告不猜测、真实样本核对；幂等映射损坏 → 拒绝读取；附件未下载 → 明确警告并保留 raw；不在本轮引入 Graph 运行时依赖。
+
+## 13. 不在里程碑内
 
 - 原生 App、应用商店上架。
 - 团队 / 企业功能、SSO、审批流。
@@ -361,7 +409,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 - 多租户 SaaS、计费。
 - 语音输入、AI 自动拆解任务等增强功能（可作为 M6 之后的候选）。
 
-## 13. 复盘节奏
+## 14. 复盘节奏
 
 | 时间 | 内容 | 产出 |
 | --- | --- | --- |
