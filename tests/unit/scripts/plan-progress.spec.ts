@@ -78,6 +78,13 @@ describe('规划进度门禁', () => {
         expect(result.errors.map((error) => error.rule)).toContain('phase-done')
     })
 
+    it('阶段说明中出现「进度表」字样时仍解析真正的进度表章节', () => {
+        const todo = fixture().replace('## 2. 启动门槛', '说明：本轮不写入进度表。\n\n## 2. 启动门槛')
+        const rows = parseProgressRows(todo)
+        expect(rows).toHaveLength(5)
+        expect(rows[0]).toMatchObject({ done: 4, total: 6 })
+    })
+
     it('说明性小节不计入原子条目数', () => {
         const todo = fixture({ atomic: 16, extra: '#### 阻塞说明：M7.1.4（2026-12-10）\n\n说明文字\n' })
         const result = checkPlanProgress({ todo, roadmap, planDir })

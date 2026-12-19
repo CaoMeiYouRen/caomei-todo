@@ -30,7 +30,7 @@ const EXCEPTION = /<!--\s*plan-progress:\s*allow\s+([a-z-]+)\s+(.+?)\s*-->/
  * 取某个二级标题下的正文。
  */
 export function section(content, title) {
-    const pattern = new RegExp(`^##\\s*${title}.*$`, 'm')
+    const pattern = new RegExp(`^##\\s*(?:${title}).*$`, 'm')
     const match = pattern.exec(content)
     if (!match) {
         return ''
