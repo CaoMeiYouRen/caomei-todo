@@ -21,7 +21,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:smoke": "node scripts/smoke-app.mjs",
     "test:coverage": "vitest run tests/unit tests/server tests/shared --coverage",
-    "ai:check": "node scripts/ai/check-ai-assets.mjs",
+    "ai:check": "node scripts/ai/check-project-ai-assets.mjs",
     "audit:docs:check": "node scripts/check-audit-docs.mjs",
     "docs:links:check": "node scripts/check-doc-links.mjs",
     "deploy:check": "node scripts/check-deploy-paths.mjs",

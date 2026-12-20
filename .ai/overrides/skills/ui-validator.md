@@ -1,3 +1,9 @@
+---
+name: ui-validator
+upstream: CaoMeiYouRen/cmyr-skills-agents@b03a473173364a6fe8e6617df9b0318e48d4a210
+scope: project
+---
+
 # ui-validator 项目覆盖
 
 > 全局 `ui-validator` 的三层方法、十域判据、反模式与交付检查照常执行；本文件只写项目入口、参数、证据路径与项目判据，冲突时以本文件为准。

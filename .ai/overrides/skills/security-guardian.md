@@ -1,3 +1,9 @@
+---
+name: security-guardian
+upstream: CaoMeiYouRen/cmyr-skills-agents@b03a473173364a6fe8e6617df9b0318e48d4a210
+scope: project
+---
+
 # security-guardian 项目覆盖
 
 > 全局 `security-guardian` 的四类任务路由、审计节奏与 `references/` 照常执行；本文件只写项目安全面、命令、证据与项目判据，冲突时以本文件为准。
