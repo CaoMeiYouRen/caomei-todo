@@ -169,6 +169,10 @@ describe('Microsoft To Do 字段映射与保真限制', () => {
     it('HTML 非法数字实体不抛异常；非法 import-map 字段类型被拒绝', () => {
         expect(() => graphBodyToText('<p>&#99999999; &#x110000; &amp; ok</p>')).not.toThrow()
         expect(graphBodyToText('<p>&#99999999; &#x110000; &amp; ok</p>')).toBe('&#99999999; &#x110000; & ok')
+        expect(graphBodyToText('<p>a</p><script >bad()</script ><style>b{}</style><br/>c')).toBe('a\n\nc')
+        expect(graphBodyToText('İ<script>bad()</script>ok')).toBe('İok')
+        expect(graphBodyToText('<script\f>bad()</script>tail')).toBe('tail')
+        expect(graphBodyToText('<script>var a=1; // </scriptx>\nvar b=2;</script>tail')).toBe('tail')
         expect(() => normalizeImportMap({
             version: 1,
             source: 'microsoft-todo',

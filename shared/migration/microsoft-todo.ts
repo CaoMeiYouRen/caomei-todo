@@ -238,16 +238,103 @@ function decodeHtmlEntities(value: string): string {
         .replace(/&#x([0-9a-f]+);/gi, (entity, code: string) => decodeCodePoint(Number.parseInt(code, 16), entity))
 }
 
+const BLOCK_CLOSING_TAGS = ['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const
+
+/** 只转换 ASCII A-Z，保证索引与原字符串等长（避免 Unicode toLowerCase 长度变化）。 */
+function asciiLower(value: string): string {
+    let result = ''
+    for (let index = 0; index < value.length; index += 1) {
+        const code = value.charCodeAt(index)
+        result += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : value[index]
+    }
+    return result
+}
+
+function isTagAt(lower: string, index: number, name: string): boolean {
+    const prefix = `<${name}`
+    if (!lower.startsWith(prefix, index)) {
+        return false
+    }
+    const next = lower[index + prefix.length]
+    return next === undefined || next === '>' || next === '/' || next === ' ' || next === '\t' || next === '\n' || next === '\r' || next === '\f'
+}
+
+function skipTag(content: string, index: number): number {
+    const end = content.indexOf('>', index + 1)
+    return end === -1 ? content.length : end + 1
+}
+
+function skipElement(content: string, lower: string, index: number, name: string): number {
+    let searchFrom = index + 1
+    while (searchFrom < content.length) {
+        const close = lower.indexOf(`</${name}`, searchFrom)
+        if (close === -1) {
+            return content.length
+        }
+        if (isTagAt(lower, close, `/${name}`)) {
+            return skipTag(content, close)
+        }
+        searchFrom = close + 2
+    }
+    return content.length
+}
+
 export function graphBodyToText(content: string): string {
-    return decodeHtmlEntities(
-        content
-            .replace(/<script[\s\S]*?<\/script>/gi, '')
-            .replace(/<style[\s\S]*?<\/style>/gi, '')
-            .replace(/<br\s*\/?>/gi, '\n')
-            .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
-            .replace(/<li[^>]*>/gi, '- ')
-            .replace(/<[^>]+>/g, ''),
-    )
+    const lower = asciiLower(content)
+    let text = ''
+    let index = 0
+    while (index < content.length) {
+        const char = content[index] ?? ''
+        if (char !== '<') {
+            text += char
+            index += 1
+            continue
+        }
+        if (lower.startsWith('<!--', index)) {
+            const end = content.indexOf('-->', index + 4)
+            index = end === -1 ? content.length : end + 3
+            continue
+        }
+        if (isTagAt(lower, index, 'script')) {
+            index = skipElement(content, lower, index, 'script')
+            continue
+        }
+        if (isTagAt(lower, index, 'style')) {
+            index = skipElement(content, lower, index, 'style')
+            continue
+        }
+        if (isTagAt(lower, index, 'br')) {
+            text += '\n'
+            index = skipTag(content, index)
+            continue
+        }
+        if (isTagAt(lower, index, 'li')) {
+            text += '- '
+            index = skipTag(content, index)
+            continue
+        }
+        let closingBlock = false
+        for (const tag of BLOCK_CLOSING_TAGS) {
+            if (isTagAt(lower, index, `/${tag}`)) {
+                closingBlock = true
+                break
+            }
+        }
+        if (closingBlock) {
+            text += '\n'
+            index = skipTag(content, index)
+            continue
+        }
+        const nextCode = lower.charCodeAt(index + 1)
+        const tagLike = (nextCode >= 97 && nextCode <= 122) || nextCode === 47 || nextCode === 33 || nextCode === 63
+        if (tagLike && content.indexOf('>', index + 1) !== -1) {
+            index = skipTag(content, index)
+            continue
+        }
+        text += char
+        index += 1
+    }
+    return decodeHtmlEntities(text)
         .replace(/\r\n?/g, '\n')
         .replace(/[ \t]+\n/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
