@@ -7,3 +7,19 @@ pull_request_rules:
     actions:
       merge:
         method: rebase
+  # dependfix 自动修复 PR：等待 PR 门禁的真实 job 全部成功后再 rebase 合并。
+  # 使用 .github/workflows/test.yml 中真实的 job 名；skipped / neutral 不算 check-success。
+  - name: automatic merge for dependfix pull requests
+    conditions:
+      - base=master
+      - -draft
+      - label!=duplicate
+      - author~=^(.+?\+)?dependfix\[bot\]$
+      - check-success=Quality (lint / types / docs)
+      - check-success=Unit
+      - check-success=Integration (build / smoke / http)
+      - check-success=E2E smoke (chromium)
+      - check-success=Sharing E2E
+    actions:
+      merge:
+        method: rebase
