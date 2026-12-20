@@ -25,7 +25,7 @@
 
 ## ⚠️ 当前状态
 
-项目处于 **M8 数据迁入与边界收口**（进行中，2026-12-20 启动；用户选定方案 A：C3 前置 + C1 Microsoft To Do 一次性只读迁入，C2 待确认未纳入）。M0–M7 已按边界归档；真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
+项目处于 **M8 数据迁入与边界收口**（进行中，2026-12-20 启动；用户选定方案 A：C3 前置 + C1 Microsoft To Do 一次性只读迁入，C2 待确认未纳入）。M8.1 已闭环（5 / 5），M8.2 已完成 6 / 7，仅真实账号 Graph 联调待 D2；M0–M7 已按边界归档；真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
 
 已经落地：
 
@@ -46,7 +46,7 @@
 
 阶段进展：
 
-- M8 数据迁入与边界收口（进行中）：C3 前置（B42/B43/PR #3/issue #1–#2 本地复核与只读审查）+ C1 Microsoft To Do 一次性只读迁入（CLI 骨架、字段映射、重复规则、幂等 import-map、dry-run、测试与文档）；C2 是否并入待确认。
+- M8 数据迁入与边界收口（进行中）：C3 前置已闭环（Docker 发布成功、CodeQL / Dependabot open 0、PR #3 已合并、issue #1/#2 已关闭）+ C1 Microsoft To Do 一次性只读迁入（CLI 骨架、字段映射、重复规则、幂等 import-map、dry-run、测试与文档）；仅真实账号 Graph 联调待 D2，C2 是否并入待确认。
 
 > 路线图与验收见 [M0–M8 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
 
@@ -231,7 +231,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**M8 数据迁入与边界收口（进行中 10 / 12）**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)。
+- 当前阶段：**M8 数据迁入与边界收口（进行中 11 / 12）**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)。
 - 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16），见[待办归档](docs/plan/todo-archive.md)。
 - 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)；M8 见 [§12](docs/design/04-roadmap.md#12-m8-数据迁入与边界收口)。
 - 未授权候选与真机 / 跨机器验证：见[Backlog](docs/plan/backlog.md)。

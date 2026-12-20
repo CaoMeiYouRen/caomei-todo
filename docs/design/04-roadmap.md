@@ -355,17 +355,17 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 12. M8 数据迁入与边界收口
 
-> 状态：进行中（10 / 12，2026-12-20 启动；用户已选定方案 A：C3 前置 + C1 主方向，C2 是否并入待确认、未纳入当前范围）。当前正文与进度见 [todo.md](../plan/todo.md)，候选评估见 [候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
+> 状态：进行中（11 / 12，2026-12-20 启动；用户已选定方案 A：C3 前置 + C1 主方向，C2 是否并入待确认、未纳入当前范围）。M8.1 已完成 5 / 5（含 M8.1.5 外部收尾），M8.2 已完成 6 / 7，仅 M8.2.7 待 D2。当前正文与进度见 [todo.md](../plan/todo.md)，候选评估见 [候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 **目标**：闭合 M7 遗留的发布 / 安全 / PR / issue 边界中可本地完成的部分；交付 Microsoft To Do 一次性只读迁入 CLI、字段映射、保真限制、幂等映射、dry-run、测试与文档。
 
 **范围**：M8.1 M7 遗留收尾（B42 本地复核、B43 本地安全修复核验、PR #3 只读审查、issue #1/#2 分诊、外部动作跟踪）；M8.2 Microsoft To Do 只读迁入（CLI 骨架、Graph 只读导出骨架、字段映射与限制、recurrence 转换、幂等 import-map / dry-run、测试与文档、真实账号联调占位）。
 
-**范围外**：C2 多端同步体验实现（待用户确认是否并入）；C4-C7 候选；真实 Microsoft 账号授权与 Graph 导出、push / Docker secrets / PR 合并 / issue 关闭等外部动作；附件内容下载；运行时 delta / 双向同步；把 Graph 引入应用运行时。
+**范围外**：C2 多端同步体验实现（待用户确认是否并入）；C4-C7 候选；真实 Microsoft 账号授权与 Graph 导出（M8.2.7，D2 待用户提供）；Docker secrets 修改与 B19 外部通道实发；附件内容下载；运行时 delta / 双向同步；把 Graph 引入应用运行时。
 
 **依赖**：M7 已归档；已有 JSON 导入契约、重复规则引擎与迁移调研；真实 Graph 联调另需用户提供 Entra 应用、个人账号 `Tasks.Read` 授权与样本数据。
 
-**环境要求**：本地 Node / `tsx`；不依赖外部凭据可完成本地 CLI / 映射 / 测试；外部步骤需 D2 / D3 授权。
+**环境要求**：本地 Node / `tsx`；不依赖外部凭据可完成本地 CLI / 映射 / 测试；D3 外部动作已于 2026-12-20 授权并完成，当前外部步骤仅余 D2（Entra 应用 / 个人账号授权与样本）。
 
 **新增依赖**：无新增运行时依赖（CLI 复用已有 `dayjs` / `rrule` / `tsx`）。
 
@@ -374,10 +374,10 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 | 编号 | 条目 | 验收要点 |
 | --- | --- | --- |
 | M8.1.1 | B42 发布故障复核与恢复清单 | 记录 50478907058 失败 / arm64 成功 / merge 跳过与历史成功 run；workflow / deploy 本地验证；恢复清单给用户 |
-| M8.1.2 | B43 本地安全修复核验与复扫准备 | 验证 MCP ReDoS / workflow permissions 本地修复与测试；当前 alert 仍 open，不宣称关闭；准备推送复扫清单 |
-| M8.1.3 | PR #3 只读审查与合并建议 | 核对 semver override diff 与 PR checks；给用户决策建议；不合并 |
-| M8.1.4 | issue #1/#2 只读分诊与关闭建议 | 确认 bot issue 内容 / 来源与建议；不关闭 |
-| M8.1.5 | 外部收尾执行（D3） | push 后 CodeQL 复扫、Docker secrets / 新发布 run、PR / issue 决定；本轮阻塞 |
+| M8.1.2 | B43 本地安全修复核验与复扫准备 | 验证 MCP ReDoS / workflow permissions 本地修复与测试；记录当时 alert 仍 open，不宣称关闭；准备推送复扫清单（外部闭环见 M8.1.5） |
+| M8.1.3 | PR #3 只读审查与合并建议 | 核对 semver override diff 与 PR checks；给用户决策建议；本地阶段不合并（外部闭环见 M8.1.5） |
+| M8.1.4 | issue #1/#2 只读分诊与关闭建议 | 确认 bot issue 内容 / 来源与建议；本地阶段不关闭（外部闭环见 M8.1.5） |
+| M8.1.5 | 外部收尾执行（D3） | 已完成（2026-12-20）：push `1238cea`、CodeQL 复扫、新发布 run `50587346076`、PR #3 合并 `dda50ae`、issue #1/#2 关闭闭环；未修改 Docker secrets |
 | M8.2.1 | CLI 骨架与 raw 导入 / 输出 | `pnpm migrate:mstodo` 参数、raw 目录 / JSON 读写、输出契约、dry-run 不写文件 |
 | M8.2.2 | Graph To Do 只读导出骨架 | 只读分页 / checklists / 429 重试 / 同源校验 / token 仅环境变量；不实现 OAuth 登录 |
 | M8.2.3 | 字段映射与保真限制 | 清单 / 任务 / 状态 / 重要度 / 日期 / 步骤 / 标签 / 提醒 / HTML 备注；不可得项警告 |
