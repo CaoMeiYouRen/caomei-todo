@@ -1,7 +1,7 @@
 # AI 协作规范
 
-> 版本：v1.1 │ 日期：2026-12-06
-> 规则只写一次：流程在本文，代理细节在 `.github/agents/*.agent.md`，技能细节在 `.github/skills/*/SKILL.md`。
+> 版本：v1.2 │ 日期：2026-12-21
+> 规则只写一次：流程在本文，代理细节在全局 canonical agents 与 `.ai/overrides/`，技能细节在全局 canonical skills 与 `.ai/overrides/skills/`。
 
 ## 1. 任务开局
 
@@ -23,7 +23,7 @@
 
 ## 3. 角色与技能
 
-当前上游快照提供的代理只有 `product-manager`、`full-stack-master`、`ui-validator`；其余职责由对应技能承担，不虚构代理名。
+全局安装的上游 canonical 代理只有 `product-manager`、`full-stack-master`、`ui-validator`；其余职责由对应技能承担，不虚构代理名。
 
 | 角色 / 技能 | 形态 | 负责 | 不负责 |
 | --- | --- | --- | --- |
@@ -44,6 +44,6 @@
 
 ## 5. 交接
 
-- 实现完成 → `code-reviewer`；涉及界面 → `@ui-validator`；涉及鉴权 / 密钥 / 依赖 → `security-guardian`。
+- 实现完成 → `code-reviewer`；涉及界面 → `ui-validator`；涉及鉴权 / 密钥 / 依赖 → `security-guardian`。
 - 交接时给出：改动文件、验证命令与结果、未覆盖边界、需要对方判断的问题。
 - 不把“已修改”当成“已验证”；不把模拟器结果当成真机结果。

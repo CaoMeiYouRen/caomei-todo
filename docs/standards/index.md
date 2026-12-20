@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v1.6 │ 日期：2026-12-20
+> 版本：v1.7 │ 日期：2026-12-21
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -40,7 +40,7 @@
 | 文件 | 管什么 |
 | --- | --- |
 | [ai-collaboration.md](./ai-collaboration.md) | 任务开局、PDTFC、角色矩阵、交接与 Review Gate |
-| [ai-governance.md](./ai-governance.md) | 技能 / 代理快照、覆盖层、审计节奏、上游反馈 |
+| [ai-governance.md](./ai-governance.md) | 全局技能 / 代理、覆盖层、校验与兜底、审计节奏、上游反馈 |
 | [development.md](./development.md) | TypeScript、Nuxt、Vue、样式、数据与校验约定 |
 | [testing.md](./testing.md) | Vitest / Playwright、核心用例与质量门 |
 | [git.md](./git.md) | 分支、提交、推送与破坏性变更 |

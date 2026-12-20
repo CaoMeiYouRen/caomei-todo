@@ -42,7 +42,7 @@
 - 个人中心：头像上传 / 移除、显示名称、邮箱验证状态、修改密码。
 - Docker：`.output` 运行时、健康检查、`/data` 数据卷、cron 提醒容器。
 - 视觉基线：任务行 / 列表头 / 详情 / 应用壳 / 提醒卡片 / AI 验收，亮暗 × 320–1440+。
-- AI 协作基建与质量门：`AGENTS.md`、技能 / 代理快照、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / e2e / visual / build。
+- AI 协作基建与质量门：`AGENTS.md`、全局技能 / 代理与项目覆盖层、`docs/standards`、ESLint / Stylelint / lint-md / typecheck / test / e2e / visual / build。
 
 阶段进展：
 
@@ -111,7 +111,7 @@ pnpm dev
 ### 质量门
 
 ```bash
-pnpm ai:check       # AI 资产快照 / 镜像 / 覆盖层
+pnpm ai:check       # AI 资产全局 / 覆盖层 / 项目结构校验
 pnpm lint:check     # ESLint
 pnpm lint:css:check # Stylelint
 pnpm lint:md:check  # lint-md
@@ -204,8 +204,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ## 🤖 AI 协作
 
 - **唯一权威**：[AGENTS.md](AGENTS.md)。`CLAUDE.md` 与 `.github/copilot-instructions.md` 只做平台适配。
-- **技能 / 代理**：`.github/skills`、`.github/agents` 由 [`CaoMeiYouRen/cmyr-skills-agents`](https://github.com/CaoMeiYouRen/cmyr-skills-agents) 生成；项目差异在 `.ai/overrides/skills`。
-- **更新快照**：`npx cmyr-template-cli ai-update -p .`。
+- **技能 / 代理**：canonical 由 [`CaoMeiYouRen/cmyr-skills-agents`](https://github.com/CaoMeiYouRen/cmyr-skills-agents) 维护并全局安装；项目不保留本地副本，差异只在 `.ai/overrides/skills`。
+- **校验**：`pnpm ai:check` 调用上游统一 checker（`check-project-ai-assets --skip-global --strict`）；全局安装与校验约定见 [AI 资产治理](docs/standards/ai-governance.md)。
 - **协作流程**：PDTFC + Review Gate，见[协作规范](docs/standards/ai-collaboration.md)；审计节奏见[审计规范](docs/standards/audit.md)。
 - **不自动推送**：未经维护者明确要求，不执行 `git push`。
 

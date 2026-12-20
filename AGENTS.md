@@ -7,9 +7,9 @@
 
 - **唯一权威**：`AGENTS.md`；`CLAUDE.md` 与 `.github/copilot-instructions.md` 只做平台适配，不并列定义规则。
 - **规范索引**：[docs/standards/index.md](docs/standards/index.md)。
-- **技能 / 代理**：`.github/skills/`、`.github/agents/` 是上游 `CaoMeiYouRen/cmyr-skills-agents` 的快照，不手工改；更新用 `npx cmyr-template-cli ai-update -p .`。
-- **项目覆盖**：`.ai/overrides/skills/`；只写项目差异，冲突时以覆盖层为准。
-- **平台镜像**：`.claude/`、`.agents/`、`.opencode/` 指向 `.github/`，不手工维护副本。
+- **技能 / 代理**：canonical 由上游 `CaoMeiYouRen/cmyr-skills-agents` 维护并全局安装（OpenCode 全局目录）；项目不保留本地副本，`pnpm ai:check` 调用上游统一校验器。
+- **项目覆盖**：`.ai/overrides/skills/`（及 `agents/`）；只写项目差异，冲突时以覆盖层为准；覆盖层为文本约定，不做运行时自动合并。
+- **平台适配**：`CLAUDE.md`、`.github/copilot-instructions.md`、`opencode.json`；`.claude/settings.json` 等工具配置保留，不维护技能 / 代理镜像。
 - **协作流程**：[docs/standards/ai-collaboration.md](docs/standards/ai-collaboration.md)；**审计**：[docs/standards/audit.md](docs/standards/audit.md)。
 
 ## 1. 先读什么
@@ -76,6 +76,7 @@
 以下命令必须全绿（当前已可用）：
 
 ```bash
+pnpm ai:check
 pnpm lint:check
 pnpm lint:css:check
 pnpm lint:md:check

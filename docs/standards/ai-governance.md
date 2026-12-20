@@ -1,6 +1,6 @@
 # AI 资产治理
 
-> 版本：v1.0 │ 日期：2026-12-06
+> 版本：v1.1 │ 日期：2026-12-21
 > 上游：`CaoMeiYouRen/cmyr-skills-agents`。项目只维护差异，不复制第二套通用规则。
 
 ## 1. 目录与权威源
@@ -8,37 +8,35 @@
 | 路径 | 作用 | 维护方式 |
 | --- | --- | --- |
 | `AGENTS.md` | 项目级唯一权威事实源 | 手工维护 |
-| `.github/skills/` | 上游 L0 技能快照 | 由 `cmyr-template-cli` 生成，不手工改 |
-| `.github/agents/` | 上游 L0 代理快照 | 同上 |
-| `.ai/manifest.json` | 快照来源、commit、文件哈希 | 由 CLI 写入 |
+| 全局技能目录（OpenCode `~/.config/opencode/skills`） | canonical 技能 | 上游维护，项目不 vendor |
+| 全局代理目录（OpenCode `~/.config/opencode/agents`） | canonical 代理 | 上游维护，项目不 vendor |
 | `.ai/overrides/skills/` | 项目覆盖层 | 手工维护，只写差异 |
 | `docs/standards/` | 项目规范正文 | 手工维护 |
-| `.claude/`、`.agents/`、`.opencode/` | 指向 `.github/` 的平台镜像 | 符号链接，不手工维护 |
+| `.claude/settings.json` 等工具配置 | 平台适配 | 手工维护；不维护技能 / 代理镜像 |
 
-`security-guardian`、`ui-validator` 的 canonical 定义以上游 / 全局安装为准；项目只维护 `.ai/overrides/skills/<name>.md`。快照中若存在同名副本，以覆盖层为准，不手工修改快照。
+`security-guardian`、`ui-validator`、`code-reviewer`、`conventional-committer` 的 canonical 定义以全局安装为准；项目只维护 `.ai/overrides/skills/<name>.md`。项目不保留 `.github/skills/`、`.github/agents/` 本地副本，也不保留 `.ai/manifest.json` 快照；覆盖层是文本约定，不做运行时自动合并。
 
-## 2. 更新快照
+## 2. 全局资产与校验
 
-```bash
-npx cmyr-template-cli ai-update -p .
-```
-
-更新后：
-
-1. 检查 `.ai/manifest.json` 的 `source.commit` 与 `generatedAt`。
-2. 检查 `git diff .github/skills .github/agents`，确认没有项目本地改动被覆盖。
-3. 快照更新与项目覆盖分开提交，提交消息说明上游 commit。
+- 必需技能：`context-analyzer`、`documentation-specialist`、`full-stack-master`、`quality-guardian`、`requirement-analyst`、`security-guardian`、`technical-architect`、`test-engineer`、`ui-validator`、`code-reviewer`、`conventional-committer`。
+- 必需代理：`full-stack-master`、`product-manager`、`ui-validator`；`ui-validator` 的 agent id 与显示名统一为 `UI Validator (UI 设计质量审查专家)`。
+- 安装 / 更新由 `cmyr-skills-agents` 的 `scripts/sync-skills.mjs`、`scripts/sync-agents.mjs` 执行（需用户明确授权）；不安装 deprecated 或 `.rationale`。
+- `pnpm ai:check` 调用上游 `scripts/check-project-ai-assets.mjs --project . --skip-global --strict`；上游目录取 `CMYR_SKILLS_AGENTS_DIR` 或同级 `../cmyr-skills-agents`。
+- 未检出上游仓库的环境（如 CI）仅执行项目侧结构兜底校验：禁止本地 vendor / 过期 manifest / 失效平台镜像，校验覆盖层 frontmatter 与必需文件。
+- 需要包含全局目录的完整校验时，在已安装全局资产的机器运行 `node ../cmyr-skills-agents/scripts/check-project-ai-assets.mjs --project . --strict`（不加 `--skip-global`）。
 
 上游改进优先向上游提 issue / PR，不在项目内长期保留通用改动。
 
 ## 3. 项目覆盖层
 
-覆盖文件只写项目差异：入口、命令、阈值、证据路径、反模式。通用方法、十域判据与反模式不重复抄写。
+覆盖文件只写项目差异：入口、命令、阈值、证据路径、反模式。通用方法、十域判据与反模式不重复抄写；frontmatter 标明 `name` / `upstream` / `scope: project`。
 
 当前覆盖：
 
 - `.ai/overrides/skills/ui-validator.md`：Nuxt + caomei-ui 的入口、视口、主题、证据路径。
 - `.ai/overrides/skills/security-guardian.md`：本地账号、MCP、提醒、SQLite 备份与 Graph 迁移的安全面。
+- `.ai/overrides/skills/code-reviewer.md`：Review Gate 事实源、项目验证命令与证据路径。
+- `.ai/overrides/skills/conventional-committer.md`：提交命令、钩子、推送边界与破坏性确认。
 
 ## 4. 审计与节奏
 

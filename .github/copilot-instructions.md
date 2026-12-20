@@ -10,5 +10,5 @@
 - 提醒必须服务端计算并在发送前 claim；MCP server 不直连数据库。
 - 文档事实源与规范入口见 `AGENTS.md` 与 [docs/standards/index.md](../docs/standards/index.md)。
 - 提交必须符合 Conventional Commits，且未经用户明确要求不得 `git push`。
-- `security-guardian` / `ui-validator` 的 canonical 定义以上游为准；项目差异只在 `.ai/overrides/skills/`。
-- 若无法访问 `.github/agents/`、`.github/skills/` 或 `.ai/overrides/`，请显式说明，并按 `AGENTS.md` 的默认路径执行。
+- 所有 canonical 技能 / 代理以上游维护与全局安装为准；项目不保留本地副本，项目差异只在 `.ai/overrides/skills/`。
+- 若无法访问全局技能 / 代理目录或 `.ai/overrides/`，请显式说明，并按 `AGENTS.md` 的默认路径执行。
