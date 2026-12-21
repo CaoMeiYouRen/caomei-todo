@@ -1,29 +1,31 @@
 # Microsoft To Do 一次性只读迁入指南
 
-> 版本：v0.1 │ 日期：2026-12-20 │ 对应阶段：M8 数据迁入与边界收口（方案 A）
+> 版本：v0.2 │ 日期：2026-12-22 │ 对应阶段：M8 数据迁入与边界收口（方案 A）
 > 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 待办 §4 M8.2](../plan/todo.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 ## 1. 当前范围与边界
 
-本轮已交付**不依赖外部凭据可运行**的转换 CLI 与映射层：
+本轮已交付**不依赖外部凭据可运行**的转换 CLI、映射层与只读 Graph 设备码授权：
 
 - `pnpm migrate:mstodo`：读取 Graph raw 目录 / 单个 JSON（或通过 `--from-graph` 只读拉取），生成 `normalized/import.json`、`normalized/reminders.json`、`warnings.json`、`manifest.json` 与 `import-map.json`。
 - 字段映射、保真限制警告、Graph `patternedRecurrence` → RRULE 转换、重复源键跳过、幂等 import-map 与 `--dry-run` 导入计划。
-- 本机单元测试覆盖时区 / DST、重复规则、映射、幂等 / 变更、Graph 分页 / 429 / 503 / 同源校验与 CLI raw 往返。
+- `--from-graph` 支持 OAuth 2.0 设备码流程（公共客户端，无 client secret）或沿用临时 `MSTODO_ACCESS_TOKEN`；设备码流程请求 scope 仅 `Tasks.Read`，access token 只保留在进程内存。
+- 本机单元测试覆盖时区 / DST、重复规则、映射、幂等 / 变更、Graph 分页 / 429 / 503 / 同源校验、设备码轮询 / 错误处理与 CLI raw / Graph 流程。
 - 附件边界：`--from-graph` 在任务 `hasAttachments` 时只读取 `/attachments` 元数据并写入 raw 导出；不下载附件内容。`--raw` 模式以输入 raw 中的 `attachments` / `hasAttachments` 为准；两种情况都会写 `attachments_deferred` 警告，不静默假定附件已导入。
 
 **尚未完成（需用户外部输入，D2）**：
 
-- Entra 应用注册（支持个人 Microsoft 账户）、client_id 与个人账号 `Tasks.Read` 授权；本 CLI 不实现 OAuth 设备码 / 授权码流程，`--from-graph` 需要用户本机临时提供 `MSTODO_ACCESS_TOKEN`。
-- 真实账号 10 条重复规则 + 10 条提醒样本核对。
+- 真实个人账号 `Tasks.Read` 授权与真实 Graph 导出联调（设备码命令已就绪，需用户在浏览器完成一次登录）；真实账号 10 条重复规则 + 10 条提醒样本核对。
 - 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）。
 
-**不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用。
+**不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用；设备码流程不申请 `offline_access`，不保存 refresh token。
 
 ## 2. 前置条件与安全约束
 
-- 个人账号可用 Graph delegated `Tasks.Read`（可选 `offline_access`）；不要使用 app-only / client credentials，不索取 `Tasks.ReadWrite`。
-- access token 只通过环境变量 `MSTODO_ACCESS_TOKEN` 临时传入内存，**不写入文件、日志或 Git**；`--raw` 模式不需要 token。
+- Entra 应用注册：支持个人 Microsoft 账户的公共客户端，开启“允许公共客户端流”；API 权限仅需 delegated `Tasks.Read`（可选 `offline_access`；本项目默认不请求）；不要使用 app-only / client credentials，不索取 `Tasks.ReadWrite`，不需要 client secret。
+- 设备码登录的 `client_id` 通过环境变量 `MSTODO_CLIENT_ID` 或 `--client-id` 提供，不硬编码进源码或提交；`tenant` 默认 `common`，可用 `MSTODO_TENANT` 或 `--tenant` 指定 `common` / `consumers` / `organizations` / 目录 GUID。CLI 不自动读取 `.env`，请通过 shell 环境变量或参数传入。
+- 兼容路径：可继续通过 `MSTODO_ACCESS_TOKEN` 临时传入只读 access token；两种路径的 access token 都只在当前进程内存使用，**不写入文件、日志、数据库、`.env` 或 Git，不打印 token**；`--raw` 模式不需要 token。
+- 设备码仅用于本次终端登录，显示验证 URL 与一次性 `user_code`；请勿把 `device_code`、access token 或真实导出写入仓库或共享日志。
 - `migration/` 已在 `.gitignore` 中；原始 JSON、规范化导入包、附件与 token 均不入库；导入完成后按需清理本地原始导出。
 - 原始导出默认只读；CLI 不修改 Graph 端数据，不修改本地数据库。
 
@@ -56,7 +58,14 @@ Graph 的 `checklistItems` 若内嵌在任务里则直接使用；目录模式�
 # 查看帮助
 pnpm migrate:mstodo --help
 
-# 用临时 access token 只读拉取 Graph 原始数据并转换
+# 用环境变量提供 client_id，走只读 Tasks.Read 设备码流程（无 client secret）
+MSTODO_CLIENT_ID='<application-client-id>' pnpm migrate:mstodo --from-graph --out migration/mstodo
+
+# 可选：指定 tenant 或强制设备码（即使环境中已有 MSTODO_ACCESS_TOKEN）
+MSTODO_CLIENT_ID='<application-client-id>' MSTODO_TENANT=consumers \
+  pnpm migrate:mstodo --from-graph --tenant consumers --device-code --out migration/mstodo
+
+# 兼容路径：用临时 access token 只读拉取 Graph 原始数据并转换
 MSTODO_ACCESS_TOKEN='<temporary-token>' pnpm migrate:mstodo --from-graph --out migration/mstodo
 
 # 只转换已有 raw 导出并先 dry-run（不写任何文件）
@@ -71,10 +80,12 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 
 说明：
 
-- `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），对 429 / 503 按 `Retry-After` 或指数退避重试，并拒绝跨源 `@odata.nextLink`；不实现 OAuth 登录，不下载附件内容。
+- 设备码流程（`--from-graph` 未提供 `MSTODO_ACCESS_TOKEN`，或显式传 `--device-code`）：请求 `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/devicecode`，终端显示验证 URL 与一次性 `user_code`；用户在浏览器完成登录并同意 `Tasks.Read` 后，CLI 按 `interval` 轮询令牌端点，处理 `authorization_pending`、`slow_down`（间隔增加 5 秒）、`expired_token` / `authorization_declined` / `bad_verification_code` 并给出安全提示。个人账号使用 `common` / `consumers` 时可能被要求再登录一次。
+- `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），对 429 / 503 按 `Retry-After` 或指数退避重试，并拒绝跨源 `@odata.nextLink`；不下载附件内容。
 - `--dry-run` 只输出 raw / normalized 计数与 create / update / unchanged 计划，不创建 `--out`、不修改 `import-map.json`。
 - 重复运行会复用 `import-map.json` 中的实体 ID：未变化显示 unchanged、源变化显示 update、不会重复创建；损坏的 map 会拒绝读取而非静默重建。
 - CLI 不把 `normalized/import.json` 直接写入数据库；后续导入可由现有 JSON 导入流程或后续 M8 条目接入。
+- 设备码登录失败或超时不会写出 access token；重新运行命令即可获取新的一次性代码。
 
 ## 5. 字段映射摘要
 
@@ -129,4 +140,6 @@ pnpm exec vitest run tests/unit/migration tests/unit/scripts/migrate-mstodo.spec
 pnpm check
 ```
 
-真实账号联调（M8.2.7）在用户提供 Entra 应用 / `Tasks.Read` 授权后进行，结果写入 M8 进度审计与验收摘要；当前不得用 fixture 代替真机 / 真实账号验收。
+真实账号联调（M8.2.7）在用户提供 Entra 应用 / `Tasks.Read` 授权后进行，结果写入 M8 进度审计与验收摘要；当前不得用 fixture 代替真机 / 真实账号验收。本仓库测试全部使用 mock HTTP，不访问真实网络。
+
+当前设备码实现记录见 [M8.2.7 设备码授权安全摘要](../audits/2026-12-22-security-mstodo-device-code.md)；真实账号登录与 10 条重复 / 10 条提醒样本核对完成前，M8.2.7 仍保持未验收。
