@@ -48,6 +48,16 @@ function fixture(): MicrosoftTodoRawBundle {
     }
 }
 
+function requestUrl(input: Parameters<typeof fetch>[0]): string {
+    if (input instanceof URL) {
+        return input.toString()
+    }
+    if (typeof input === 'string') {
+        return input
+    }
+    return input.url
+}
+
 function captureIo() {
     const logs: string[] = []
     const errors: string[] = []
@@ -85,8 +95,13 @@ describe('migrate:mstodo CLI', () => {
         const dryCode = await runMigrationCli(
             ['--raw', rawDir, '--out', outDir, '--dry-run'],
             dry.io,
-            {},
-            { now: new Date('2026-12-20T00:00:00.000Z') },
+            { MSTODO_CLIENT_ID: '11111111-2222-4333-8444-555555555555' },
+            {
+                now: new Date('2026-12-20T00:00:00.000Z'),
+                fetchImpl: async () => {
+                    throw new Error('--raw 模式不应访问网络')
+                },
+            },
         )
         expect(dryCode).toBe(0)
         expect(dry.logs.join('\n')).toContain('任务 create 1')
@@ -137,6 +152,19 @@ describe('migrate:mstodo CLI', () => {
         expect(await runMigrationCli(['--raw', 'x', '--from-graph'], conflict.io, {})).toBe(1)
         expect(conflict.errors.join('\n')).toContain('不能同时使用')
 
+        const forcedWithoutClient = captureIo()
+        expect(await runMigrationCli(
+            ['--from-graph', '--device-code', '--out', join(tmpdir(), 'never-created')],
+            forcedWithoutClient.io,
+            { MSTODO_ACCESS_TOKEN: 'legacy-token' },
+            {
+                fetchImpl: async () => {
+                    throw new Error('缺少 client_id 时不应访问网络')
+                },
+            },
+        )).toBe(1)
+        expect(forcedWithoutClient.errors.join('\n')).toContain('MSTODO_CLIENT_ID')
+
         const help = captureIo()
         expect(await runMigrationCli(['--help'], help.io, {})).toBe(0)
         expect(help.logs.join('\n')).toContain('Microsoft To Do')
@@ -163,5 +191,225 @@ describe('migrate:mstodo CLI', () => {
         expect(graphCode).toBe(1)
         expect(graphRun.errors.join('\n')).toContain('MSTODO_ACCESS_TOKEN')
         expect(existsSync(join(root, 'out-graph'))).toBe(false)
+    })
+
+    it('--from-graph 设备码流程：保留临时 token 语义，不落盘 / 不打印 token 与 device_code', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-device')
+        let now = 0
+        const sleeps: number[] = []
+        let tokenCalls = 0
+        const calledUrls: string[] = []
+        const fetchImpl: typeof fetch = async (input, init) => {
+            const url = requestUrl(input)
+            calledUrls.push(url)
+            if (url === 'https://login.example.test/common/oauth2/v2.0/devicecode') {
+                const body = new URLSearchParams(String(init?.body))
+                expect(body.get('client_id')).toBe('11111111-2222-4333-8444-555555555555')
+                expect(body.get('scope')).toBe('Tasks.Read')
+                return new Response(JSON.stringify({
+                    device_code: 'device-code-secret',
+                    user_code: 'ABCD-EFGH',
+                    verification_uri: 'https://login.example.test/device',
+                    expires_in: 600,
+                    interval: 1,
+                    message: '请在浏览器输入代码 ABCD-EFGH',
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url === 'https://login.example.test/common/oauth2/v2.0/token') {
+                tokenCalls += 1
+                const body = new URLSearchParams(String(init?.body))
+                expect(body.get('device_code')).toBe('device-code-secret')
+                expect(body.get('grant_type')).toBe('urn:ietf:params:oauth:grant-type:device_code')
+                if (tokenCalls === 1) {
+                    return new Response(JSON.stringify({ error: 'authorization_pending' }), {
+                        status: 400,
+                        headers: { 'Content-Type': 'application/json' },
+                    })
+                }
+                if (tokenCalls === 2) {
+                    return new Response(JSON.stringify({ error: 'slow_down' }), {
+                        status: 400,
+                        headers: { 'Content-Type': 'application/json' },
+                    })
+                }
+                return new Response(JSON.stringify({ access_token: 'access-token-secret', token_type: 'Bearer' }), {
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            if (url === 'https://graph.microsoft.com/v1.0/me/todo/lists?$top=100') {
+                expect(new Headers(init?.headers).get('authorization')).toBe('Bearer access-token-secret')
+                return new Response(JSON.stringify({ value: [{ id: 'list-1', displayName: '工作' }] }), {
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            if (url.includes('/lists/list-1/tasks?$top=100')) {
+                return new Response(JSON.stringify({
+                    value: [{
+                        id: 'task-1',
+                        title: '真实任务',
+                        hasAttachments: true,
+                        isReminderOn: true,
+                        reminderDateTime: { dateTime: '2026-12-10T08:30:00.0000000', timeZone: 'China Standard Time' },
+                        recurrence: {
+                            pattern: { type: 'daily', interval: 1 },
+                            range: {
+                                type: 'numbered',
+                                startDate: '2026-12-10',
+                                numberOfOccurrences: 3,
+                                recurrenceTimeZone: 'China Standard Time',
+                            },
+                        },
+                    }],
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url.includes('/tasks/task-1/checklistItems')) {
+                return new Response(JSON.stringify({
+                    value: [{ id: 'step-1', displayName: '步骤一', isChecked: false }],
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url.includes('/tasks/task-1/attachments')) {
+                return new Response(JSON.stringify({
+                    value: [{ id: 'att-1', name: 'a.txt', contentType: 'text/plain', size: 2 }],
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const run = captureIo()
+        const code = await runMigrationCli(
+            ['--from-graph', '--out', outDir],
+            run.io,
+            { MSTODO_CLIENT_ID: '11111111-2222-4333-8444-555555555555' },
+            {
+                fetchImpl,
+                authBaseUrl: 'https://login.example.test',
+                sleep: async (ms) => {
+                    sleeps.push(ms)
+                    now += ms
+                },
+                authNow: () => now,
+                now: new Date('2026-12-20T00:00:00.000Z'),
+            },
+        )
+        expect(code).toBe(0)
+        expect(run.errors).toEqual([])
+        const logs = run.logs.join('\n')
+        expect(logs).toContain('https://login.example.test/device')
+        expect(logs).toContain('ABCD-EFGH')
+        expect(logs).not.toContain('device-code-secret')
+        expect(logs).not.toContain('access-token-secret')
+        expect(sleeps).toEqual([1000, 1000, 6000])
+        expect(tokenCalls).toBe(3)
+        expect(calledUrls.filter((url) => url.includes('/oauth2/')).length).toBe(4)
+        const imported = JSON.parse(readFileSync(join(outDir, 'normalized', 'import.json'), 'utf8'))
+        expect(exportPackageSchema.safeParse(imported).success).toBe(true)
+        expect(imported.tasks[0].rrule).toBe('FREQ=DAILY;INTERVAL=1;COUNT=3')
+        const reminders = JSON.parse(readFileSync(join(outDir, 'normalized', 'reminders.json'), 'utf8'))
+        expect(reminders).toHaveLength(1)
+        expect(reminders[0].sourceTaskId).toBe('task-1')
+        const writtenFiles = [
+            join(outDir, 'raw', 'lists.json'),
+            join(outDir, 'raw', 'tasks', 'list-1.json'),
+            join(outDir, 'raw', 'checklists', 'task-1.json'),
+            join(outDir, 'normalized', 'import.json'),
+            join(outDir, 'normalized', 'reminders.json'),
+            join(outDir, 'warnings.json'),
+            join(outDir, 'manifest.json'),
+            join(outDir, 'import-map.json'),
+        ]
+        for (const file of writtenFiles) {
+            expect(existsSync(file), file).toBe(true)
+            const content = readFileSync(file, 'utf8')
+            expect(content).not.toContain('access-token-secret')
+            expect(content).not.toContain('device-code-secret')
+        }
+    })
+
+    it('--device-code 可覆盖已有 MSTODO_ACCESS_TOKEN，传递 tenant 且 dry-run 不写文件', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-device-dry')
+        let now = 0
+        const authUrls: string[] = []
+        const fetchImpl: typeof fetch = async (input, init) => {
+            const url = requestUrl(input)
+            if (url.includes('/oauth2/')) {
+                authUrls.push(url)
+                if (url.endsWith('/consumers/oauth2/v2.0/devicecode')) {
+                    const body = new URLSearchParams(String(init?.body))
+                    expect(body.get('scope')).toBe('Tasks.Read')
+                    return new Response(JSON.stringify({
+                        device_code: 'device-code-secret',
+                        user_code: 'WXYZ-1234',
+                        verification_uri: 'https://login.example.test/device',
+                        expires_in: 60,
+                        interval: 1,
+                    }), { headers: { 'Content-Type': 'application/json' } })
+                }
+                if (url.endsWith('/consumers/oauth2/v2.0/token')) {
+                    return new Response(JSON.stringify({ access_token: 'device-access-token', token_type: 'Bearer' }), {
+                        headers: { 'Content-Type': 'application/json' },
+                    })
+                }
+            }
+            if (url === 'https://graph.microsoft.com/v1.0/me/todo/lists?$top=100') {
+                expect(new Headers(init?.headers).get('authorization')).toBe('Bearer device-access-token')
+                return new Response(JSON.stringify({ value: [] }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const run = captureIo()
+        const code = await runMigrationCli(
+            ['--from-graph', '--device-code', '--tenant', 'consumers', '--out', outDir, '--dry-run'],
+            run.io,
+            {
+                MSTODO_ACCESS_TOKEN: 'legacy-token-should-not-be-used',
+                MSTODO_CLIENT_ID: '11111111-2222-4333-8444-555555555555',
+            },
+            {
+                fetchImpl,
+                authBaseUrl: 'https://login.example.test',
+                sleep: async (ms) => {
+                    now += ms
+                },
+                authNow: () => now,
+            },
+        )
+        expect(code).toBe(0)
+        expect(run.errors).toEqual([])
+        expect(authUrls).toEqual([
+            'https://login.example.test/consumers/oauth2/v2.0/devicecode',
+            'https://login.example.test/consumers/oauth2/v2.0/token',
+        ])
+        const logs = run.logs.join('\n')
+        expect(logs).toContain('WXYZ-1234')
+        expect(logs).not.toContain('legacy-token-should-not-be-used')
+        expect(logs).not.toContain('device-access-token')
+        expect(existsSync(outDir)).toBe(false)
+    })
+
+    it('保留 MSTODO_ACCESS_TOKEN 临时 token 路径，不触发设备码登录', async () => {
+        const root = await tempRoot()
+        const calledUrls: string[] = []
+        const fetchImpl: typeof fetch = async (input, init) => {
+            const url = requestUrl(input)
+            calledUrls.push(url)
+            expect(new Headers(init?.headers).get('authorization')).toBe('Bearer legacy-token')
+            if (url === 'https://graph.microsoft.com/v1.0/me/todo/lists?$top=100') {
+                return new Response(JSON.stringify({ value: [] }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const run = captureIo()
+        const code = await runMigrationCli(
+            ['--from-graph', '--out', join(root, 'out-token'), '--dry-run'],
+            run.io,
+            { MSTODO_ACCESS_TOKEN: 'legacy-token' },
+            { fetchImpl },
+        )
+        expect(code).toBe(0)
+        expect(run.errors).toEqual([])
+        expect(calledUrls).toEqual(['https://graph.microsoft.com/v1.0/me/todo/lists?$top=100'])
+        expect(run.logs.join('\n')).not.toContain('legacy-token')
+        expect(existsSync(join(root, 'out-token'))).toBe(false)
     })
 })

@@ -12,6 +12,7 @@ import {
     type MicrosoftTodoImportMap,
     type MicrosoftTodoRawBundle,
 } from '../shared/migration/microsoft-todo'
+import { acquireMicrosoftTodoAccessTokenByDeviceCode } from '../shared/migration/microsoft-todo-auth'
 import { fetchMicrosoftTodoRaw } from '../shared/migration/microsoft-todo-graph'
 
 export interface MigrationCliIo {
@@ -24,10 +25,14 @@ const USAGE = `Microsoft To Do 一次性只读迁入 CLI
 用法：
   pnpm migrate:mstodo --raw <raw 目录或 JSON> --out <输出目录> [--dry-run] [--account <标签>]
   MSTODO_ACCESS_TOKEN=<token> pnpm migrate:mstodo --from-graph --out <输出目录> [--dry-run]
+  MSTODO_CLIENT_ID=<client-id> pnpm migrate:mstodo --from-graph --out <输出目录> [--dry-run] [--tenant common]
 
 选项：
   --raw <path>        使用已有 Graph 原始导出目录（lists.json + tasks/ + checklists/）或单个 JSON
-  --from-graph        通过只读 Graph API 拉取原始数据（需要 MSTODO_ACCESS_TOKEN，权限 Tasks.Read）
+  --from-graph        通过只读 Graph API 拉取原始数据（权限 Tasks.Read）
+  --device-code       强制使用 OAuth 2.0 设备码登录；未设置 MSTODO_ACCESS_TOKEN 时自动启用
+  --client-id <id>    Entra 应用 client_id；默认读取 MSTODO_CLIENT_ID（不写入文件 / 日志）
+  --tenant <tenant>   common / consumers / organizations / 目录 GUID；默认 common 或 MSTODO_TENANT
   --out <dir>         输出目录，默认 migration/mstodo（已在 .gitignore）
   --dry-run           只打印导入计划与警告摘要，不写任何文件
   --account <label>   写入 manifest / import-map 的账号标签，默认 me
@@ -35,7 +40,8 @@ const USAGE = `Microsoft To Do 一次性只读迁入 CLI
   -h, --help          显示本帮助
 
 说明：
-  - 不处理 OAuth 登录，不把 access token 写入文件或日志；token 由用户本机临时提供。
+  - --from-graph 优先使用本机临时 MSTODO_ACCESS_TOKEN；未提供时可用 MSTODO_CLIENT_ID 走公共客户端设备码流程（无需 client secret，scope 仅 Tasks.Read）。
+  - access token 与设备码仅存在于当前进程内存，不写入文件、日志、数据库或 .env，不打印 token。
   - 本轮只生成规范化导入包、提醒映射、警告与幂等 import-map，不直接修改数据库。
   - 不执行运行时 delta / 双向同步；重复运行会复用 import-map 中的 ID 并报告 update/unchanged。`
 
@@ -173,12 +179,21 @@ export async function runMigrationCli(
     argv: string[],
     io: MigrationCliIo = console,
     env: NodeJS.ProcessEnv = process.env,
-    options: { fetchImpl?: typeof fetch, now?: Date } = {},
+    options: {
+        fetchImpl?: typeof fetch
+        now?: Date
+        sleep?: (ms: number) => Promise<void>
+        authNow?: () => number
+        authBaseUrl?: string
+    } = {},
 ): Promise<number> {
     let values: {
         help?: boolean
         raw?: string
         'from-graph'?: boolean
+        'device-code'?: boolean
+        'client-id'?: string
+        tenant?: string
         out?: string
         'dry-run'?: boolean
         account?: string
@@ -191,6 +206,9 @@ export async function runMigrationCli(
                 help: { type: 'boolean', short: 'h' },
                 raw: { type: 'string' },
                 'from-graph': { type: 'boolean' },
+                'device-code': { type: 'boolean' },
+                'client-id': { type: 'string' },
+                tenant: { type: 'string' },
                 out: { type: 'string' },
                 'dry-run': { type: 'boolean' },
                 account: { type: 'string' },
@@ -228,15 +246,37 @@ export async function runMigrationCli(
         if (values.raw) {
             rawBundle = readRawBundle(values.raw)
         } else {
-            const token = env.MSTODO_ACCESS_TOKEN?.trim()
-            if (!token) {
-                io.error('--from-graph 需要环境变量 MSTODO_ACCESS_TOKEN（只读 Tasks.Read，token 仅本机临时使用）')
-                return 1
+            let accessToken = env.MSTODO_ACCESS_TOKEN?.trim() ?? ''
+            const useDeviceCode = Boolean(values['device-code']) || !accessToken
+            if (useDeviceCode) {
+                const clientId = values['client-id']?.trim() || env.MSTODO_CLIENT_ID?.trim() || ''
+                if (!clientId) {
+                    io.error('--from-graph 需要 MSTODO_ACCESS_TOKEN，或提供 MSTODO_CLIENT_ID/--client-id 使用只读 Tasks.Read 设备码登录')
+                    return 1
+                }
+                accessToken = await acquireMicrosoftTodoAccessTokenByDeviceCode({
+                    clientId,
+                    tenant: values.tenant?.trim() || env.MSTODO_TENANT?.trim() || undefined,
+                    fetchImpl: options.fetchImpl,
+                    baseUrl: options.authBaseUrl,
+                    sleep: options.sleep,
+                    now: options.authNow,
+                    onDeviceCode: (prompt) => {
+                        io.log(`请在浏览器打开：${prompt.verificationUri}`)
+                        io.log(`输入一次性设备码：${prompt.userCode}`)
+                        io.log('等待浏览器授权完成（仅请求只读 Tasks.Read；access token 仅保留在当前进程内存）…')
+                    },
+                })
+                io.log('设备码授权完成，开始只读拉取 Graph 数据…')
             }
-            rawBundle = await fetchMicrosoftTodoRaw({
-                accessToken: token,
-                fetchImpl: options.fetchImpl,
-            })
+            try {
+                rawBundle = await fetchMicrosoftTodoRaw({
+                    accessToken,
+                    fetchImpl: options.fetchImpl,
+                })
+            } finally {
+                accessToken = ''
+            }
             rawBundle = { ...rawBundle, account: values.account?.trim() || rawBundle.account }
         }
         const existingMap = loadImportMap(importMapPath, account)

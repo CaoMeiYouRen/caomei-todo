@@ -254,6 +254,16 @@ function jsonResponse(body: unknown, status = 200, headers: Record<string, strin
     })
 }
 
+function requestUrl(input: Parameters<typeof fetch>[0]): string {
+    if (input instanceof URL) {
+        return input.toString()
+    }
+    if (typeof input === 'string') {
+        return input
+    }
+    return input.url
+}
+
 describe('Graph To Do 只读导出骨架', () => {
     it('分页读取清单/任务/checklistItems，429 重试并保留只读鉴权头', async () => {
         const calls: string[] = []
@@ -346,5 +356,74 @@ describe('Graph To Do 只读导出骨架', () => {
             fetchImpl,
             baseUrl: 'https://graph.example.test/v1.0',
         })).rejects.toThrow(/非同源/)
+    })
+
+    it('分页读取多页任务与 checklistItems，并保留 recurrence / reminder 字段供转换', async () => {
+        const base = 'https://graph.example.test/v1.0'
+        const fetchImpl: typeof fetch = async (input) => {
+            const url = requestUrl(input)
+            if (url === `${base}/me/todo/lists?$top=100`) {
+                return jsonResponse({ value: [{ id: 'l1', displayName: '工作' }] })
+            }
+            if (url === `${base}/me/todo/lists/l1/tasks?$top=100`) {
+                return jsonResponse({
+                    value: [{
+                        id: 't1',
+                        title: '重复提醒任务',
+                        isReminderOn: true,
+                        reminderDateTime: { dateTime: '2026-12-10T08:30:00.0000000', timeZone: 'China Standard Time' },
+                        recurrence: {
+                            pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday', 'wednesday'] },
+                            range: {
+                                type: 'endDate',
+                                startDate: '2026-12-10',
+                                endDate: '2026-12-31',
+                                recurrenceTimeZone: 'China Standard Time',
+                            },
+                        },
+                    }],
+                    '@odata.nextLink': '/v1.0/me/todo/lists/l1/tasks?$top=100&$skiptoken=2',
+                })
+            }
+            if (url.includes('/lists/l1/tasks?$top=100&$skiptoken=2')) {
+                return jsonResponse({ value: [{ id: 't2', title: '第二页任务' }] })
+            }
+            if (url === `${base}/me/todo/lists/l1/tasks/t1/checklistItems`) {
+                return jsonResponse({
+                    value: [{ id: 's1', displayName: '第一步', isChecked: false }],
+                    '@odata.nextLink': '/v1.0/me/todo/lists/l1/tasks/t1/checklistItems?$skiptoken=2',
+                })
+            }
+            if (url.includes('/tasks/t1/checklistItems?$skiptoken=2')) {
+                return jsonResponse({ value: [{ id: 's2', displayName: '第二步', isChecked: true }] })
+            }
+            if (url === `${base}/me/todo/lists/l1/tasks/t2/checklistItems`) {
+                return jsonResponse({ value: [] })
+            }
+            throw new Error(`unexpected url: ${url}`)
+        }
+        const raw = await fetchMicrosoftTodoRaw({
+            accessToken: 'token-1',
+            fetchImpl,
+            baseUrl: base,
+        })
+        expect(raw.lists[0]?.tasks).toHaveLength(2)
+        expect(raw.lists[0]?.tasks?.[0]?.recurrence).toMatchObject({
+            pattern: { type: 'weekly', daysOfWeek: ['monday', 'wednesday'] },
+            range: { type: 'endDate', endDate: '2026-12-31' },
+        })
+        expect(raw.lists[0]?.tasks?.[0]?.reminderDateTime).toEqual({
+            dateTime: '2026-12-10T08:30:00.0000000',
+            timeZone: 'China Standard Time',
+        })
+        expect(raw.lists[0]?.tasks?.[0]?.checklistItems?.map((item) => item.id)).toEqual(['s1', 's2'])
+        const converted = convertMicrosoftTodo(raw, {
+            now: new Date('2026-12-20T00:00:00.000Z'),
+            idFactory,
+        })
+        expect(converted.reminders).toEqual([
+            expect.objectContaining({ sourceListId: 'l1', sourceTaskId: 't1', anchor: 'absolute' }),
+        ])
+        expect(converted.package.tasks.find((task) => task.title === '重复提醒任务')?.rrule).toContain('FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE')
     })
 })
