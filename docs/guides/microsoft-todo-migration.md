@@ -1,6 +1,6 @@
 # Microsoft To Do 一次性只读迁入指南
 
-> 版本：v0.2 │ 日期：2026-12-22 │ 对应阶段：M8 数据迁入与边界收口（方案 A）
+> 版本：v0.3 │ 日期：2026-12-23 │ 对应阶段：M8 数据迁入与边界收口（方案 A）
 > 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 待办 §4 M8.2](../plan/todo.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 ## 1. 当前范围与边界
@@ -10,12 +10,13 @@
 - `pnpm migrate:mstodo`：读取 Graph raw 目录 / 单个 JSON（或通过 `--from-graph` 只读拉取），生成 `normalized/import.json`、`normalized/reminders.json`、`warnings.json`、`manifest.json` 与 `import-map.json`。
 - 字段映射、保真限制警告、Graph `patternedRecurrence` → RRULE 转换、重复源键跳过、幂等 import-map 与 `--dry-run` 导入计划。
 - `--from-graph` 支持 OAuth 2.0 设备码流程（公共客户端，无 client secret）或沿用临时 `MSTODO_ACCESS_TOKEN`；设备码流程请求 scope 仅 `Tasks.Read`，access token 只保留在进程内存。
-- 本机单元测试覆盖时区 / DST、重复规则、映射、幂等 / 变更、Graph 分页 / 429 / 503 / 同源校验、设备码轮询 / 错误处理与 CLI raw / Graph 流程。
+- 拉取与处理阶段输出可见进度（TTY 临时状态行 / 非 TTY 定时纯文本行），Graph 请求带单次超时与有界重试；失败不会覆盖已有输出。
+- 本机单元测试覆盖时区 / DST、重复规则、映射、幂等 / 变更、Graph 分页 / 超时 / 重试退避 / 429 / 5xx / 401 / 同源校验、进度输出（TTY 与非 TTY）、原子写入失败保护、设备码轮询 / 错误处理与 CLI raw / Graph 流程。
 - 附件边界：`--from-graph` 在任务 `hasAttachments` 时只读取 `/attachments` 元数据并写入 raw 导出；不下载附件内容。`--raw` 模式以输入 raw 中的 `attachments` / `hasAttachments` 为准；两种情况都会写 `attachments_deferred` 警告，不静默假定附件已导入。
 
-**尚未完成（需用户外部输入，D2）**：
+**尚未完成**：
 
-- 真实个人账号 `Tasks.Read` 授权与真实 Graph 导出联调（设备码命令已就绪，需用户在浏览器完成一次登录）；真实账号 10 条重复规则 + 10 条提醒样本核对。
+- 真实个人账号设备码授权与首次真实导出已于 2026-12-23 完成（仅记录计数：清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；仍待 10 条重复规则 + 10 条提醒样本核对，完成后才验收 M8.2.7。
 - 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）。
 
 **不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用；设备码流程不申请 `offline_access`，不保存 refresh token。
@@ -27,6 +28,7 @@
 - 兼容路径：可继续通过 `MSTODO_ACCESS_TOKEN` 临时传入只读 access token；两种路径的 access token 都只在当前进程内存使用，**不写入文件、日志、数据库、`.env` 或 Git，不打印 token**；`--raw` 模式不需要 token。
 - 设备码仅用于本次终端登录，显示验证 URL 与一次性 `user_code`；请勿把 `device_code`、access token 或真实导出写入仓库或共享日志。
 - `migration/` 已在 `.gitignore` 中；原始 JSON、规范化导入包、附件与 token 均不入库；导入完成后按需清理本地原始导出。
+- 进度与错误输出只含阶段、计数、耗时与错误元信息，不打印任务标题、备注、步骤文本等内容；测试与验证使用 mock/fixture。
 - 原始导出默认只读；CLI 不修改 Graph 端数据，不修改本地数据库。
 
 ## 3. 输入：raw 导出布局
@@ -81,11 +83,38 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 说明：
 
 - 设备码流程（`--from-graph` 未提供 `MSTODO_ACCESS_TOKEN`，或显式传 `--device-code`）：请求 `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/devicecode`，终端显示验证 URL 与一次性 `user_code`；用户在浏览器完成登录并同意 `Tasks.Read` 后，CLI 按 `interval` 轮询令牌端点，处理 `authorization_pending`、`slow_down`（间隔增加 5 秒）、`expired_token` / `authorization_declined` / `bad_verification_code` 并给出安全提示。个人账号使用 `common` / `consumers` 时可能被要求再登录一次。
-- `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），对 429 / 503 按 `Retry-After` 或指数退避重试，并拒绝跨源 `@odata.nextLink`；不下载附件内容。
+- `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），并拒绝跨源 `@odata.nextLink`；不下载附件内容。
 - `--dry-run` 只输出 raw / normalized 计数与 create / update / unchanged 计划，不创建 `--out`、不修改 `import-map.json`。
 - 重复运行会复用 `import-map.json` 中的实体 ID：未变化显示 unchanged、源变化显示 update、不会重复创建；损坏的 map 会拒绝读取而非静默重建。
 - CLI 不把 `normalized/import.json` 直接写入数据库；后续导入可由现有 JSON 导入流程或后续 M8 条目接入。
 - 设备码登录失败或超时不会写出 access token；重新运行命令即可获取新的一次性代码。
+
+### 4.1 进度输出
+
+拉取与处理按 `设备码授权 → 拉取清单 → 拉取任务 → 拉取步骤 → 拉取附件元数据 → 规范化 → 写入文件` 展示进度，只输出阶段、计数、分页与已用时间，不输出任务标题或正文：
+
+- **TTY**：临时状态行覆盖刷新（约 1 秒更新耗时），阶段切换与重试保留独立行；
+- **非 TTY / 日志**：按固定间隔（默认 5 秒）输出纯文本进度行，阶段切换与重试立即输出，避免刷屏；
+- 长请求等待期间心跳继续输出已用时间，不会看起来卡死。
+
+示例（数值为示意）：
+
+```text
+[拉取清单] 清单 7 · 分页 1 · 已用 1.4s
+[拉取任务] 清单进度 2/7 · 任务 356 · 分页 2 · 已用 6.8s
+[拉取步骤] 任务 1200 · 当前清单任务 80/210 · 步骤 980 · 分页 1 · 已用 32.5s
+[拉取附件元数据] 附件元数据 0 · 已用 45.0s
+[规范化] 清单 7 · 任务 1677 · 步骤 1467 · 附件元数据 0 · 已用 46.1s
+[写入文件] 清单 7 · 任务 1677 · 步骤 1467 · 附件元数据 0 · 已用 46.3s
+```
+
+### 4.2 超时、重试与失败语义
+
+- 单次 Graph 请求超时 30 秒；仅对网络错误、请求超时、HTTP 429 与 5xx 等暂时性错误做有界重试（默认最多重试 3 次），退避使用指数退避（1s / 2s / 4s 起）并尊重 `Retry-After`（秒或 HTTP 日期，单次等待上限 60 秒）。
+- HTTP 401 / 403、400、404、响应解析错误与跨源地址直接失败，不重试；错误信息只含阶段、HTTP 状态与错误类型，不含 token、响应正文或任务内容。
+- 失败时输出：失败阶段、错误类型、是否可重试 / 已重试次数、已获取进度、下一步提示，并说明本次未提交不完整数据、已有输出目录保持不变。
+- **重试与重置**：同进程内自动重试复用内存中的 access token，不需要重新设备码授权。若进程最终失败退出，access token 随进程销毁（从不落盘）；重跑命令需要重新完成一次设备码授权，**无需清理任何本地 token 文件**（因为不存在）。本工具不支持断点续传 / checkpoint，重跑会从头拉取；`import-map.json` 的幂等键仅在成功写出的输出中复用。
+- **失败不覆盖旧输出**：raw / normalized / warnings / manifest / import-map 先写入同级临时暂存目录，全部成功后按条目原子替换；提交阶段任一步失败会回滚，回滚本身失败时会保留旧输出备份并提示路径；已有 `migration/mstodo` 内容保持不变（`--raw` 模式不会破坏已有 `raw/`）。自定义 `--import-map` 不能与 `raw/`、`normalized/`、`warnings.json`、`manifest.json` 重名或位于其目录内。
 
 ## 5. 字段映射摘要
 
@@ -142,4 +171,4 @@ pnpm check
 
 真实账号联调（M8.2.7）在用户提供 Entra 应用 / `Tasks.Read` 授权后进行，结果写入 M8 进度审计与验收摘要；当前不得用 fixture 代替真机 / 真实账号验收。本仓库测试全部使用 mock HTTP，不访问真实网络。
 
-当前设备码实现记录见 [M8.2.7 设备码授权安全摘要](../audits/2026-12-22-security-mstodo-device-code.md)；真实账号登录与 10 条重复 / 10 条提醒样本核对完成前，M8.2.7 仍保持未验收。
+当前设备码实现记录见 [M8.2.7 设备码授权安全摘要](../audits/2026-12-22-security-mstodo-device-code.md)，进度、超时重试与失败保护记录见 [M8.2.7 迁移进度与容错安全摘要](../audits/2026-12-23-security-mstodo-progress.md)；真实账号导出已完成一次，但 10 条重复 / 10 条提醒样本核对完成前，M8.2.7 仍保持未验收。
