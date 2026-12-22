@@ -6,7 +6,8 @@ import {
     normalizeImportMap,
     type MicrosoftTodoRawBundle,
 } from '../../../shared/migration/microsoft-todo'
-import { fetchMicrosoftTodoRaw } from '../../../shared/migration/microsoft-todo-graph'
+import { fetchMicrosoftTodoRaw, GraphRequestError } from '../../../shared/migration/microsoft-todo-graph'
+import type { MigrationProgressUpdate } from '../../../shared/migration/microsoft-todo-progress'
 import { exportPackageSchema } from '../../../shared/validation/export'
 
 function idFactory(kind: string, key: string): string {
@@ -402,12 +403,17 @@ describe('Graph To Do 只读导出骨架', () => {
             }
             throw new Error(`unexpected url: ${url}`)
         }
+        const progress: MigrationProgressUpdate[] = []
         const raw = await fetchMicrosoftTodoRaw({
             accessToken: 'token-1',
             fetchImpl,
             baseUrl: base,
+            onProgress: (update) => progress.push(update),
         })
         expect(raw.lists[0]?.tasks).toHaveLength(2)
+        expect(Math.max(...progress.filter((item) => item.stage === 'tasks').map((item) => item.counts?.tasks ?? 0))).toBe(2)
+        expect(Math.max(...progress.filter((item) => item.stage === 'steps').map((item) => item.counts?.steps ?? 0))).toBe(2)
+        expect(progress.filter((item) => item.stage === 'steps').some((item) => item.counts?.taskTotal === 2)).toBe(true)
         expect(raw.lists[0]?.tasks?.[0]?.recurrence).toMatchObject({
             pattern: { type: 'weekly', daysOfWeek: ['monday', 'wednesday'] },
             range: { type: 'endDate', endDate: '2026-12-31' },
@@ -425,5 +431,252 @@ describe('Graph To Do 只读导出骨架', () => {
             expect.objectContaining({ sourceListId: 'l1', sourceTaskId: 't1', anchor: 'absolute' }),
         ])
         expect(converted.package.tasks.find((task) => task.title === '重复提醒任务')?.rrule).toContain('FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE')
+    })
+
+    it('单次请求超时后自动重试成功，并输出重试进度', async () => {
+        const base = 'https://graph.example.test/v1.0'
+        const sleeps: number[] = []
+        const progress: MigrationProgressUpdate[] = []
+        let calls = 0
+        const fetchImpl: typeof fetch = async (input, init) => {
+            calls += 1
+            const url = requestUrl(input)
+            if (calls === 1) {
+                return await new Promise<Response>((_resolve, reject) => {
+                    init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+                })
+            }
+            if (url === `${base}/me/todo/lists?$top=100`) {
+                return jsonResponse({ value: [] })
+            }
+            throw new Error(`unexpected url: ${url}`)
+        }
+        const raw = await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl,
+            baseUrl: base,
+            requestTimeoutMs: 5,
+            retryDelayMs: 10,
+            maxRetries: 2,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+            onProgress: (update) => progress.push(update),
+        })
+        expect(raw.lists).toEqual([])
+        expect(calls).toBe(2)
+        expect(sleeps).toEqual([10])
+        expect(progress.some((item) => item.retry?.reason === '请求超时')).toBe(true)
+        expect(progress.some((item) => item.stage === 'lists' && item.counts?.lists === 0)).toBe(true)
+    })
+
+    it('429 遵守 Retry-After、5xx 指数退避；重试耗尽后报告可重试错误', async () => {
+        const base = 'https://graph.example.test/v1.0'
+        const sleeps: number[] = []
+        let calls = 0
+        const fetch429: typeof fetch = async () => {
+            calls += 1
+            if (calls === 1) {
+                return jsonResponse({ error: { code: 'TooManyRequests' } }, 429, { 'Retry-After': '3' })
+            }
+            return jsonResponse({ value: [] })
+        }
+        await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl: fetch429,
+            baseUrl: base,
+            retryDelayMs: 100,
+            maxRetryDelayMs: 5000,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+        })
+        expect(sleeps).toEqual([3000])
+
+        sleeps.length = 0
+        let failCalls = 0
+        const fetch5xx: typeof fetch = async () => {
+            failCalls += 1
+            return jsonResponse({ error: { code: 'InternalServerError' } }, 500)
+        }
+        const progress: MigrationProgressUpdate[] = []
+        const error = await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl: fetch5xx,
+            baseUrl: base,
+            maxRetries: 2,
+            retryDelayMs: 100,
+            maxRetryDelayMs: 5000,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+            onProgress: (update) => progress.push(update),
+        }).catch((caught: unknown) => caught)
+        expect(failCalls).toBe(3)
+        expect(sleeps).toEqual([100, 200])
+        expect(error).toBeInstanceOf(GraphRequestError)
+        expect(error).toMatchObject({
+            kind: 'http',
+            status: 500,
+            retryable: true,
+            attempts: 2,
+            maxAttempts: 2,
+        })
+        expect((error as Error).message).toContain('已重试 2 次仍失败')
+        expect((error as Error).message).not.toContain('secret-token')
+        expect(progress.filter((item) => item.retry).map((item) => item.retry?.reason)).toEqual(['HTTP 500', 'HTTP 500'])
+    })
+
+    it('网络错误有界重试；401 / 403 / 400 不可重试直接报错且不泄露 token', async () => {
+        const base = 'https://graph.example.test/v1.0'
+        const sleeps: number[] = []
+        let networkCalls = 0
+        const networkFetch: typeof fetch = async () => {
+            networkCalls += 1
+            throw new TypeError('fetch failed')
+        }
+        const networkError = await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl: networkFetch,
+            baseUrl: base,
+            maxRetries: 1,
+            retryDelayMs: 50,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+        }).catch((caught: unknown) => caught)
+        expect(networkCalls).toBe(2)
+        expect(sleeps).toEqual([50])
+        expect(networkError).toBeInstanceOf(GraphRequestError)
+        expect(networkError).toMatchObject({ kind: 'network', retryable: true, attempts: 1, maxAttempts: 1 })
+        expect((networkError as Error).message).not.toContain('secret-token')
+
+        for (const [status, kind] of [[401, 'auth'], [403, 'auth'], [400, 'http']] as const) {
+            let calls = 0
+            const statusFetch: typeof fetch = async () => {
+                calls += 1
+                return jsonResponse({ error: { code: 'Denied', error_description: 'sensitive-body' } }, status)
+            }
+            const statusError = await fetchMicrosoftTodoRaw({
+                accessToken: 'secret-token',
+                fetchImpl: statusFetch,
+                baseUrl: base,
+                maxRetries: 3,
+                sleep: async () => {
+                    throw new Error('不应等待重试')
+                },
+            }).catch((caught: unknown) => caught)
+            expect(calls).toBe(1)
+            expect(statusError).toBeInstanceOf(GraphRequestError)
+            expect(statusError).toMatchObject({ kind, status, retryable: false, attempts: 0 })
+            expect((statusError as Error).message).toContain(`HTTP ${status}`)
+            expect((statusError as Error).message).toContain('不可重试')
+            expect((statusError as Error).message).not.toContain('secret-token')
+            expect((statusError as Error).message).not.toContain('sensitive-body')
+        }
+    })
+
+    it('重试等待尊重 Retry-After HTTP 日期与 60 秒上限；maxRetries=0 时错误口径一致', async () => {
+        const base = 'https://graph.example.test/v1.0'
+        const sleeps: number[] = []
+        const nowMs = Date.parse('2026-12-23T00:00:00.000Z')
+        let calls = 0
+        const dateFetch: typeof fetch = async () => {
+            calls += 1
+            if (calls === 1) {
+                return jsonResponse({ error: { code: 'TooManyRequests' } }, 429, {
+                    'Retry-After': new Date(nowMs + 5000).toUTCString(),
+                })
+            }
+            return jsonResponse({ value: [] })
+        }
+        await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl: dateFetch,
+            baseUrl: base,
+            maxRetries: 1,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+            now: () => nowMs,
+        })
+        expect(sleeps).toEqual([5000])
+
+        sleeps.length = 0
+        let capCalls = 0
+        const capFetch: typeof fetch = async () => {
+            capCalls += 1
+            if (capCalls === 1) {
+                return jsonResponse({ error: { code: 'TooManyRequests' } }, 429, { 'Retry-After': '999' })
+            }
+            return jsonResponse({ value: [] })
+        }
+        await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl: capFetch,
+            baseUrl: base,
+            maxRetries: 1,
+            retryDelayMs: 100,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+        })
+        expect(sleeps).toEqual([60_000])
+
+        let zeroRetryCalls = 0
+        const zeroRetryError = await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl: async () => {
+                zeroRetryCalls += 1
+                return jsonResponse({ error: { code: 'TooManyRequests' } }, 429)
+            },
+            baseUrl: base,
+            maxRetries: 0,
+            sleep: async () => {
+                throw new Error('maxRetries=0 不应等待重试')
+            },
+        }).catch((caught: unknown) => caught)
+        expect(zeroRetryCalls).toBe(1)
+        expect(zeroRetryError).toMatchObject({ kind: 'http', status: 429, retryable: true, attempts: 0, maxAttempts: 0 })
+        expect((zeroRetryError as Error).message).toContain('暂时性错误（未自动重试）')
+        expect((zeroRetryError as Error).message).not.toContain('不可重试）')
+    })
+
+    it('响应体读取阶段也受单次请求超时保护并可重试', async () => {
+        const base = 'https://graph.example.test/v1.0'
+        const sleeps: number[] = []
+        let calls = 0
+        const fetchImpl: typeof fetch = async (input, init) => {
+            calls += 1
+            const url = requestUrl(input)
+            if (calls === 1) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: () => new Promise((_resolve, reject) => {
+                        init?.signal?.addEventListener('abort', () => reject(new Error('body aborted')))
+                    }),
+                } as unknown as Response
+            }
+            if (url === `${base}/me/todo/lists?$top=100`) {
+                return jsonResponse({ value: [] })
+            }
+            throw new Error(`unexpected url: ${url}`)
+        }
+        const raw = await fetchMicrosoftTodoRaw({
+            accessToken: 'secret-token',
+            fetchImpl,
+            baseUrl: base,
+            requestTimeoutMs: 5,
+            maxRetries: 1,
+            retryDelayMs: 10,
+            sleep: async (ms) => {
+                sleeps.push(ms)
+            },
+            onProgress: () => undefined,
+        })
+        expect(raw.lists).toEqual([])
+        expect(calls).toBe(2)
+        expect(sleeps).toEqual([10])
     })
 })

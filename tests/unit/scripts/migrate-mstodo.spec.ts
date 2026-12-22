@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,9 +6,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
     readRawBundle,
     runMigrationCli,
+    writeMigrationOutputs,
     writeRawBundle,
 } from '../../../scripts/migrate-mstodo'
-import type { MicrosoftTodoRawBundle } from '../../../shared/migration/microsoft-todo'
+import {
+    createEmptyImportMap,
+    type MicrosoftTodoRawBundle,
+} from '../../../shared/migration/microsoft-todo'
 import { exportPackageSchema } from '../../../shared/validation/export'
 
 const roots: string[] = []
@@ -411,5 +415,457 @@ describe('migrate:mstodo CLI', () => {
         expect(calledUrls).toEqual(['https://graph.microsoft.com/v1.0/me/todo/lists?$top=100'])
         expect(run.logs.join('\n')).not.toContain('legacy-token')
         expect(existsSync(join(root, 'out-token'))).toBe(false)
+    })
+})
+
+describe('migrate:mstodo CLI 进度与容错', () => {
+    it('TTY 与非 TTY 均输出阶段进度，且不输出任务内容或 token', async () => {
+        const root = await tempRoot()
+        const base = 'https://graph.example.test/v1.0'
+        const fetchImpl: typeof fetch = async (input) => {
+            const url = requestUrl(input)
+            if (url === `${base}/me/todo/lists?$top=100`) {
+                return new Response(JSON.stringify({ value: [{ id: 'list-1', displayName: '私密清单标题' }] }), {
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            if (url === `${base}/me/todo/lists/list-1/tasks?$top=100`) {
+                return new Response(JSON.stringify({
+                    value: [{
+                        id: 'task-1',
+                        title: '私密任务标题-不应出现',
+                        hasAttachments: true,
+                        checklistItems: undefined,
+                    }],
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url === `${base}/me/todo/lists/list-1/tasks/task-1/checklistItems`) {
+                return new Response(JSON.stringify({
+                    value: [{ id: 'step-1', displayName: '私密步骤标题', isChecked: false }],
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url === `${base}/me/todo/lists/list-1/tasks/task-1/attachments`) {
+                return new Response(JSON.stringify({ value: [] }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const ttyChunks: string[] = []
+        const ttyLogs: string[] = []
+        const ttyErrors: string[] = []
+        const ttyIo = {
+            log: (message: string) => ttyLogs.push(message),
+            error: (message: string) => ttyErrors.push(message),
+            isTTY: true,
+            write: (chunk: string) => ttyChunks.push(chunk),
+        }
+        const ttyCode = await runMigrationCli(
+            ['--from-graph', '--out', join(root, 'out-tty')],
+            ttyIo,
+            { MSTODO_ACCESS_TOKEN: 'secret-token-xyz' },
+            {
+                fetchImpl,
+                graphBaseUrl: base,
+                progressNow: () => 5000,
+                progressRenderIntervalMs: 0,
+                progressTickMs: 1000,
+            },
+        )
+        expect(ttyCode).toBe(0)
+        expect(ttyErrors).toEqual([])
+        const rendered = ttyChunks.join('')
+        expect(rendered).toContain('\r\x1b[K')
+        for (const label of ['[拉取清单]', '[拉取任务]', '[拉取步骤]', '[拉取附件元数据]', '[规范化]', '[写入文件]']) {
+            expect(rendered, label).toContain(label)
+        }
+        expect(rendered).toContain('任务 1')
+        expect(rendered).toContain('步骤 1')
+        expect(rendered).toContain('附件元数据 0')
+        const ttyAll = `${rendered}\n${ttyLogs.join('\n')}`
+        expect(ttyAll).not.toContain('secret-token-xyz')
+        expect(ttyAll).not.toContain('私密清单标题')
+        expect(ttyAll).not.toContain('私密任务标题-不应出现')
+        expect(ttyAll).not.toContain('私密步骤标题')
+
+        const plain = captureIo()
+        const plainCode = await runMigrationCli(
+            ['--from-graph', '--out', join(root, 'out-plain')],
+            plain.io,
+            { MSTODO_ACCESS_TOKEN: 'secret-token-xyz' },
+            {
+                fetchImpl,
+                graphBaseUrl: base,
+                progressNow: () => 5000,
+                progressLogIntervalMs: 0,
+                progressTickMs: 1000,
+            },
+        )
+        expect(plainCode).toBe(0)
+        expect(plain.errors).toEqual([])
+        const plainLogs = plain.logs.join('\n')
+        for (const label of ['[拉取清单]', '[拉取任务]', '[拉取步骤]', '[拉取附件元数据]', '[规范化]', '[写入文件]']) {
+            expect(plainLogs, label).toContain(label)
+        }
+        expect(plainLogs).not.toContain('\r')
+        expect(plainLogs).not.toContain('\x1b[')
+        expect(plainLogs).not.toContain('secret-token-xyz')
+        expect(plainLogs).not.toContain('私密任务标题-不应出现')
+        expect(plainLogs).not.toContain('私密步骤标题')
+    })
+
+    it('TTY 设备码提示不会粘在临时状态行后', async () => {
+        const root = await tempRoot()
+        let now = 0
+        const fetchImpl: typeof fetch = async (input) => {
+            const url = requestUrl(input)
+            if (url === 'https://login.example.test/common/oauth2/v2.0/devicecode') {
+                return new Response(JSON.stringify({
+                    device_code: 'device-code-secret',
+                    user_code: 'ABCD-EFGH',
+                    verification_uri: 'https://login.example.test/device',
+                    expires_in: 60,
+                    interval: 1,
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url === 'https://login.example.test/common/oauth2/v2.0/token') {
+                return new Response(JSON.stringify({ access_token: 'access-token-secret', token_type: 'Bearer' }), {
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            if (url === 'https://graph.microsoft.com/v1.0/me/todo/lists?$top=100') {
+                return new Response(JSON.stringify({ value: [] }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const chunks: string[] = []
+        const errors: string[] = []
+        const io = {
+            log: (message: string) => chunks.push(`${message}\n`),
+            error: (message: string) => errors.push(message),
+            isTTY: true,
+            write: (chunk: string) => chunks.push(chunk),
+        }
+        const code = await runMigrationCli(
+            ['--from-graph', '--out', join(root, 'out-tty-auth')],
+            io,
+            { MSTODO_CLIENT_ID: '11111111-2222-4333-8444-555555555555' },
+            {
+                fetchImpl,
+                authBaseUrl: 'https://login.example.test',
+                authNow: () => now,
+                sleep: async (ms) => {
+                    now += ms
+                },
+                progressNow: () => 5000,
+                progressRenderIntervalMs: 0,
+                progressLogIntervalMs: 0,
+                progressTickMs: 1000,
+            },
+        )
+        expect(code).toBe(0)
+        expect(errors).toEqual([])
+        const rendered = chunks.join('')
+        expect(rendered).toContain('\n请在浏览器打开：https://login.example.test/device')
+        expect(rendered).toContain('\n输入一次性设备码：ABCD-EFGH')
+        expect(rendered).toContain('\n设备码授权完成，开始只读拉取 Graph 数据…')
+        expect(rendered).not.toContain('access-token-secret')
+        expect(rendered).not.toContain('device-code-secret')
+    })
+
+    it('同进程内自动重试不需要重新设备码授权，token 不落盘', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-retry')
+        let now = 0
+        let deviceCodeCalls = 0
+        let tokenCalls = 0
+        let graphListCalls = 0
+        const graphSleeps: number[] = []
+        const fetchImpl: typeof fetch = async (input, init) => {
+            const url = requestUrl(input)
+            if (url === 'https://login.example.test/common/oauth2/v2.0/devicecode') {
+                deviceCodeCalls += 1
+                return new Response(JSON.stringify({
+                    device_code: 'device-code-secret',
+                    user_code: 'ABCD-EFGH',
+                    verification_uri: 'https://login.example.test/device',
+                    expires_in: 60,
+                    interval: 1,
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url === 'https://login.example.test/common/oauth2/v2.0/token') {
+                tokenCalls += 1
+                return new Response(JSON.stringify({ access_token: 'access-token-secret', token_type: 'Bearer' }), {
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            if (url === 'https://graph.microsoft.com/v1.0/me/todo/lists?$top=100') {
+                graphListCalls += 1
+                expect(new Headers(init?.headers).get('authorization')).toBe('Bearer access-token-secret')
+                if (graphListCalls === 1) {
+                    return new Response(JSON.stringify({ error: { code: 'ServiceUnavailable' } }), {
+                        status: 503,
+                        headers: { 'Content-Type': 'application/json', 'Retry-After': '0' },
+                    })
+                }
+                return new Response(JSON.stringify({ value: [] }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const run = captureIo()
+        const code = await runMigrationCli(
+            ['--from-graph', '--out', outDir],
+            run.io,
+            { MSTODO_CLIENT_ID: '11111111-2222-4333-8444-555555555555' },
+            {
+                fetchImpl,
+                authBaseUrl: 'https://login.example.test',
+                authNow: () => now,
+                sleep: async (ms) => {
+                    now += ms
+                },
+                graphSleep: async (ms) => {
+                    graphSleeps.push(ms)
+                },
+                graphRetryDelayMs: 0,
+            },
+        )
+        expect(code).toBe(0)
+        expect(run.errors).toEqual([])
+        expect(deviceCodeCalls).toBe(1)
+        expect(tokenCalls).toBe(1)
+        expect(graphListCalls).toBe(2)
+        expect(graphSleeps).toEqual([0])
+        expect(existsSync(join(outDir, 'normalized', 'import.json'))).toBe(true)
+        expect(run.logs.join('\n')).not.toContain('access-token-secret')
+        expect(run.logs.join('\n')).not.toContain('device-code-secret')
+        expect(readdirSync(root).filter((name) => name.includes('.staging-') || name.includes('.backup-'))).toEqual([])
+    })
+
+    it('Graph 401 不可重试：清晰报错、提示重跑需重新授权且不覆盖已有输出', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-fail')
+        mkdirSync(join(outDir, 'normalized'), { recursive: true })
+        writeFileSync(join(outDir, 'manifest.json'), '{"old":true}\n', 'utf8')
+        writeFileSync(join(outDir, 'normalized', 'import.json'), '{"oldImport":true}\n', 'utf8')
+        writeFileSync(join(outDir, 'keep.txt'), 'keep-me\n', 'utf8')
+        let now = 0
+        let deviceCodeCalls = 0
+        let tokenCalls = 0
+        const fetchImpl: typeof fetch = async (input) => {
+            const url = requestUrl(input)
+            if (url === 'https://login.example.test/common/oauth2/v2.0/devicecode') {
+                deviceCodeCalls += 1
+                return new Response(JSON.stringify({
+                    device_code: 'device-code-secret',
+                    user_code: 'ABCD-EFGH',
+                    verification_uri: 'https://login.example.test/device',
+                    expires_in: 60,
+                    interval: 1,
+                }), { headers: { 'Content-Type': 'application/json' } })
+            }
+            if (url === 'https://login.example.test/common/oauth2/v2.0/token') {
+                tokenCalls += 1
+                return new Response(JSON.stringify({ access_token: 'access-token-secret', token_type: 'Bearer' }), {
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            }
+            if (url === 'https://graph.microsoft.com/v1.0/me/todo/lists?$top=100') {
+                return new Response(JSON.stringify({
+                    error: { code: 'InvalidAuthenticationToken', error_description: 'sensitive-body-should-not-leak' },
+                }), { status: 401, headers: { 'Content-Type': 'application/json' } })
+            }
+            throw new Error(`unexpected request: ${url}`)
+        }
+        const run = captureIo()
+        const code = await runMigrationCli(
+            ['--from-graph', '--out', outDir],
+            run.io,
+            { MSTODO_CLIENT_ID: '11111111-2222-4333-8444-555555555555' },
+            {
+                fetchImpl,
+                authBaseUrl: 'https://login.example.test',
+                authNow: () => now,
+                sleep: async (ms) => {
+                    now += ms
+                },
+                graphSleep: async () => {
+                    throw new Error('401 不应重试')
+                },
+            },
+        )
+        expect(code).toBe(1)
+        expect(deviceCodeCalls).toBe(1)
+        expect(tokenCalls).toBe(1)
+        const errors = run.errors.join('\n')
+        expect(errors).toContain('迁移失败')
+        expect(errors).toContain('鉴权失败（HTTP 401）')
+        expect(errors).toContain('可重试：否')
+        expect(errors).toContain('已获取进度：[拉取清单]')
+        expect(errors).toContain('重新运行命令')
+        expect(errors).toContain('无需清理本地 token')
+        expect(errors).toContain('输出保护')
+        expect(errors).not.toContain('access-token-secret')
+        expect(errors).not.toContain('device-code-secret')
+        expect(errors).not.toContain('sensitive-body-should-not-leak')
+        expect(run.logs.join('\n')).not.toContain('access-token-secret')
+        expect(readFileSync(join(outDir, 'manifest.json'), 'utf8')).toBe('{"old":true}\n')
+        expect(readFileSync(join(outDir, 'normalized', 'import.json'), 'utf8')).toBe('{"oldImport":true}\n')
+        expect(readFileSync(join(outDir, 'keep.txt'), 'utf8')).toBe('keep-me\n')
+        expect(existsSync(join(outDir, 'warnings.json'))).toBe(false)
+        expect(readdirSync(root).filter((name) => name.includes('.staging-') || name.includes('.backup-'))).toEqual([])
+    })
+
+    it('暂时性错误重试耗尽后输出可重试元信息与下一步，且不写入半成品', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-exhausted')
+        const sleeps: number[] = []
+        let calls = 0
+        const fetchImpl: typeof fetch = async () => {
+            calls += 1
+            return new Response(JSON.stringify({ error: { code: 'ServiceUnavailable' } }), {
+                status: 503,
+                headers: { 'Content-Type': 'application/json' },
+            })
+        }
+        const run = captureIo()
+        const code = await runMigrationCli(
+            ['--from-graph', '--out', outDir],
+            run.io,
+            { MSTODO_ACCESS_TOKEN: 'secret-token-xyz' },
+            {
+                fetchImpl,
+                graphMaxRetries: 2,
+                graphRetryDelayMs: 10,
+                graphSleep: async (ms) => {
+                    sleeps.push(ms)
+                },
+            },
+        )
+        expect(code).toBe(1)
+        expect(calls).toBe(3)
+        expect(sleeps).toEqual([10, 20])
+        const errors = run.errors.join('\n')
+        expect(errors).toContain('错误类型：HTTP 错误（HTTP 503）')
+        expect(errors).toContain('可重试：是（已自动重试 2/2 次）')
+        expect(errors).toContain('重新运行命令')
+        expect(errors).toContain('不支持断点续传')
+        expect(errors).not.toContain('secret-token-xyz')
+        expect(existsSync(outDir)).toBe(false)
+    })
+
+    it('输出写入使用暂存与原子替换：写入失败保留旧输出，成功后替换并清理临时目录', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-atomic')
+        mkdirSync(join(outDir, 'normalized'), { recursive: true })
+        writeFileSync(join(outDir, 'manifest.json'), '{"old":true}\n', 'utf8')
+        writeFileSync(join(outDir, 'normalized', 'import.json'), '{"oldImport":true}\n', 'utf8')
+        writeFileSync(join(outDir, 'keep.txt'), 'keep-me\n', 'utf8')
+        const payload = {
+            fromGraph: true,
+            rawBundle: fixture(),
+            importMapPath: join(outDir, 'import-map.json'),
+            importMap: createEmptyImportMap('fixture'),
+            packageValue: { lists: [], tasks: [] },
+            reminders: [],
+            warnings: [],
+            manifest: { newManifest: true },
+        }
+        const failingWrite = ((path: Parameters<typeof writeFileSync>[0], data: Parameters<typeof writeFileSync>[1], encoding: Parameters<typeof writeFileSync>[2]) => {
+            if (String(path).endsWith('manifest.json')) {
+                throw new Error('disk full')
+            }
+            writeFileSync(path, data, encoding)
+        }) as typeof writeFileSync
+        expect(() => writeMigrationOutputs(outDir, payload, { writeFileImpl: failingWrite })).toThrow(/disk full/)
+        expect(readFileSync(join(outDir, 'manifest.json'), 'utf8')).toBe('{"old":true}\n')
+        expect(readFileSync(join(outDir, 'normalized', 'import.json'), 'utf8')).toBe('{"oldImport":true}\n')
+        expect(readFileSync(join(outDir, 'keep.txt'), 'utf8')).toBe('keep-me\n')
+        expect(existsSync(join(outDir, 'warnings.json'))).toBe(false)
+        expect(readdirSync(root).filter((name) => name.includes('.staging-') || name.includes('.backup-'))).toEqual([])
+
+        writeMigrationOutputs(outDir, payload)
+        expect(readFileSync(join(outDir, 'manifest.json'), 'utf8')).toContain('newManifest')
+        expect(readFileSync(join(outDir, 'normalized', 'import.json'), 'utf8')).toContain('"lists": []')
+        expect(existsSync(join(outDir, 'raw', 'lists.json'))).toBe(true)
+        expect(readFileSync(join(outDir, 'keep.txt'), 'utf8')).toBe('keep-me\n')
+        expect(readdirSync(root).filter((name) => name.includes('.staging-') || name.includes('.backup-'))).toEqual([])
+
+        writeFileSync(join(outDir, 'raw', 'sentinel.txt'), 'raw-keep\n', 'utf8')
+        writeMigrationOutputs(outDir, { ...payload, fromGraph: false })
+        expect(readFileSync(join(outDir, 'raw', 'sentinel.txt'), 'utf8')).toBe('raw-keep\n')
+    })
+
+    it('提交阶段失败可完整回滚；回滚恢复失败时保留备份并提示路径', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-commit-fail')
+        mkdirSync(join(outDir, 'normalized'), { recursive: true })
+        writeFileSync(join(outDir, 'manifest.json'), '{"old":true}\n', 'utf8')
+        writeFileSync(join(outDir, 'warnings.json'), '["oldWarn"]\n', 'utf8')
+        writeFileSync(join(outDir, 'normalized', 'import.json'), '{"oldImport":true}\n', 'utf8')
+        const payload = {
+            fromGraph: false,
+            rawBundle: fixture(),
+            importMapPath: join(outDir, 'import-map.json'),
+            importMap: createEmptyImportMap('fixture'),
+            packageValue: { lists: [], tasks: [] },
+            reminders: [],
+            warnings: [],
+            manifest: { newManifest: true },
+        }
+        let failOnce = true
+        const flakyRename = ((oldPath: Parameters<typeof renameSync>[0], newPath: Parameters<typeof renameSync>[1]) => {
+            if (failOnce && String(oldPath).includes('normalized') && String(oldPath).includes('.staging-')) {
+                failOnce = false
+                throw new Error('rename boom')
+            }
+            renameSync(oldPath, newPath)
+        }) as typeof renameSync
+        expect(() => writeMigrationOutputs(outDir, payload, { renameImpl: flakyRename })).toThrow(/rename boom/)
+        expect(readFileSync(join(outDir, 'manifest.json'), 'utf8')).toBe('{"old":true}\n')
+        expect(readFileSync(join(outDir, 'warnings.json'), 'utf8')).toBe('["oldWarn"]\n')
+        expect(readFileSync(join(outDir, 'normalized', 'import.json'), 'utf8')).toBe('{"oldImport":true}\n')
+        expect(readdirSync(root).filter((name) => name.includes('.staging-') || name.includes('.backup-'))).toEqual([])
+
+        let failRestore = true
+        const brokenRestoreRename = ((oldPath: Parameters<typeof renameSync>[0], newPath: Parameters<typeof renameSync>[1]) => {
+            if (String(oldPath).includes('normalized') && String(oldPath).includes('.staging-')) {
+                throw new Error('rename boom')
+            }
+            if (String(oldPath).includes('.backup-') && failRestore) {
+                failRestore = false
+                throw new Error('restore boom')
+            }
+            renameSync(oldPath, newPath)
+        }) as typeof renameSync
+        expect(() => writeMigrationOutputs(outDir, payload, { renameImpl: brokenRestoreRename })).toThrow(/回滚不完整/)
+        const leftovers = readdirSync(root).filter((name) => name.includes('.backup-'))
+        expect(leftovers).toHaveLength(1)
+        const backupName = leftovers[0] ?? ''
+        expect(readFileSync(join(root, backupName, 'normalized', 'import.json'), 'utf8')).toBe('{"oldImport":true}\n')
+    })
+
+    it('自定义 import-map 路径与受管输出冲突时拒绝写入且保留旧输出', async () => {
+        const root = await tempRoot()
+        const outDir = join(root, 'out-import-map-conflict')
+        mkdirSync(join(outDir, 'normalized'), { recursive: true })
+        writeFileSync(join(outDir, 'manifest.json'), '{"old":true}\n', 'utf8')
+        writeFileSync(join(outDir, 'normalized', 'import.json'), '{"oldImport":true}\n', 'utf8')
+        const payload = {
+            fromGraph: false,
+            rawBundle: fixture(),
+            importMapPath: join(outDir, 'normalized', 'import.json'),
+            importMap: createEmptyImportMap('fixture'),
+            packageValue: { lists: [], tasks: [] },
+            reminders: [],
+            warnings: [],
+            manifest: { newManifest: true },
+        }
+        expect(() => writeMigrationOutputs(outDir, payload)).toThrow(/不能与受管输出重名/)
+        expect(() => writeMigrationOutputs(outDir, { ...payload, importMapPath: join(outDir, 'manifest.json') })).toThrow(/不能与受管输出重名/)
+        expect(readFileSync(join(outDir, 'manifest.json'), 'utf8')).toBe('{"old":true}\n')
+        expect(readFileSync(join(outDir, 'normalized', 'import.json'), 'utf8')).toBe('{"oldImport":true}\n')
+        expect(readdirSync(root).filter((name) => name.includes('.staging-') || name.includes('.backup-'))).toEqual([])
+
+        writeMigrationOutputs(outDir, { ...payload, importMapPath: join(outDir, '..custom-map', 'import-map.json') })
+        expect(existsSync(join(outDir, '..custom-map', 'import-map.json'))).toBe(true)
     })
 })
