@@ -20,7 +20,10 @@
                     <dd>{{ detected ? (standalone ? t('notify.installed') : t('notify.tab')) : t('notify.detecting') }}</dd>
                 </div>
             </dl>
-            <p v-if="detected && capability.mode === 'unsupported'" class="notify-hint">
+            <p v-if="detected && capability.insecureContext" class="notify-hint">
+                {{ t('notify.insecureHint') }}
+            </p>
+            <p v-else-if="detected && capability.mode === 'unsupported'" class="notify-hint">
                 {{ t('notify.noPush') }}
             </p>
             <p v-else-if="detected && capability.needsBrowserSettings" class="notify-hint">

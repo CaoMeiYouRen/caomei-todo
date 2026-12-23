@@ -11,12 +11,15 @@ export interface PushCapabilityInput {
     notification: boolean
     permission: PushPermission
     standalone: boolean
+    /** 默认 true；非 HTTPS 安全上下文不能订阅 Web Push */
+    secureContext?: boolean
 }
 
 export interface PushCapability {
     mode: PushMode
     pushSupported: boolean
     standalone: boolean
+    insecureContext: boolean
     /** 可以发起订阅（支持且未被拒绝） */
     canSubscribe: boolean
     /** 需要在浏览器设置里恢复权限 */
@@ -26,12 +29,14 @@ export interface PushCapability {
 }
 
 export function evaluatePushCapability(input: PushCapabilityInput): PushCapability {
-    const pushSupported = input.serviceWorker && input.pushManager && input.notification
+    const secureContext = input.secureContext !== false
+    const pushSupported = secureContext && input.serviceWorker && input.pushManager && input.notification
     if (!pushSupported || input.permission === 'unsupported') {
         return {
             mode: 'unsupported',
             pushSupported: false,
             standalone: input.standalone,
+            insecureContext: !secureContext,
             canSubscribe: false,
             needsBrowserSettings: false,
             suggestInstall: false,
@@ -42,6 +47,7 @@ export function evaluatePushCapability(input: PushCapabilityInput): PushCapabili
             mode: 'denied',
             pushSupported: true,
             standalone: input.standalone,
+            insecureContext: false,
             canSubscribe: false,
             needsBrowserSettings: true,
             suggestInstall: !input.standalone,
@@ -52,6 +58,7 @@ export function evaluatePushCapability(input: PushCapabilityInput): PushCapabili
             mode: 'granted',
             pushSupported: true,
             standalone: input.standalone,
+            insecureContext: false,
             canSubscribe: true,
             needsBrowserSettings: false,
             suggestInstall: !input.standalone,
@@ -61,6 +68,7 @@ export function evaluatePushCapability(input: PushCapabilityInput): PushCapabili
         mode: 'prompt',
         pushSupported: true,
         standalone: input.standalone,
+        insecureContext: false,
         canSubscribe: true,
         needsBrowserSettings: false,
         suggestInstall: !input.standalone,

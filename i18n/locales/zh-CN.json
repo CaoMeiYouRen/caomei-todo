@@ -462,6 +462,7 @@
     "tab": "浏览器标签页",
     "noPush": "当前浏览器不支持 Web Push，可改用外部通道接收提醒。",
     "permissionHint": "请在浏览器站点设置中恢复通知权限，然后刷新本页。",
+    "insecureHint": "当前页面不是 HTTPS 安全上下文，无法启用 Web Push；请通过 HTTPS 访问后重试，或使用下方外部通道。",
     "installHint": "安装到桌面后，后台与锁屏提醒更稳定；未安装时仍可正常使用。",
     "resubscribe": "重新订阅",
     "enable": "启用通知",

@@ -38,4 +38,14 @@ describe('推送能力矩阵', () => {
         expect(evaluatePushCapability({ ...base, standalone: true }).suggestInstall).toBe(false)
         expect(evaluatePushCapability(base).suggestInstall).toBe(true)
     })
+
+    it('非 HTTPS 安全上下文不可订阅并标记 insecureContext', () => {
+        const capability = evaluatePushCapability({ ...base, permission: 'granted', secureContext: false })
+        expect(capability).toMatchObject({
+            mode: 'unsupported',
+            pushSupported: false,
+            insecureContext: true,
+            canSubscribe: false,
+        })
+    })
 })

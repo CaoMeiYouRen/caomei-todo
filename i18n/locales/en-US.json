@@ -462,6 +462,7 @@
     "tab": "Browser tab",
     "noPush": "This browser does not support Web Push. Use an external channel for reminders.",
     "permissionHint": "Restore notification permission in site settings, then refresh this page.",
+    "insecureHint": "This page is not a secure HTTPS context, so Web Push cannot be enabled. Open the app over HTTPS and retry, or use an external channel below.",
     "installHint": "Install to desktop for more reliable background and lock-screen reminders; the app still works without installing.",
     "resubscribe": "Resubscribe",
     "enable": "Enable notifications",

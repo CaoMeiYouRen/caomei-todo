@@ -1,4 +1,6 @@
+import { classifyPushSubscriptionError, PushSubscriptionError, withPushTimeout } from '~~/shared/push/errors'
 import { isPushRegistration, PUSH_SCOPE, PUSH_WORKER_PATH } from '~~/shared/push/registration'
+import { toApplicationServerKey } from '~~/shared/push/vapid'
 
 interface PushSubscriptionState {
     supported: boolean
@@ -10,6 +12,8 @@ interface PushSubscriptionState {
 
 const ROOT_SCOPE = '/'
 const SW_ACTIVATION_TIMEOUT_MS = 10_000
+const PUSH_SUBSCRIBE_TIMEOUT_MS = 25_000
+const PUSH_API_TIMEOUT_MS = 15_000
 
 function initialState(): PushSubscriptionState {
     return {
@@ -21,18 +25,6 @@ function initialState(): PushSubscriptionState {
     }
 }
 
-function toApplicationServerKey(value: string): ArrayBuffer {
-    const padding = '='.repeat((4 - value.length % 4) % 4)
-    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/')
-    const raw = atob(base64)
-    const buffer = new ArrayBuffer(raw.length)
-    const bytes = new Uint8Array(buffer)
-    for (let index = 0; index < raw.length; index += 1) {
-        bytes[index] = raw.charCodeAt(index)
-    }
-    return buffer
-}
-
 /**
  * 等待新注册的推送 worker 激活，避免向未就绪的 registration 发起 subscribe。
  */
@@ -42,13 +34,13 @@ async function waitForActivation(registration: ServiceWorkerRegistration): Promi
     }
     const worker = registration.installing ?? registration.waiting
     if (!worker) {
-        throw new Error('推送 Service Worker 未就绪')
+        throw new PushSubscriptionError('service-worker')
     }
     const targetWorker = worker
     await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(() => {
             targetWorker.removeEventListener('statechange', handleStateChange)
-            reject(new Error('推送 Service Worker 启动超时'))
+            reject(new PushSubscriptionError('service-worker-timeout'))
         }, SW_ACTIVATION_TIMEOUT_MS)
         function handleStateChange(): void {
             if (targetWorker.state === 'activated') {
@@ -58,7 +50,7 @@ async function waitForActivation(registration: ServiceWorkerRegistration): Promi
             } else if (targetWorker.state === 'redundant') {
                 clearTimeout(timer)
                 targetWorker.removeEventListener('statechange', handleStateChange)
-                reject(new Error('推送 Service Worker 注册失败'))
+                reject(new PushSubscriptionError('service-worker'))
             }
         }
         targetWorker.addEventListener('statechange', handleStateChange)
@@ -79,7 +71,15 @@ async function getPushRegistration(): Promise<ServiceWorkerRegistration> {
     if (isPushRegistration(existing) && existing.active) {
         return existing
     }
-    const registration = await navigator.serviceWorker.register(PUSH_WORKER_PATH, { scope: PUSH_SCOPE })
+    let registration: ServiceWorkerRegistration
+    try {
+        registration = await navigator.serviceWorker.register(PUSH_WORKER_PATH, { scope: PUSH_SCOPE })
+    } catch (error) {
+        if (error instanceof Error && error.name === 'SecurityError') {
+            throw new PushSubscriptionError('insecure-context')
+        }
+        throw new PushSubscriptionError('service-worker')
+    }
     await waitForActivation(registration)
     return registration
 }
@@ -138,9 +138,14 @@ async function cleanupLegacyRootSubscription(currentEndpoint: string): Promise<v
 
 function isSupported(): boolean {
     return import.meta.client
+        && window.isSecureContext !== false
         && 'serviceWorker' in navigator
         && 'PushManager' in window
         && 'Notification' in window
+}
+
+function isSecureContext(): boolean {
+    return typeof window === 'undefined' || window.isSecureContext !== false
 }
 
 /**
@@ -175,30 +180,44 @@ export function usePushSubscription() {
     }
 
     async function registerSubscription(): Promise<void> {
+        if (!isSecureContext()) {
+            throw new PushSubscriptionError('insecure-context')
+        }
         if (!isSupported()) {
-            throw new Error('当前浏览器不支持 Web Push')
+            throw new PushSubscriptionError('unsupported')
         }
         if (Notification.permission === 'denied') {
-            throw new Error('通知权限已被拒绝，请在浏览器设置中恢复')
+            throw new PushSubscriptionError('permission-denied')
         }
         if (Notification.permission !== 'granted') {
             const permission = await Notification.requestPermission()
             if (permission !== 'granted') {
-                throw new Error('未获得通知权限')
+                throw new PushSubscriptionError(permission === 'denied' ? 'permission-denied' : 'permission-dismissed')
             }
         }
-        const { publicKey } = await $fetch<{ publicKey: string }>('/api/push/public-key')
+        const keyResponse = await withPushTimeout(
+            $fetch<{ publicKey: string }>('/api/push/public-key'),
+            PUSH_API_TIMEOUT_MS,
+            'api-timeout',
+        )
+        if (typeof keyResponse?.publicKey !== 'string' || !keyResponse.publicKey.trim()) {
+            throw new PushSubscriptionError('vapid-missing')
+        }
+        const applicationServerKey = toApplicationServerKey(keyResponse.publicKey)
         const registration = await getPushRegistration()
-        const existing = await registration.pushManager.getSubscription()
-        const subscription = existing ?? await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: toApplicationServerKey(publicKey),
-        })
+        const existing = await withPushTimeout(registration.pushManager.getSubscription(), PUSH_API_TIMEOUT_MS)
+        const subscription = existing ?? await withPushTimeout(
+            registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey,
+            }),
+            PUSH_SUBSCRIBE_TIMEOUT_MS,
+        )
         const json = subscription.toJSON()
         if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
-            throw new Error('浏览器返回的订阅信息不完整')
+            throw new PushSubscriptionError('subscription-incomplete')
         }
-        await $fetch('/api/push/subscriptions', {
+        await withPushTimeout($fetch('/api/push/subscriptions', {
             method: 'POST',
             body: {
                 endpoint: json.endpoint,
@@ -208,7 +227,7 @@ export function usePushSubscription() {
                 },
                 userAgent: navigator.userAgent,
             },
-        })
+        }), PUSH_API_TIMEOUT_MS, 'api-timeout')
         await cleanupLegacyRootSubscription(json.endpoint)
         state.value.permission = Notification.permission
         state.value.subscribed = true
@@ -220,7 +239,7 @@ export function usePushSubscription() {
         try {
             await registerSubscription()
         } catch (error) {
-            state.value.error = error instanceof Error ? error.message : '订阅失败'
+            state.value.error = classifyPushSubscriptionError(error).message
         } finally {
             state.value.busy = false
         }
@@ -273,7 +292,7 @@ export function usePushSubscription() {
             }
             state.value.subscribed = false
         } catch (error) {
-            state.value.error = error instanceof Error ? error.message : '关闭通知失败'
+            state.value.error = classifyPushSubscriptionError(error).message
         } finally {
             state.value.busy = false
         }

@@ -1,10 +1,17 @@
 import { expect, test } from '@playwright/test'
 import { waitForHydration } from './hydration'
 
+const VALID_VAPID_PUBLIC_KEY = 'BAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0A'
+
 interface PushTestState {
     registerCalls: Array<{ url: string, scope: string | null }>
     subscribeScopes: string[]
     staleUnsubscribed: boolean
+}
+
+interface PushRetryTestState {
+    subscribeCalls: number
+    subscribed: boolean
 }
 
 test('旧根 scope 订阅自动迁移到独立 /push/ worker', async ({ context, page, browserName }) => {
@@ -69,7 +76,7 @@ test('旧根 scope 订阅自动迁移到独立 /push/ worker', async ({ context,
     await page.route('**/api/push/public-key', (route) => route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ publicKey: 'AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA' }),
+        body: JSON.stringify({ publicKey: VALID_VAPID_PUBLIC_KEY }),
     }))
 
     // 先加载首页让主 PWA 根 scope worker 激活，复现旧订阅所在环境
@@ -102,4 +109,98 @@ test('旧根 scope 订阅自动迁移到独立 /push/ worker', async ({ context,
 
     // 清理服务端新订阅记录，避免影响其他用例
     await page.request.delete('/api/push/subscriptions', { data: { endpoint: freshEndpoint } })
+})
+
+test('浏览器推送服务报错时显示可操作中文提示并可重试成功', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', '依赖 Chromium 通知权限与 Service Worker 模拟')
+    const freshEndpoint = `https://push.example.test/push-retry-${Date.now()}`
+
+    await page.addInitScript(({ endpoint }) => {
+        const state: PushRetryTestState = { subscribeCalls: 0, subscribed: false }
+        ;(window as unknown as { __pushRetryTest: PushRetryTestState }).__pushRetryTest = state
+        Object.defineProperty(Notification, 'permission', {
+            configurable: true,
+            get: () => 'granted',
+        })
+        function makeSubscription() {
+            return {
+                endpoint,
+                options: {},
+                toJSON: () => ({ endpoint, keys: { p256dh: 'e2e-p256dh', auth: 'e2e-auth' } }),
+                unsubscribe: async () => true,
+            }
+        }
+        Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', {
+            configurable: true,
+            get() {
+                const scopePath = new URL(this.scope).pathname
+                return {
+                    getSubscription: async () => null,
+                    subscribe: async () => {
+                        if (scopePath !== '/push/') {
+                            return null
+                        }
+                        state.subscribeCalls += 1
+                        if (state.subscribeCalls === 1) {
+                            throw new DOMException('Registration failed - push service error', 'AbortError')
+                        }
+                        state.subscribed = true
+                        return makeSubscription()
+                    },
+                }
+            },
+        })
+    }, { endpoint: freshEndpoint })
+
+    await page.route('**/api/push/public-key', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ publicKey: VALID_VAPID_PUBLIC_KEY }),
+    }))
+
+    await page.goto('/settings')
+    await waitForHydration(page)
+    const notifyBlock = page.getByRole('region', { name: '浏览器推送' })
+    const enableButton = notifyBlock.getByRole('button', { name: '启用通知' })
+
+    await enableButton.click()
+    const alert = notifyBlock.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText('浏览器推送服务不可用')
+    await expect(alert).toContainText('外部通道')
+    await expect(alert).not.toHaveText('Registration failed - push service error')
+    await expect(enableButton).toBeVisible()
+
+    await enableButton.click()
+    await expect(notifyBlock.getByRole('button', { name: '关闭通知' })).toBeVisible()
+    await expect(notifyBlock.getByRole('alert')).toHaveCount(0)
+    const state = await page.evaluate(() => (window as unknown as { __pushRetryTest: PushRetryTestState }).__pushRetryTest)
+    expect(state).toMatchObject({ subscribeCalls: 2, subscribed: true })
+
+    await page.request.delete('/api/push/subscriptions', { data: { endpoint: freshEndpoint } })
+})
+
+test('VAPID 公钥格式错误时提示配置问题而不是裸浏览器错误', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', '依赖 Chromium 通知权限与 Service Worker 模拟')
+    await page.addInitScript(() => {
+        Object.defineProperty(Notification, 'permission', {
+            configurable: true,
+            get: () => 'granted',
+        })
+    })
+    await page.route('**/api/push/public-key', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ publicKey: 'not-a-valid-vapid-key' }),
+    }))
+
+    await page.goto('/settings')
+    await waitForHydration(page)
+    const notifyBlock = page.getByRole('region', { name: '浏览器推送' })
+    await notifyBlock.getByRole('button', { name: '启用通知' }).click()
+    const alert = notifyBlock.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(alert).toContainText('VAPID 公钥无效或格式错误')
+    await expect(alert).toContainText('VAPID_PUBLIC_KEY')
+    await expect(alert).not.toHaveText(/InvalidAccessError|Invalid character/)
 })

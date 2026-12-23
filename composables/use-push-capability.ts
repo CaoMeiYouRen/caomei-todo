@@ -54,6 +54,7 @@ export function usePushCapability() {
         notification: import.meta.client && 'Notification' in window,
         permission: permission.value,
         standalone: standalone.value,
+        secureContext: import.meta.client && window.isSecureContext !== false,
     }))
 
     const statusLabel = computed(() => pushModeLabel(capability.value.mode))
