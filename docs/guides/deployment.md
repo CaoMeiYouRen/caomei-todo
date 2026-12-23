@@ -1,6 +1,6 @@
 # 部署指南（Docker / 自托管 Node）
 
-> 版本：v1.5 │ 日期：2026-12-18
+> 版本：v1.6 │ 日期：2026-12-23
 > 适用范围：一期单实例 SQLite 部署，Docker Compose 为主、Node 直跑为备选。
 > 相关：[README 部署段](../../README.md#-部署) · [技术架构 §14](../design/02-architecture.md#14-部署) · [备份与本机恢复](../design/13-backup-restore.md) · [真实环境 runbook](./real-environment-runbook.md)
 
@@ -353,6 +353,7 @@ docker compose start server cron
 | `/api/health` 返回 503 | 数据库不可读 / 权限 / 磁盘满 | 看 `docker compose logs server`，检查 `/data` 与磁盘 |
 | `MCP_TOKEN_PEPPER 未配置` | `.env` 没进容器 | 确认 `env_file: .env` 存在，`docker compose config` 能看到该变量 |
 | Web Push 返回 503 | VAPID 三项缺失或 subject 不是 `mailto:` / `https:` | 重新生成并配置三项 |
+| 点击「启用通知」报 `Registration failed - push service error` | 浏览器无法注册系统推送服务（Chromium / Android 依赖 FCM / Google Play 服务或网络可达）；不是 VAPID 缺失或 Service Worker scope 错误 | 应用会显示中文可操作提示；检查手机网络与 Google Play 服务、改用 Chrome 后重试；仍不可用时在设置页下方配置邮件 / Webhook 等外部通道兜底。若显示「VAPID 公钥无效」则检查服务端 `VAPID_PUBLIC_KEY` 是否为 65 字节未压缩公钥 |
 | 测试提醒显示已发送，但系统通知中心为空 | 「已发送」仅表示推送服务已受理；旧版订阅可能误绑到根 scope 的离线 worker，或系统勿扰 / 浏览器通知被拦截 | 升级后点一次「启用通知」重新绑定 `/push/` worker；检查系统通知设置与勿扰模式 |
 | 外部通道保存 / 读取 503 | 缺少 `ENCRYPTION_KEY` | 设置 ≥16 字符的密钥并重启 |
 | cron 返回 401 / 503 | `CRON_SECRET` 不一致或未设置 | 服务端与 cron 使用同一个值并重启 |
