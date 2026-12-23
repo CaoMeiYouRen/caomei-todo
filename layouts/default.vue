@@ -17,9 +17,12 @@
                 <span>caomei-todo</span>
             </NuxtLink>
 
-            <SidebarMainNav />
+            <SidebarMainNav section="primary" />
 
-            <SidebarLists class="app-sidebar-lists" />
+            <div class="sidebar-scroll">
+                <SidebarLists class="app-sidebar-lists" />
+                <SidebarMainNav section="secondary" />
+            </div>
 
             <div class="sidebar-footer">
                 <NuxtLink
@@ -144,8 +147,9 @@
             size="sm"
             :title="t('nav.navigation')"
         >
-            <SidebarMainNav @navigate="drawerOpen = false" />
+            <SidebarMainNav section="primary" @navigate="drawerOpen = false" />
             <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
+            <SidebarMainNav section="secondary" @navigate="drawerOpen = false" />
             <div class="drawer-footer">
                 <NuxtLink
                     to="/profile"
@@ -340,24 +344,48 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     height: 100dvh;
     flex: 0 0 264px;
     flex-direction: column;
-    gap: 16px;
-    overflow-y: auto;
-    padding: 20px 16px;
+    gap: 8px;
+    overflow: hidden;
+    padding: 16px 12px;
     border-right: 1px solid var(--caomei-color-border);
     background: var(--caomei-color-bg-elevated);
+}
 
-    // 侧栏自身滚动，列表很长时设置入口仍固定在视口底部。
+// 主列表与更多导航共享剩余高度并整体滚动；页脚始终固定在底部，不挤压、不覆盖。
+.sidebar-scroll {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden auto;
+    padding: 2px 4px 2px 0;
+    margin-right: -4px;
     overscroll-behavior: contain;
     scrollbar-width: thin;
 }
 
+.sidebar-scroll::-webkit-scrollbar {
+    width: 8px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--caomei-color-border);
+}
+
+.sidebar-scroll > * {
+    flex: 0 0 auto;
+}
+
 .app-sidebar-lists {
     min-height: 0;
-    flex: 1;
+    flex: 0 0 auto;
 }
 
 .drawer-lists {
-    margin-top: 16px;
+    margin-top: 8px;
 }
 
 .offline-banner {
@@ -440,6 +468,23 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     margin-top: auto;
 }
 
+.sidebar-footer {
+    flex: 0 0 auto;
+    gap: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--caomei-color-border);
+}
+
+.drawer-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: 16px;
+    padding: 8px 0 calc(8px + var(--caomei-safe-area-bottom));
+    border-top: 1px solid var(--caomei-color-border);
+    background: var(--caomei-color-bg-elevated);
+}
+
 .sidebar-link {
     display: flex;
     min-height: 44px;
@@ -458,8 +503,25 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     color: var(--caomei-color-text);
 }
 
+.sidebar-link:focus-visible {
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: -2px;
+}
+
 .sidebar-link--active {
     font-weight: 600;
+}
+
+@media (width >= 1024px) {
+    .sidebar-link {
+        min-height: 40px;
+        padding: 4px 10px;
+        font-size: 14px;
+    }
+
+    .sidebar-footer {
+        gap: 4px;
+    }
 }
 
 .app-body {

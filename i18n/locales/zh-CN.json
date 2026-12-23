@@ -29,7 +29,7 @@
     "settings": "设置",
     "myLists": "我的列表",
     "newList": "新建列表",
-    "noLists": "还没有列表，点击 ＋ 新建。",
+    "noLists": "还没有列表，点击「新建列表」创建。",
     "listsShort": "列表",
     "taskDetail": "任务详情",
     "listFallback": "列表",
@@ -38,7 +38,8 @@
     "openNav": "打开导航",
     "mainNav": "主导航",
     "navigation": "导航",
-    "shared": "共享"
+    "shared": "共享",
+    "more": "更多"
   },
   "settings": {
     "title": "设置",

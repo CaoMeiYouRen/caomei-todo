@@ -29,7 +29,7 @@
     "settings": "Settings",
     "myLists": "My lists",
     "newList": "New list",
-    "noLists": "No lists yet. Click + to create one.",
+    "noLists": "No lists yet. Use “New list” to create one.",
     "listsShort": "Lists",
     "taskDetail": "Task details",
     "listFallback": "List",
@@ -38,7 +38,8 @@
     "openNav": "Open navigation",
     "mainNav": "Main navigation",
     "navigation": "Navigation",
-    "shared": "Shared"
+    "shared": "Shared",
+    "more": "More"
   },
   "settings": {
     "title": "Settings",
