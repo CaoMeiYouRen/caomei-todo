@@ -349,6 +349,7 @@
                         maxlength="500"
                         :placeholder="t('tasks.addStepPlaceholder')"
                         :aria-label="t('tasks.newStep')"
+                        :disabled="addingStep"
                     >
                     <CaomeiButton
                         type="submit"
@@ -400,6 +401,7 @@
                         maxlength="40"
                         :placeholder="t('tasks.addTagPlaceholder')"
                         :aria-label="t('tasks.newTag')"
+                        :disabled="tagSaving"
                     >
                     <CaomeiButton
                         type="submit"
@@ -1491,29 +1493,54 @@ async function confirmDelete(): Promise<void> {
     color: var(--caomei-color-danger);
 }
 
-.step-add {
+.step-add,
+.tag-add {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
 }
 
-.step-add__input {
+.step-add__input,
+.tag-add__input {
     min-width: 0;
     min-height: 40px;
     flex: 1;
-    padding: 4px 8px;
-    border: 1px solid transparent;
-    border-radius: var(--caomei-radius-sm);
-    background: transparent;
+    padding: 0 12px;
+    border: 1px solid var(--caomei-color-control-border);
+    border-radius: var(--caomei-radius-md);
+    background: var(--caomei-color-bg);
     color: var(--caomei-color-text);
     font: inherit;
     font-size: 14px;
+    transition: border-color 150ms ease;
 }
 
-.step-add__input:focus {
-    border-color: var(--caomei-color-control-border);
+.step-add__input::placeholder,
+.tag-add__input::placeholder {
+    color: var(--caomei-color-text-muted);
+    opacity: 1;
+}
+
+.step-add__input:hover:not(:disabled),
+.tag-add__input:hover:not(:disabled) {
+    border-color: var(--caomei-color-primary);
+}
+
+.step-add__input:focus,
+.tag-add__input:focus {
+    border-color: var(--caomei-color-primary);
     background: var(--caomei-color-bg);
-    outline: none;
+    outline: 2px solid var(--caomei-color-primary);
+    outline-offset: 0;
+}
+
+.step-add__input:disabled,
+.tag-add__input:disabled {
+    border-color: var(--caomei-color-control-border);
+    background: var(--caomei-color-bg-elevated);
+    color: var(--caomei-color-text-muted);
+    cursor: not-allowed;
+    opacity: 0.7;
 }
 
 .tag-list {
@@ -1565,31 +1592,6 @@ async function confirmDelete(): Promise<void> {
 .tag-list__empty {
     color: var(--caomei-color-text-muted);
     font-size: 13px;
-}
-
-.tag-add {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.tag-add__input {
-    min-width: 0;
-    min-height: 40px;
-    flex: 1;
-    padding: 4px 8px;
-    border: 1px solid transparent;
-    border-radius: var(--caomei-radius-sm);
-    background: transparent;
-    color: var(--caomei-color-text);
-    font: inherit;
-    font-size: 14px;
-}
-
-.tag-add__input:focus {
-    border-color: var(--caomei-color-control-border);
-    background: var(--caomei-color-bg);
-    outline: none;
 }
 
 .task-detail__field {
@@ -1663,6 +1665,11 @@ async function confirmDelete(): Promise<void> {
         padding: 12px;
         border: 0;
         border-radius: 0;
+    }
+
+    .step-add__input,
+    .tag-add__input {
+        min-height: 44px;
     }
 }
 </style>
