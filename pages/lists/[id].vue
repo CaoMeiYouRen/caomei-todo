@@ -222,10 +222,11 @@
         />
 
         <button
+            v-if="list && !isViewer"
             type="button"
             class="task-fab"
-            :aria-label="t('tasks.addAria')"
-            @click="addRow?.focus()"
+            :aria-label="t('tasks.newTask')"
+            @click="openCreateTask"
         >
             <svg
                 viewBox="0 0 24 24"
@@ -366,6 +367,7 @@ const { tags: allTags, refresh: refreshTags } = useTags()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 const { play: playCompletionSound } = useCompletionSound()
+const { openTaskDetail, openTaskCreate } = useTaskNavigation()
 
 await Promise.all([refresh(), refreshTags(), refreshPreferences()])
 
@@ -388,7 +390,7 @@ const completedCollapsed = ref(true)
 const actionError = ref('')
 const addRow = ref<{ focus: () => void } | null>(null)
 
-const selectedTagId = ref('')
+const selectedTagId = ref(typeof route.query.tag === 'string' ? route.query.tag : '')
 const selectionMode = ref(false)
 const selectedIds = ref<string[]>([])
 const moveOpen = ref(false)
@@ -463,6 +465,10 @@ watch(revision, () => {
 
 watch(() => route.query.task, (value) => {
     selectedTaskId.value = typeof value === 'string' ? value : ''
+})
+
+watch(() => route.query.tag, (value) => {
+    selectedTagId.value = typeof value === 'string' ? value : ''
 })
 
 function taskKey(task: unknown): string {
@@ -556,7 +562,15 @@ async function deleteSelected(): Promise<void> {
 }
 
 function changeTagFilter(value: string | number | null | undefined): void {
-    selectedTagId.value = typeof value === 'string' && value !== 'all' ? value : ''
+    const nextTag = typeof value === 'string' && value !== 'all' ? value : ''
+    selectedTagId.value = nextTag
+    const query = { ...route.query }
+    if (nextTag) {
+        query.tag = nextTag
+    } else {
+        delete query.tag
+    }
+    void router.replace({ query })
 }
 
 async function changeSort(value: string | number | null | undefined): Promise<void> {
@@ -647,7 +661,11 @@ function openTask(taskId: string): void {
         void router.replace({ query: { ...route.query, task: taskId } })
         return
     }
-    void navigateTo(`/tasks/${taskId}`)
+    void openTaskDetail(taskId)
+}
+
+async function openCreateTask(): Promise<void> {
+    await openTaskCreate({ listId: list.value?.id })
 }
 
 function closeDetail(): void {

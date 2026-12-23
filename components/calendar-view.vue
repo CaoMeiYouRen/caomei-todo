@@ -170,6 +170,7 @@ const requestFetch = useRequestFetch()
 const { settings: userSettings } = useUserPreferences()
 const route = useRoute()
 const router = useRouter()
+const { openTaskDetail } = useTaskNavigation()
 const todayKey = localDateKey()
 const initialDate = typeof route.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.date)
     ? route.query.date
@@ -217,7 +218,7 @@ const eventsByDay = computed(() => {
 })
 
 function openTask(taskId: string): void {
-    void navigateTo(`/tasks/${taskId}`)
+    void openTaskDetail(taskId)
 }
 
 let loadSeq = 0

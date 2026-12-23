@@ -111,6 +111,8 @@ import type { SearchResponse } from '~~/shared/types/search'
 import type { SmartTaskDto } from '~~/shared/types/smart-lists'
 
 const route = useRoute()
+const router = useRouter()
+const { openTaskDetail } = useTaskNavigation()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const includeCompleted = ref(route.query.includeCompleted === 'true')
 const loading = ref(false)
@@ -173,8 +175,29 @@ watch(includeCompleted, () => {
     }
 })
 
+async function syncSearchQuery(keyword: string): Promise<void> {
+    const currentQ = typeof route.query.q === 'string' ? route.query.q : ''
+    const currentInclude = route.query.includeCompleted === 'true'
+    if (currentQ === keyword && currentInclude === includeCompleted.value) {
+        return
+    }
+    const nextQuery = { ...route.query }
+    if (keyword) {
+        nextQuery.q = keyword
+    } else {
+        delete nextQuery.q
+    }
+    if (includeCompleted.value) {
+        nextQuery.includeCompleted = 'true'
+    } else {
+        delete nextQuery.includeCompleted
+    }
+    await router.replace({ query: nextQuery })
+}
+
 async function runSearch(): Promise<void> {
     const keyword = query.value.trim()
+    await syncSearchQuery(keyword)
     if (!keyword) {
         result.value = { tasks: [], lists: [] }
         return
@@ -227,7 +250,7 @@ function openTask(taskId: string): void {
         selectedTaskId.value = taskId
         return
     }
-    void navigateTo(`/tasks/${taskId}`)
+    void openTaskDetail(taskId)
 }
 
 async function onDetailUpdated(): Promise<void> {

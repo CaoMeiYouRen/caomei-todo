@@ -174,8 +174,8 @@
             v-if="showComposer && defaultListId"
             type="button"
             class="task-fab"
-            :aria-label="t('tasks.addAria')"
-            @click="addRow?.focus()"
+            :aria-label="t('tasks.newTask')"
+            @click="openCreateTask"
         >
             <svg
                 viewBox="0 0 24 24"
@@ -244,6 +244,7 @@ const { lists, refresh: refreshLists } = useLists()
 const { refresh: refreshCounts } = useSmartListCounts()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 const { play: playCompletionSound } = useCompletionSound()
+const { openTaskDetail, openTaskCreate } = useTaskNavigation()
 const {
     tasks,
     loading,
@@ -360,7 +361,8 @@ const incompleteTasks = computed(() => pinImportantTasks(
 const completedTasks = computed(() => tasks.value
     .filter((task) => task.status === 'done' || task.status === 'cancelled')
     .toSorted((left, right) => (right.completedAt ?? '').localeCompare(left.completedAt ?? '')))
-const defaultListId = computed(() => lists.value[0]?.id ?? '')
+const editableLists = computed(() => lists.value.filter((item) => item.role !== 'viewer'))
+const defaultListId = computed(() => editableLists.value[0]?.id ?? '')
 const showComposer = computed(() => props.view !== 'completed' && props.view !== 'assigned' && Boolean(defaultListId.value))
 const isEmpty = computed(() => tasks.value.length === 0)
 
@@ -475,7 +477,18 @@ function openTask(taskId: string): void {
         selectedTaskId.value = taskId
         return
     }
-    void navigateTo(`/tasks/${taskId}`)
+    void openTaskDetail(taskId)
+}
+
+async function openCreateTask(): Promise<void> {
+    const defaults = composerDefaults.value
+    await openTaskCreate({
+        listId: defaultListId.value,
+        myDayOn: defaults.myDayOn ?? undefined,
+        dueAt: defaults.dueAt ?? undefined,
+        dueTz: defaults.dueTz ?? undefined,
+        importance: defaults.importance ?? undefined,
+    })
 }
 
 async function onDetailUpdated(): Promise<void> {
