@@ -19,6 +19,7 @@ const TITLES: Record<string, Record<string, string>> = {
         '/register': '注册',
         '/offline': '离线',
         taskDetail: '任务详情',
+        taskCreate: '新建任务',
         listFallback: '列表',
     },
     'en-US': {
@@ -41,6 +42,7 @@ const TITLES: Record<string, Record<string, string>> = {
         '/register': 'Register',
         '/offline': 'Offline',
         taskDetail: 'Task details',
+        taskCreate: 'New task',
         listFallback: 'List',
     },
 }
@@ -54,6 +56,9 @@ export function usePageTitle() {
     const { locale } = useI18n({ useScope: 'global' })
     const pageTitle = computed(() => {
         const titles = TITLES[locale.value] ?? TITLES['zh-CN']!
+        if (route.path === '/tasks/new') {
+            return titles.taskCreate
+        }
         if (route.path.startsWith('/tasks/')) {
             return titles.taskDetail
         }
