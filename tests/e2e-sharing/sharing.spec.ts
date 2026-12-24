@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, request as playwrightRequest, test, type BrowserContext } from '@playwright/test'
+import { waitForHydration } from '../e2e/hydration'
 
 const PASSWORD = 'sharing-test-password'
 const screenshotDir = 'artifacts/ui/2026-12-08-sharing'
@@ -103,6 +104,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     const viewerPage = await member.newPage()
     await viewerPage.setViewportSize({ width: 1440, height: 900 })
     await viewerPage.goto(`/lists/${list.id}`)
+    await waitForHydration(viewerPage)
     await viewerPage.getByRole('button', { name: '共享', exact: true }).first().click()
     await expect(viewerPage.getByRole('heading', { name: '最近活动' })).toBeVisible()
     await viewerPage.screenshot({ path: `${screenshotDir}/activity-viewer-1440-light.png` })
