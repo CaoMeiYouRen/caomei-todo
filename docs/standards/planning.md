@@ -1,13 +1,13 @@
 # 规划规范
 
-> 版本：v2.5 │ 日期：2026-12-20
+> 版本：v2.6 │ 日期：2026-12-24
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
 
 | 载体 | 文件 | 职责 |
 | --- | --- | --- |
-| 路线图 | [docs/design/04-roadmap.md](../design/04-roadmap.md) | M0–M6 的范围、依赖、验收与停止点；长期方向的唯一事实源 |
+| 路线图 | [docs/design/04-roadmap.md](../design/04-roadmap.md) | M0–M9 的范围、依赖、验收与停止点；长期方向的唯一事实源 |
 | 阶段索引 | [docs/plan/roadmap.md](../plan/roadmap.md) | 只做阶段状态索引与链接，不复制范围 / 验收正文 |
 | 待办 | [docs/plan/todo.md](../plan/todo.md) | 当前已授权阶段的进度表与原子条目 |
 | Backlog | [docs/plan/backlog.md](../plan/backlog.md) | 已评估但未授权的候选、长期主线与冻结项 |
@@ -35,7 +35,7 @@
    - 已确认的安全漏洞 / 依赖 CVE；
    - 破坏构建、发布或下游兼容的 blocker；
    - 直接影响可用性的生产故障 / 已确认回归。
-6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M6 为准；未登记的功能默认不做。
+6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M9 里程碑为准（当前 M9 见 `todo.md`）；未登记的功能默认不做。
 7. **合规核验**：`code-reviewer` 在 Review Gate 检查准入与载体同步；违规即 Reject。
 
 ## 4. Backlog 双轴优先级
@@ -109,9 +109,9 @@
 
 ## 9. 本项目当前映射
 
-- M0–M8 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段：`docs/plan/todo.md`（当前无进行中阶段；M8 数据迁入与边界收口已于 2026-12-24 验收并归档，12 / 12）。
-- 下一阶段候选：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（未立项，待用户裁定）。
+- M0–M9 的范围与验收：`docs/design/04-roadmap.md`。
+- 当前阶段：`docs/plan/todo.md`（M9 导入落地与多端体验收尾，2026-12-24 用户授权启动；方案 A：C1-R 主方向 + C2 可并入 + U1 按容量，2 / 10）。
+- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（已按用户 2026-12-24 授权登记为 M9）。
 - 未授权候选：`docs/plan/backlog.md`。
 - 已归档阶段：`docs/plan/todo-archive.md`；M0–M8 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。

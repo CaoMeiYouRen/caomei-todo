@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.13 │ 日期：2026-12-24 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.14 │ 日期：2026-12-24 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -22,8 +22,9 @@ M0 脚手架 ──► M1 核心 CRUD + 离线 ──► M2 提醒 ──► M3 
 | M6 | 对齐补完与本机收口 | 28–32 天 | 复制列表的标签隔离、恢复覆盖保护、F6 可拦截性 |
 | M7 | 质量、发布与回归收口 | 32–36 天 | CI / 发布链、多库预研与真实环境验收准备 |
 | M8 | 数据迁入与边界收口 | 4–8 天 | Microsoft Graph 语义 / 外部凭据、M7 遗留外部动作 |
+| M9 | 导入落地与多端体验收尾 | 8–16 天 | 真实数据导入本地边界、同步 / 离线回归、容量取舍 |
 
-M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 先处理用户数据迁入与 M7 边界收口，见 §12。一期只交付 SQLite。
+M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（进行中，见 §13）。一期只交付 SQLite。
 
 ## 2. 通用完成定义（DoD）
 
@@ -355,7 +356,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 12. M8 数据迁入与边界收口
 
-> 状态：已归档（12 / 12，2026-12-24 验收通过；用户已选定方案 A：C3 前置 + C1 主方向，C2 未纳入本阶段）。M8.1 已完成 5 / 5（含 M8.1.5 外部收尾），M8.2 已完成 7 / 7；M8.2.7 真实设备码登录与人工样本核对（样本数 ≥10）由用户 2026-12-24 裁定通过。验收见 [M8 验收](../audits/2026-12-24-m8-acceptance.md)，阶段正文见 [M8 归档](../plan/archive/todo-archive-phases-m8.md)，候选评估见 [候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)；下一阶段候选见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)（未立项）。
+> 状态：已归档（12 / 12，2026-12-24 验收通过；用户已选定方案 A：C3 前置 + C1 主方向，C2 未纳入本阶段）。M8.1 已完成 5 / 5（含 M8.1.5 外部收尾），M8.2 已完成 7 / 7；M8.2.7 真实设备码登录与人工样本核对（样本数 ≥10）由用户 2026-12-24 裁定通过。验收见 [M8 验收](../audits/2026-12-24-m8-acceptance.md)，阶段正文见 [M8 归档](../plan/archive/todo-archive-phases-m8.md)，候选评估见 [候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)；下一阶段 M9 见 [§13](#13-m9-导入落地与多端体验收尾) 与 [规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)（已登记）。
 
 **目标**：闭合 M7 遗留的发布 / 安全 / PR / issue 边界中可本地完成的部分；交付 Microsoft To Do 一次性只读迁入 CLI、字段映射、保真限制、幂等映射、dry-run、测试与文档。
 
@@ -400,7 +401,52 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 **风险与缓解**：外部凭据 / 授权未到位 → 只完成本地部分并登记阻塞；Graph 规则语义差异 → 警告不猜测、真实样本核对；幂等映射损坏 → 拒绝读取；附件未下载 → 明确警告并保留 raw；不在本轮引入 Graph 运行时依赖。
 
-## 13. 不在里程碑内
+## 13. M9 导入落地与多端体验收尾
+
+> 状态：进行中（2 / 10，2026-12-24 用户授权启动；方案 A 默认值：C1-R 主方向 + C2 可并入 + U1 按容量；N2 本地 apply CLI、N4 SQLite 单实例、N5 环境类留 Backlog）。当前正文与进度见 [todo.md](../plan/todo.md)，规划依据见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)。
+
+**目标**：把已验收的 Microsoft To Do 一次性只读迁入产物安全、幂等、可回滚地落地到本地应用；在 SQLite 单实例前提下强化双端同步与体验；用不依赖真实数据的边界测试与 UI 小包支撑后续回归。
+
+**范围**：C1-R Microsoft To Do 导入落地收尾（本地 apply CLI 预检 / 备份 / 幂等 / 回滚 / 报告、提醒绝对时间去重、附件引用 warning、用户本机真实演练）；C2 多端同步与桌面 / 移动体验强化；U1 B44 随机边界测试数据生成器 + B41 / B13 / B24 中 1–2 项 UI 小包。
+
+**范围外**：C4–C7（实例运维 / 真机验收 / Postgres / 真实 LLM）；Graph 运行时依赖、运行时 delta / 双向同步、应用内 OAuth 导入；附件内容默认下载；多实例 / 原生壳层 / 系统级热键；真实数据自动导入或读取真实导出 / token。
+
+**依赖**：M8 已归档（CLI / 映射 / import-map / JSON 导入契约 / 迁移指南）；现有 SQLite / TypeORM 服务层与备份脚本；同步 / 离线 / 视觉基线；`shared/validation/export.ts`。
+
+**环境要求**：本地 Node / `tsx`；隔离临时 SQLite 与合成 fixture；真实 C1-R.4 演练需用户本机导入包与备份环境；仓库 / CI 不读取真实数据或 token。
+
+**新增依赖**：无新增运行时依赖（复用现有 TypeORM / better-sqlite3 / `tsx` / 备份脚本）。
+
+### 13.1 主线与原子条目
+
+| 编号 | 条目 | 验收要点 |
+| --- | --- | --- |
+| M9.1.1 | C1-R.1 导入包 / import-map 校验与预检计划 | 共享模块 fail-closed 校验导入包 / map / 提醒 / 警告与 create/update/unchanged/skip/warning 计划；无 DB/文件写入 |
+| M9.1.2 | C1-R.1 只读数据库预检与本地预检 CLI | 只读快照 / 查询不改库与 sidecar；dry-run 计划；备份与完整性预检；损坏 / 来源不符 / 版本不匹配 map 拒绝；`--apply` 拒绝 |
+| M9.1.3 | C1-R.2 幂等导入执行 / 回滚 / 报告 | import-map / 源键 / 指纹接通；重跑 create 0；源变更只 update；源消失默认不删（`--prune` 显式二次确认）；失败回滚 / 备份恢复；报告计数 / 警告 / 跳过 / 失败原因 |
+| M9.1.4 | C1-R.3 提醒 / 重复语义 / 附件引用 | 绝对时间提醒按同时间点去重；不改变 M8.2.7 样本语义基线；附件仅引用 / 元数据与 warning，不默认下载 |
+| M9.1.5 | C1-R.4 真实样本本地演练（用户门控） | 用户本机 dry-run → 备份 → apply → 核对 → 重跑幂等 → 回滚；仓库仅记录脱敏计数与结论；token 仅内存不落盘 |
+| M9.2.1 | C2.1 双端同步验收矩阵 | 桌面 + 移动双客户端 `<3 秒` 可见、离线 30 秒内同步、重复提交幂等 |
+| M9.2.2 | C2.2 失败恢复与诊断 | SSE 断连 / 可见性切换、cursor 410 snapshot、outbox 24h 失败面板、冲突保留提示、不静默丢改动 |
+| M9.2.3 | C2.3 PWA 与移动体验收口 | 安装 / 更新、standalone / 安全区 / `100dvh` / 软键盘、触摸目标、布局与性能基线不倒退 |
+| M9.3.1 | U1.1 B44 随机边界测试数据生成器 | 固定 seed 可复现 20+ 列表 / 长名称 / 多计数 / 空态 / 共享等边界；不读取真实数据 |
+| M9.3.2 | U1.2 UI / a11y 小包（取 1–2 项） | B41 / B13 / B24 按优先级完成并有真实浏览器证据与摘要 |
+
+### 13.2 验收
+
+| 编号 | 验收点 |
+| --- | --- |
+| M9-A1 | C1-R.1 本地 apply CLI 预检 / dry-run / 备份预检 / 损坏 map 拒绝完成并过安全审计与 Review Gate |
+| M9-A2 | C1-R.2 幂等 apply / 回滚 / 报告完成；C1-R.3 提醒 / 附件引用边界完成（或如实登记剩余） |
+| M9-A3 | C1-R.4 真实本机演练由用户参与并脱敏验收（未确认则停在 dry-run） |
+| M9-A4 | C2 双端同步 / 离线 / 冲突 / 恢复 / PWA 体验矩阵通过且性能不倒退（按授权容量） |
+| M9-A5 | U1 B44 生成器与选定 UI 小包完成（按授权容量）；`pnpm check` 全绿、Review Gate Pass、文档同步 |
+
+**容量**：10 条、8–16 人日（计划 15 人日），单条目 ≤10 代码文件 / ≤800 行新增（测试、截图与生成物不计）。
+
+**风险与缓解**：真实数据 / token 泄露风险 → 仅本机 `migration/`、token 仅内存、日志计数白名单；用户未参与真实演练 → 停在 dry-run，不宣称完成；数据写入风险 → 事务 / 备份 / 回滚 + `security-guardian`；双端 E2E flaky → 先收敛基础设施；生成器误用真实数据 → 明确禁止并只用合成 fixture。
+
+## 14. 不在里程碑内
 
 - 原生 App、应用商店上架。
 - 团队 / 企业功能、SSO、审批流。
@@ -409,7 +455,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 - 多租户 SaaS、计费。
 - 语音输入、AI 自动拆解任务等增强功能（可作为 M6 之后的候选）。
 
-## 14. 复盘节奏
+## 15. 复盘节奏
 
 | 时间 | 内容 | 产出 |
 | --- | --- | --- |

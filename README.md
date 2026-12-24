@@ -12,7 +12,7 @@
     <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/CaoMeiYouRen/caomei-todo/test.yml?branch=master" />
   </a>
   <img src="https://img.shields.io/badge/node-%3E%3D22-blue.svg" />
-  <img src="https://img.shields.io/badge/status-M8%20archived-blue.svg" />
+  <img src="https://img.shields.io/badge/status-M9%20in%20progress-blue.svg" />
   <a href="https://github.com/CaoMeiYouRen/caomei-todo/graphs/commit-activity" target="_blank">
     <img alt="Maintenance" src="https://img.shields.io/badge/Maintained%3F-yes-green.svg" />
   </a>
@@ -25,7 +25,7 @@
 
 ## ⚠️ 当前状态
 
-**M8 数据迁入与边界收口已于 2026-12-24 验收并归档（12 / 12）**：M8.1 5 / 5 + M8.2 7 / 7；M8.2.7 真实账号设备码登录与人工样本核对（样本数 ≥10）由用户裁定通过，仅记录脱敏统计（清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；本仓库 / 本验收未读取或写入真实任务、邮件或 token 内容（真实导出仅存于用户本机 `migration/`）。当前无进行中阶段；下一阶段规划草案见 [2026-12-24 规划草案](docs/plan/drafts/2026-12-24-next-stage-planning.md)（未立项，待用户裁定）。M0–M8 已按边界归档；真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
+项目处于 **M9 导入落地与多端体验收尾**（2026-12-24 用户授权启动；方案 A：C1-R Microsoft To Do 导入落地收尾为主方向 + C2 多端同步与体验可并入 + U1 随机边界测试数据生成器 / UI 小包按容量）。M8 数据迁入与边界收口已于 2026-12-24 验收并归档（12 / 12）：M8.2.7 真实账号设备码登录与人工样本核对（样本数 ≥10）由用户裁定通过，仅记录脱敏统计（清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；本仓库 / 本验收未读取或写入真实任务、邮件或 token 内容（真实导出仅存于用户本机 `migration/`）。M0–M8 已按边界归档（M9 进行中）；真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
 
 已经落地：
 
@@ -46,9 +46,10 @@
 
 阶段进展：
 
-- M8 数据迁入与边界收口（已归档 12 / 12）：C3 前置已闭环（Docker 发布成功、CodeQL / Dependabot open 0、PR #3 已合并、issue #1/#2 已关闭）+ C1 Microsoft To Do 一次性只读迁入（CLI、字段映射、重复规则、幂等 import-map、dry-run、测试与文档；真实账号设备码登录与人工样本核对 2026-12-24 验收通过）。C2 多端体验未纳入 M8，见下一阶段规划草案。
+- M8 数据迁入与边界收口（已归档 12 / 12）：C3 前置已闭环（Docker 发布成功、CodeQL / Dependabot open 0、PR #3 已合并、issue #1/#2 已关闭）+ C1 Microsoft To Do 一次性只读迁入（CLI、字段映射、重复规则、幂等 import-map、dry-run、测试与文档；真实账号设备码登录与人工样本核对 2026-12-24 验收通过）。
+- M9 导入落地与多端体验收尾（进行中 2 / 10）：C1-R 本地 apply CLI、备份 / 幂等 / 回滚 / 报告；C2 多端同步与体验；U1 B44 生成器 / UI 小包。
 
-> 路线图与验收见 [M0–M8 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
+> 路线图与验收见 [M0–M9 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
 
@@ -192,7 +193,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | [需求与验收](docs/design/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
 | [技术架构](docs/design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署 |
 | [决策记录](docs/design/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
-| [里程碑](docs/design/04-roadmap.md) | M0–M8 的范围、依赖、验收与停止点 |
+| [里程碑](docs/design/04-roadmap.md) | M0–M9 的范围、依赖、验收与停止点 |
 | [迁移调研](docs/design/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
 | [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
 | [To Do 对标](docs/design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
@@ -200,7 +201,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | [部署指南](docs/guides/deployment.md) | Docker Compose、环境变量、反向代理、备份、升级与排障 |
 | [规范索引](docs/standards/index.md) | 协作、开发、测试、Git、安全、审计、规划规范 |
 | [规划索引](docs/plan/roadmap.md) | 阶段状态、当前待办与 Backlog |
-| [下一阶段规划草案](docs/plan/drafts/2026-12-24-next-stage-planning.md) | 候选方案、切片、隐私边界与待裁定项（未立项） |
+| [下一阶段规划草案](docs/plan/drafts/2026-12-24-next-stage-planning.md) | M9 规划依据：候选方案、切片、隐私边界与默认裁定（2026-12-24 已登记 M9） |
 
 ## 🤖 AI 协作
 
@@ -232,9 +233,10 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**无进行中阶段**（M8 已于 2026-12-24 验收归档 12 / 12），见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)；下一阶段见[规划草案](docs/plan/drafts/2026-12-24-next-stage-planning.md)（未立项）。
+- 当前阶段：**M9 导入落地与多端体验收尾（进行中 2 / 10）**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)；规划依据见[2026-12-24 草案](docs/plan/drafts/2026-12-24-next-stage-planning.md)。
 - 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16）、M8 数据迁入与边界收口（12 / 12），见[待办归档](docs/plan/todo-archive.md)。
-- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)；M8 见 [§12](docs/design/04-roadmap.md#12-m8-数据迁入与边界收口)。
+- 当前阶段：M9 导入落地与多端体验收尾（C1-R / C2 / U1，2026-12-24 授权启动），见[路线图 §13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)。
+- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)；M8 见 [§12](docs/design/04-roadmap.md#12-m8-数据迁入与边界收口)；M9 见 [§13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)。
 - 未授权候选与真机 / 跨机器验证：见[Backlog](docs/plan/backlog.md)。
 
 ## 🤝 贡献
