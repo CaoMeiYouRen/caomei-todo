@@ -254,6 +254,7 @@ const {
     patch,
     removeLocal,
 } = useSmartTasks(() => props.view)
+const { revision } = useOfflineSync()
 
 const actionError = ref('')
 const completedCollapsed = ref(true)
@@ -432,6 +433,11 @@ onBeforeUnmount(() => {
 
 watch(() => props.view, async () => {
     await Promise.all([load(), refreshLists(), loadSuggestions()])
+})
+
+watch(revision, () => {
+    void refreshAll()
+    void loadSuggestions()
 })
 
 function onTaskCreated(): void {

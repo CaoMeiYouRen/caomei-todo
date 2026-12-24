@@ -28,6 +28,7 @@ function template(source: string, code: string, en: string): MessagePattern {
 
 const PATTERNS: MessagePattern[] = [
     exact('请先登录', 'unauthorized', 'Please sign in'),
+    exact('同步游标已过期，请重新拉取快照', 'sync_cursor_expired', 'Sync cursor expired; reload the snapshot'),
     exact('任务不存在', 'task_not_found', 'Task not found'),
     exact('列表不存在', 'list_not_found', 'List not found'),
     exact('分组不存在', 'group_not_found', 'Group not found'),

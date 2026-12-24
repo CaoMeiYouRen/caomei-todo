@@ -7,6 +7,7 @@ const QUIET_API_PATHS = new Set([
     '/api/health',
     '/api/internal/tick',
     '/api/sync/pull',
+    '/api/sync/stream',
 ])
 
 /**

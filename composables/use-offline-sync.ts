@@ -33,6 +33,10 @@ function newOpId(): string {
     return `op-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
+function cloneJson<T>(value: T): T {
+    return value === undefined ? value : JSON.parse(JSON.stringify(value)) as T
+}
+
 function newId(): string {
     if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
         return crypto.randomUUID()
@@ -43,6 +47,7 @@ function newId(): string {
 /**
  * 离线镜像与 outbox：Dexie 保存当前用户快照，联网后按 cursor 增量同步。
  */
+// eslint-disable-next-line max-lines-per-function -- 离线同步状态机集中管理锁 / outbox / SSE / 冲突，避免共享状态分散
 export function useOfflineSync() {
     const syncing = useState<boolean>('offline-syncing', () => false)
     const online = useState<boolean>('offline-online', () => true)
@@ -51,8 +56,50 @@ export function useOfflineSync() {
     const revision = useState<number>('offline-revision', () => 0)
     const lastSyncedAt = useState<string>('offline-last-synced', () => '')
     const started = useState<boolean>('offline-started', () => false)
+    const sseConnected = useState<boolean>('offline-sse-connected', () => false)
+    const outboxEntries = useState<OutboxEntry[]>('offline-outbox', () => [])
+    const staleOutbox = useState<OutboxEntry[]>('offline-stale-outbox', () => [])
+    const lastSyncError = useState<string>('offline-last-error', () => '')
 
+    const STALE_OUTBOX_MS = 24 * 60 * 60 * 1000
     let timer: ReturnType<typeof setInterval> | null = null
+    let eventSource: EventSource | null = null
+    let sseRetryTimer: ReturnType<typeof setTimeout> | null = null
+    let sseRetryAttempt = 0
+    let syncQueued = false
+
+    function logSync(event: string, data: Record<string, unknown> = {}): void {
+        if (import.meta.client) {
+            // 结构化诊断日志：只记录事件、计数、cursor、状态码，不记录任务标题 / 备注。
+            console.info('[sync]', JSON.stringify({ event, at: nowIso(), ...data }))
+        }
+    }
+
+    async function refreshOutboxState(): Promise<void> {
+        if (!import.meta.client) {
+            return
+        }
+        const entries = await offlineDb.outbox.orderBy('createdAt').toArray()
+        outboxEntries.value = entries
+        const cutoff = Date.now() - STALE_OUTBOX_MS
+        staleOutbox.value = entries.filter((entry) => {
+            const created = Date.parse(entry.createdAt)
+            return Number.isFinite(created) && created < cutoff
+        })
+    }
+
+    async function markOutboxFailure(message: string): Promise<void> {
+        const entries = await offlineDb.outbox.toArray()
+        for (const entry of entries) {
+            await offlineDb.outbox.put({
+                ...entry,
+                attempts: (entry.attempts ?? 0) + 1,
+                lastAttemptAt: nowIso(),
+                lastError: message,
+            })
+        }
+        await refreshOutboxState()
+    }
 
     async function applySnapshot(snapshot: SyncSnapshot): Promise<void> {
         await offlineDb.transaction('rw', offlineDb.lists, offlineDb.tasks, offlineDb.tags, offlineDb.meta, async () => {
@@ -134,6 +181,7 @@ export function useOfflineSync() {
         })
         const nextConflicts = [...conflicts.value]
         const nextRejections = [...rejections.value]
+        let appliedCount = 0
         for (const result of response.results) {
             const entry = entries.find((item) => item.opId === result.opId)
             if (!entry) {
@@ -144,10 +192,13 @@ export function useOfflineSync() {
                 continue
             }
             if (result.status === 'applied' || result.status === 'duplicate') {
-                if (result.result) {
+                if (entry.action === 'delete') {
+                    await offlineDb.tasks.delete(entry.entityId)
+                } else if (result.result) {
                     await offlineDb.tasks.put(result.result)
                 }
                 await offlineDb.outbox.delete(result.opId)
+                appliedCount += 1
             } else if (result.status === 'conflict') {
                 if (result.result) {
                     await offlineDb.tasks.put(result.result)
@@ -160,6 +211,7 @@ export function useOfflineSync() {
                     at: nowIso(),
                 })
                 await offlineDb.outbox.delete(result.opId)
+                appliedCount += 1
             } else {
                 nextRejections.push({
                     opId: result.opId,
@@ -175,18 +227,35 @@ export function useOfflineSync() {
         const hasNewRejection = nextRejections.length > rejections.value.length
         conflicts.value = nextConflicts
         rejections.value = nextRejections
-        await writeMeta('conflicts', nextConflicts)
-        await writeMeta('rejections', nextRejections)
+        await writeMeta('conflicts', cloneJson(nextConflicts))
+        await writeMeta('rejections', cloneJson(nextRejections))
         if (hasNewRejection) {
             // 被拒的创建 / 更新可能只存在于本地镜像，用服务端快照回滚假象。
             const snapshot = await $fetch<SyncSnapshot>('/api/sync/snapshot')
             await applySnapshot(snapshot)
             revision.value += 1
+        } else if (appliedCount > 0) {
+            revision.value += 1
         }
+        await refreshOutboxState()
+    }
+
+    async function recoverSnapshot(reason: string): Promise<void> {
+        const snapshot = await $fetch<SyncSnapshot>('/api/sync/snapshot')
+        await applySnapshot(snapshot)
+        revision.value += 1
+        await flushOutbox()
+        lastSyncedAt.value = nowIso()
+        await writeMeta('lastSyncedAt', lastSyncedAt.value)
+        logSync('snapshot', { reason, cursor: snapshot.cursor })
     }
 
     async function syncNow(): Promise<void> {
-        if (!import.meta.client || syncing.value) {
+        if (!import.meta.client) {
+            return
+        }
+        if (syncing.value) {
+            syncQueued = true
             return
         }
         if (!navigator.onLine) {
@@ -195,6 +264,7 @@ export function useOfflineSync() {
         }
         online.value = true
         syncing.value = true
+        lastSyncError.value = ''
         try {
             let cursor = await readMeta<number | null>('cursor', null)
             if (cursor === null) {
@@ -202,12 +272,17 @@ export function useOfflineSync() {
                 const snapshot = await $fetch<SyncSnapshot>('/api/sync/snapshot')
                 await applySnapshot(snapshot)
                 cursor = snapshot.cursor
+                revision.value += 1
+                logSync('snapshot', { reason: 'initial', cursor })
             }
             for (let round = 0; round < 10; round += 1) {
                 const response: SyncPullResponse = await $fetch<SyncPullResponse>('/api/sync/pull', {
                     query: { cursor, limit: 500 },
                 })
-                await applyChanges(response.changes)
+                if (response.changes.length > 0) {
+                    await applyChanges(response.changes)
+                    revision.value += 1
+                }
                 cursor = response.cursor
                 await writeMeta('cursor', cursor)
                 if (!response.hasMore) {
@@ -217,18 +292,37 @@ export function useOfflineSync() {
             await flushOutbox()
             lastSyncedAt.value = nowIso()
             await writeMeta('lastSyncedAt', lastSyncedAt.value)
+            logSync('synced', { cursor, sse: sseConnected.value })
         } catch (error) {
             const candidate = error as SyncErrorLike | null
-            if (candidate?.statusCode === 410) {
-                const snapshot = await $fetch<SyncSnapshot>('/api/sync/snapshot')
-                await applySnapshot(snapshot)
-            } else if (candidate?.statusCode === 401) {
+            const statusCode = candidate?.statusCode
+            if (statusCode === 410) {
+                try {
+                    await recoverSnapshot('cursor_410')
+                } catch (recoveryError) {
+                    lastSyncError.value = '快照恢复失败'
+                    logSync('snapshot_error', { statusCode })
+                    online.value = false
+                    void recoveryError
+                }
+            } else if (statusCode === 401) {
                 online.value = true
+                logSync('unauthorized', { statusCode })
             } else {
                 online.value = false
+                lastSyncError.value = statusCode ? `HTTP ${statusCode}` : '网络错误'
+                logSync('error', { statusCode: statusCode ?? 0 })
+                if (!statusCode) {
+                    await markOutboxFailure(lastSyncError.value)
+                }
             }
         } finally {
             syncing.value = false
+            await refreshOutboxState()
+            if (syncQueued) {
+                syncQueued = false
+                void syncNow()
+            }
         }
     }
 
@@ -329,17 +423,20 @@ export function useOfflineSync() {
         const same = pending.find((item) => item.entityId === entry.entityId)
         if (!same) {
             await offlineDb.outbox.add(entry)
+            await refreshOutboxState()
             return
         }
         if (same.action === 'create') {
             if (entry.action === 'delete') {
                 await offlineDb.outbox.delete(same.opId)
+                await refreshOutboxState()
                 return
             }
             await offlineDb.outbox.put({
                 ...same,
                 payload: { ...(same.payload ?? {}), ...(entry.payload ?? {}) },
             })
+            await refreshOutboxState()
             return
         }
         if (same.action === 'update' && entry.action === 'update') {
@@ -347,10 +444,12 @@ export function useOfflineSync() {
                 ...same,
                 payload: { ...(same.payload ?? {}), ...(entry.payload ?? {}) },
             })
+            await refreshOutboxState()
             return
         }
         await offlineDb.outbox.delete(same.opId)
         await offlineDb.outbox.add({ ...entry, opId: same.opId })
+        await refreshOutboxState()
     }
 
     /**
@@ -370,11 +469,12 @@ export function useOfflineSync() {
             .map((entry) => ({ entry, listId: outboxEntryListId(entry) }))
             .filter((item) => item.listId && targets.has(item.listId))
             .map((item) => item.entry.opId)
+        rejections.value = rejections.value.filter((item) => !item.listId || !targets.has(item.listId))
+        await writeMeta('rejections', cloneJson(rejections.value))
         if (opIds.length) {
             await offlineDb.outbox.bulkDelete(opIds)
         }
-        rejections.value = rejections.value.filter((item) => !item.listId || !targets.has(item.listId))
-        await writeMeta('rejections', rejections.value)
+        await refreshOutboxState()
         return opIds.length
     }
 
@@ -388,8 +488,106 @@ export function useOfflineSync() {
         await writeMeta('conflicts', [])
     }
 
+    async function retryConflict(opId: string): Promise<void> {
+        const conflict = conflicts.value.find((item) => item.opId === opId)
+        if (!conflict) {
+            return
+        }
+        // Vue 响应式对象不能直接结构化克隆到 IndexedDB，先转成纯 JSON 数据。
+        const local = conflict.local && typeof conflict.local === 'object'
+            ? cloneJson(conflict.local as Record<string, unknown>)
+            : {}
+        const server = cloneJson(conflict.server)
+        const entry: OutboxEntry = {
+            opId: newOpId(),
+            entity: 'task',
+            action: 'update',
+            entityId: conflict.taskId,
+            baseVersion: server.version,
+            payload: local,
+            listId: server.listId,
+            createdAt: nowIso(),
+        }
+        await offlineDb.tasks.put(cloneJson({ ...server, ...local }) as TaskDto)
+        await offlineDb.outbox.add(entry)
+        const next = conflicts.value.filter((item) => item.opId !== opId)
+        conflicts.value = next
+        await writeMeta('conflicts', cloneJson(next))
+        await refreshOutboxState()
+        revision.value += 1
+        await syncNow()
+    }
+
+    async function dismissConflict(opId: string): Promise<void> {
+        const next = conflicts.value.filter((item) => item.opId !== opId)
+        conflicts.value = next
+        await writeMeta('conflicts', cloneJson(next))
+    }
+
+    function clearSseRetry(): void {
+        if (sseRetryTimer) {
+            clearTimeout(sseRetryTimer)
+            sseRetryTimer = null
+        }
+    }
+
+    function connectSse(): void {
+        if (!import.meta.client || typeof EventSource === 'undefined') {
+            return
+        }
+        if (eventSource && eventSource.readyState !== EventSource.CLOSED) {
+            return
+        }
+        clearSseRetry()
+        const source = new EventSource('/api/sync/stream')
+        eventSource = source
+        source.onopen = () => {
+            sseConnected.value = true
+            sseRetryAttempt = 0
+            logSync('sse_open')
+        }
+        source.addEventListener('ready', () => {
+            sseConnected.value = true
+            lastSyncError.value = ''
+            void syncNow()
+        })
+        source.addEventListener('change', () => {
+            void syncNow()
+        })
+        source.addEventListener('ping', () => {
+            sseConnected.value = true
+        })
+        source.onerror = () => {
+            if (sseConnected.value) {
+                logSync('sse_error')
+            }
+            sseConnected.value = false
+            if (eventSource === source) {
+                eventSource = null
+                source.close()
+                clearSseRetry()
+                const delayMs = Math.min(1500 * 2 ** sseRetryAttempt, 30_000)
+                sseRetryAttempt += 1
+                sseRetryTimer = setTimeout(() => {
+                    sseRetryTimer = null
+                    if (started.value && navigator.onLine) {
+                        connectSse()
+                    }
+                }, delayMs)
+            }
+        }
+    }
+
+    function disconnectSse(): void {
+        clearSseRetry()
+        eventSource?.close()
+        eventSource = null
+        sseConnected.value = false
+    }
+
     function handleOnline(): void {
         online.value = true
+        connectSse()
         void syncNow()
     }
 
@@ -399,7 +597,9 @@ export function useOfflineSync() {
 
     function handleVisibility(): void {
         if (document.visibilityState === 'visible' && navigator.onLine) {
+            connectSse()
             void syncNow()
+            void refreshOutboxState()
         }
     }
 
@@ -412,8 +612,9 @@ export function useOfflineSync() {
         window.addEventListener('online', handleOnline)
         window.addEventListener('offline', handleOffline)
         document.addEventListener('visibilitychange', handleVisibility)
+        connectSse()
         timer ??= setInterval(() => {
-            if (navigator.onLine && document.visibilityState === 'visible') {
+            if (navigator.onLine && document.visibilityState === 'visible' && !sseConnected.value) {
                 void syncNow()
             }
         }, 3000)
@@ -423,6 +624,7 @@ export function useOfflineSync() {
         void readMeta('rejections', []).then((value) => {
             rejections.value = value as OfflineRejection[]
         })
+        void refreshOutboxState()
         void syncNow()
     }
 
@@ -431,6 +633,8 @@ export function useOfflineSync() {
             clearInterval(timer)
             timer = null
         }
+        disconnectSse()
+        started.value = false
         window.removeEventListener('online', handleOnline)
         window.removeEventListener('offline', handleOffline)
         document.removeEventListener('visibilitychange', handleVisibility)
@@ -443,15 +647,23 @@ export function useOfflineSync() {
         rejections,
         revision,
         lastSyncedAt,
+        sseConnected,
+        outboxEntries,
+        staleOutbox,
+        lastSyncError,
         start,
         stop,
         syncNow,
+        refreshOutboxState,
+        recoverSnapshot,
         queueTaskCreate,
         queueTaskUpdate,
         queueTaskDelete,
         applySnapshot,
         discardOutboxForLists,
         dismissConflicts,
+        retryConflict,
+        dismissConflict,
         dismissRejections,
     }
 }

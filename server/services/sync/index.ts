@@ -32,12 +32,36 @@ function messageOf(error: unknown): string {
     return candidate.message || candidate.statusMessage || '操作失败'
 }
 
+function cursorExpired(): never {
+    throw createError({
+        statusCode: 410,
+        message: '同步游标已过期，请重新拉取快照',
+        data: { code: 'sync_cursor_expired' },
+    })
+}
+
+async function assertCursorNotExpired(dataSource: DataSource, cursor: number): Promise<void> {
+    if (cursor === 0) {
+        return
+    }
+    const rows: Array<{ minSeq: number | null, maxSeq: number | null }> = await dataSource.query(
+        'SELECT MIN(seq) AS minSeq, MAX(seq) AS maxSeq FROM change_log',
+    )
+    const minSeq = rows[0]?.minSeq === null || rows[0]?.minSeq === undefined ? null : Number(rows[0].minSeq)
+    const maxSeq = rows[0]?.maxSeq === null || rows[0]?.maxSeq === undefined ? null : Number(rows[0].maxSeq)
+    // 日志被清空 / 裁剪，或 cursor 落在未来（数据库重置）：要求全量 snapshot。
+    if (minSeq === null || maxSeq === null || cursor > maxSeq || cursor < minSeq - 1) {
+        cursorExpired()
+    }
+}
+
 export async function pullChanges(
     dataSource: DataSource,
     ownerId: string,
     cursor: number,
     limit: number,
 ): Promise<SyncPullResponse> {
+    await assertCursorNotExpired(dataSource, cursor)
     const rows: Array<{
         seq: number
         entity: SyncChange['entity']
@@ -129,6 +153,11 @@ export async function pushOps(
             const result = cached.result
                 ? JSON.parse(cached.result) as SyncOpResult
                 : { opId: op.opId, status: 'applied' as const }
+            if (result.status === 'conflict' || result.status === 'rejected') {
+                // 非成功结果重放仍返回原状态，避免客户端误当成功而丢弃冲突 / 拒绝记录。
+                results.push({ ...result, opId: op.opId })
+                continue
+            }
             results.push({ ...result, status: 'duplicate' })
             continue
         }

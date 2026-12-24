@@ -1,4 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm'
+import { publishSyncChange } from './events'
 
 export type ChangeEntity = 'list' | 'list_group' | 'task' | 'step' | 'tag' | 'reminder'
 export type ChangeOp = 'create' | 'update' | 'delete' | 'restore'
@@ -70,4 +71,6 @@ export async function logChange(
             input.payload === undefined ? null : JSON.stringify(input.payload),
         ],
     )
+    // 事务提交前也发送信号：客户端稍后 pull 会按数据库当前可见内容过滤，不会泄露未提交数据。
+    publishSyncChange()
 }
