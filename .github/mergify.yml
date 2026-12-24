@@ -1,9 +1,16 @@
 pull_request_rules:
   - name: automatic merge for Dependabot pull requests
     conditions:
-      - check-success=Test
+      - base=master
+      - -draft
+      - label!=duplicate
       - author~=^dependabot(|-preview)\[bot\]$
       - label=dependencies
+      - check-success=Quality (lint / types / docs)
+      - check-success=Unit
+      - check-success=Integration (build / smoke / http)
+      - check-success=E2E smoke (chromium)
+      - check-success=Sharing E2E
     actions:
       merge:
         method: rebase
