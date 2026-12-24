@@ -31,6 +31,16 @@ body {
     font-size: 16px;
     line-height: 1.625;
     -webkit-font-smoothing: antialiased;
+    text-size-adjust: 100%;
+}
+
+@media (width <= 767px) {
+    // iOS 聚焦输入框时字号低于 16px 会触发自动缩放；移动端统一保底 16px。
+    input,
+    textarea,
+    select {
+        font-size: 16px;
+    }
 }
 
 a {
@@ -133,6 +143,7 @@ a {
 .auth-shell {
     display: flex;
     min-height: 100dvh;
+    min-height: var(--app-vv-height, 100dvh);
     align-items: center;
     justify-content: center;
     padding: 24px;

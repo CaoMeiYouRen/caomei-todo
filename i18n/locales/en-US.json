@@ -802,5 +802,38 @@
     "presetSand": "Dunes",
     "presetBerry": "Berry",
     "presetMidnight": "Midnight"
+  },
+  "sync": {
+    "statusAria": "Sync status",
+    "online": "Connected",
+    "syncing": "Syncing…",
+    "offline": "Offline",
+    "live": "Live",
+    "conflictsTitle": "Conflict inbox",
+    "conflictsHint": "The following offline edits were not applied due to version conflicts. Server versions and local copies are kept; retry or discard explicitly.",
+    "localLabel": "Local change: {value}",
+    "serverLabel": "Server version: {value}",
+    "retryLocal": "Retry local",
+    "discardLocal": "Discard local",
+    "outboxTitle": "Pending sync",
+    "outboxHint": "These offline changes have been pending for more than 24 hours. Local copies are kept; retry now.",
+    "outboxRetry": "Retry now",
+    "outboxActionCreate": "Create",
+    "outboxActionUpdate": "Update",
+    "outboxActionDelete": "Delete",
+    "outboxLastError": "Last error: {error}",
+    "staleOutbox": "{count} offline change(s) pending over 24 hours; local changes are kept.",
+    "view": "View",
+    "close": "Close",
+    "noError": "None"
+  },
+  "pwa": {
+    "installTitle": "Install caomei-todo",
+    "installDesc": "Open it like a native app from your desktop or home screen and use it offline.",
+    "install": "Install",
+    "dismiss": "Not now",
+    "updateTitle": "Update available",
+    "updateDesc": "The app has been updated. Reload to use the latest version.",
+    "reload": "Reload now"
   }
 }

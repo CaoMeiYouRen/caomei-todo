@@ -2,6 +2,7 @@
     <NuxtLayout>
         <NuxtPage />
     </NuxtLayout>
+    <PwaPrompts />
 </template>
 
 <script setup lang="ts">

@@ -802,5 +802,38 @@
     "presetSand": "沙丘",
     "presetBerry": "莓果",
     "presetMidnight": "午夜"
+  },
+  "sync": {
+    "statusAria": "同步状态",
+    "online": "已连接",
+    "syncing": "同步中…",
+    "offline": "离线",
+    "live": "实时",
+    "conflictsTitle": "冲突箱",
+    "conflictsHint": "以下离线改动因版本冲突未应用；已保留服务端版本与本地副本，可重试或明确丢弃。",
+    "localLabel": "本地改动：{value}",
+    "serverLabel": "服务端版本：{value}",
+    "retryLocal": "重试本地",
+    "discardLocal": "丢弃本地",
+    "outboxTitle": "待处理同步",
+    "outboxHint": "以下离线改动超过 24 小时仍未同步，本地副本未丢失；可立即重试。",
+    "outboxRetry": "立即重试",
+    "outboxActionCreate": "新增",
+    "outboxActionUpdate": "修改",
+    "outboxActionDelete": "删除",
+    "outboxLastError": "最近错误：{error}",
+    "staleOutbox": "{count} 条离线改动超过 24 小时未同步，本地改动仍保留。",
+    "view": "查看",
+    "close": "关闭",
+    "noError": "暂无"
+  },
+  "pwa": {
+    "installTitle": "安装 caomei-todo",
+    "installDesc": "像原生应用一样从桌面 / 主屏幕打开，离线也能使用。",
+    "install": "安装",
+    "dismiss": "暂不安装",
+    "updateTitle": "发现新版本",
+    "updateDesc": "应用已更新，刷新后使用最新版本。",
+    "reload": "立即刷新"
   }
 }

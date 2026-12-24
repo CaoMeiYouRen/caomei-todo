@@ -25,6 +25,16 @@
             </div>
 
             <div class="sidebar-footer">
+                <div
+                    class="sync-status"
+                    role="status"
+                    :aria-label="t('sync.statusAria')"
+                    :data-sync-state="syncState"
+                    :data-sse="sseConnected ? 'connected' : 'disconnected'"
+                >
+                    <span class="sync-status__dot" aria-hidden="true" />
+                    <span>{{ syncStatusLabel }}</span>
+                </div>
                 <NuxtLink
                     to="/profile"
                     class="sidebar-link"
@@ -92,9 +102,9 @@
                 <button
                     type="button"
                     class="offline-banner__action"
-                    @click="dismissConflicts"
+                    @click="conflictOpen = true"
                 >
-                    {{ t('common.knowIt') }}
+                    {{ t('sync.view') }}
                 </button>
             </div>
             <div
@@ -120,6 +130,22 @@
                     @click="dismissRejections"
                 >
                     {{ t('common.knowIt') }}
+                </button>
+            </div>
+
+            <div
+                v-if="staleOutbox.length"
+                class="offline-banner offline-banner--conflict"
+                role="alert"
+                data-sync-stale-outbox
+            >
+                <span>{{ t('sync.staleOutbox', {count: staleOutbox.length}) }}</span>
+                <button
+                    type="button"
+                    class="offline-banner__action"
+                    @click="outboxOpen = true"
+                >
+                    {{ t('sync.view') }}
                 </button>
             </div>
 
@@ -151,6 +177,16 @@
             <SidebarLists class="drawer-lists" @navigate="drawerOpen = false" />
             <SidebarMainNav section="secondary" @navigate="drawerOpen = false" />
             <div class="drawer-footer">
+                <div
+                    class="sync-status"
+                    role="status"
+                    :aria-label="t('sync.statusAria')"
+                    :data-sync-state="syncState"
+                    :data-sse="sseConnected ? 'connected' : 'disconnected'"
+                >
+                    <span class="sync-status__dot" aria-hidden="true" />
+                    <span>{{ syncStatusLabel }}</span>
+                </div>
                 <NuxtLink
                     to="/profile"
                     class="sidebar-link"
@@ -172,12 +208,94 @@
             </div>
         </CaomeiDrawer>
 
+        <CaomeiDialog
+            :open="conflictOpen"
+            :title="t('sync.conflictsTitle')"
+            size="md"
+            @update:open="conflictOpen = $event"
+        >
+            <p class="sync-dialog__hint">
+                {{ t('sync.conflictsHint') }}
+            </p>
+            <ul class="conflict-list">
+                <li
+                    v-for="item in conflicts"
+                    :key="item.opId"
+                    class="conflict-item"
+                >
+                    <div class="conflict-item__lines">
+                        <p>{{ t('sync.localLabel', {value: describeConflictLocal(item)}) }}</p>
+                        <p>{{ t('sync.serverLabel', {value: describeConflictServer(item)}) }}</p>
+                    </div>
+                    <div class="conflict-item__actions">
+                        <CaomeiButton
+                            size="sm"
+                            variant="primary"
+                            @click="handleRetryConflict(item.opId)"
+                        >
+                            {{ t('sync.retryLocal') }}
+                        </CaomeiButton>
+                        <CaomeiButton
+                            size="sm"
+                            variant="ghost"
+                            @click="handleDismissConflict(item.opId)"
+                        >
+                            {{ t('sync.discardLocal') }}
+                        </CaomeiButton>
+                    </div>
+                </li>
+            </ul>
+            <template #footer>
+                <CaomeiButton variant="ghost" @click="conflictOpen = false">
+                    {{ t('sync.close') }}
+                </CaomeiButton>
+            </template>
+        </CaomeiDialog>
+
+        <CaomeiDialog
+            :open="outboxOpen"
+            :title="t('sync.outboxTitle')"
+            size="md"
+            @update:open="outboxOpen = $event"
+        >
+            <p class="sync-dialog__hint">
+                {{ t('sync.outboxHint') }}
+            </p>
+            <ul class="outbox-list">
+                <li
+                    v-for="entry in staleOutbox"
+                    :key="entry.opId"
+                    class="outbox-item"
+                >
+                    <p class="outbox-item__title">
+                        {{ formatOutboxEntry(entry) }}
+                    </p>
+                    <p class="outbox-item__error">
+                        {{ t('sync.outboxLastError', {error: entry.lastError || t('sync.noError')}) }}
+                    </p>
+                </li>
+            </ul>
+            <template #footer>
+                <CaomeiButton variant="ghost" @click="outboxOpen = false">
+                    {{ t('sync.close') }}
+                </CaomeiButton>
+                <CaomeiButton
+                    variant="primary"
+                    :loading="syncing"
+                    @click="retryOutbox"
+                >
+                    {{ t('sync.outboxRetry') }}
+                </CaomeiButton>
+            </template>
+        </CaomeiDialog>
+
         <BackToTop />
     </div>
 </template>
 
 <script setup lang="ts">
 import { recoverableListIds as collectRecoverableListIds } from '~/lib/offline-rejection'
+import type { OfflineConflict, OutboxEntry } from '~/lib/offline-db'
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
@@ -186,10 +304,15 @@ const { lists, refresh } = useLists()
 const { refresh: refreshSmartCounts } = useSmartListCounts()
 const {
     online,
+    syncing,
+    sseConnected,
     conflicts,
     rejections,
+    staleOutbox,
     revision,
-    dismissConflicts,
+    syncNow,
+    retryConflict,
+    dismissConflict,
     dismissRejections,
     discardOutboxForLists,
     start: startOfflineSync,
@@ -197,6 +320,61 @@ const {
 } = useOfflineSync()
 const { settings: userSettings, refresh: refreshPreferences } = useUserPreferences()
 const drawerOpen = ref(false)
+const conflictOpen = ref(false)
+const outboxOpen = ref(false)
+
+const syncState = computed(() => !online.value ? 'offline' : syncing.value ? 'syncing' : 'online')
+const syncStatusLabel = computed(() => {
+    if (syncState.value === 'offline') {
+        return t('sync.offline')
+    }
+    if (syncState.value === 'syncing') {
+        return t('sync.syncing')
+    }
+    return sseConnected.value ? `${t('sync.online')} · ${t('sync.live')}` : t('sync.online')
+})
+
+function describeConflictLocal(item: OfflineConflict): string {
+    if (item.local && typeof item.local === 'object') {
+        const local = item.local as Record<string, unknown>
+        if (typeof local.title === 'string' && local.title.trim()) {
+            return local.title.trim()
+        }
+        return Object.keys(local).join(', ') || '—'
+    }
+    return '—'
+}
+
+function describeConflictServer(item: OfflineConflict): string {
+    return item.server.title || '—'
+}
+
+function formatOutboxEntry(entry: OutboxEntry): string {
+    const actionKey = entry.action === 'create'
+        ? 'sync.outboxActionCreate'
+        : entry.action === 'delete'
+            ? 'sync.outboxActionDelete'
+            : 'sync.outboxActionUpdate'
+    return `${t(actionKey)} · ${new Date(entry.createdAt).toLocaleString()}`
+}
+
+async function handleRetryConflict(opId: string): Promise<void> {
+    await retryConflict(opId)
+    if (!conflicts.value.length) {
+        conflictOpen.value = false
+    }
+}
+
+async function handleDismissConflict(opId: string): Promise<void> {
+    await dismissConflict(opId)
+    if (!conflicts.value.length) {
+        conflictOpen.value = false
+    }
+}
+
+async function retryOutbox(): Promise<void> {
+    await syncNow()
+}
 
 const recoverableListIds = computed(() => collectRecoverableListIds(
     rejections.value,
@@ -215,8 +393,9 @@ async function returnFromRejectedList(): Promise<void> {
 }
 
 watch(revision, () => {
-    // 拒绝后的快照会移除已不可见的列表，必须强制刷新缓存。
+    // 同步快照 / 增量变更 / 拒绝回滚后强制刷新缓存与智能清单计数。
     void refresh(true)
+    void refreshSmartCounts()
 })
 
 function focusableElements(root: HTMLElement): HTMLElement[] {
@@ -332,6 +511,7 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
 .app-shell {
     display: flex;
     min-height: 100dvh;
+    min-height: var(--app-vv-height, 100dvh);
     flex-direction: row;
     background: var(--caomei-color-bg);
 }
@@ -576,5 +756,95 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     .task-page {
         padding-bottom: calc(80px + var(--caomei-safe-area-bottom));
     }
+}
+
+.sync-status {
+    display: flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: var(--caomei-radius-md);
+    color: var(--caomei-color-text-muted);
+    font-size: 12px;
+}
+
+.sync-status__dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 50%;
+    background: var(--caomei-color-text-muted);
+}
+
+.sync-status[data-sync-state="online"] .sync-status__dot {
+    background: var(--caomei-color-success, #16a34a);
+}
+
+.sync-status[data-sync-state="syncing"] .sync-status__dot {
+    background: var(--caomei-color-primary);
+}
+
+.sync-dialog__hint {
+    margin: 0 0 12px;
+    color: var(--caomei-color-text-muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.conflict-list,
+.outbox-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.conflict-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+}
+
+.conflict-item__lines,
+.outbox-item {
+    min-width: 0;
+    flex: 1 1 220px;
+}
+
+.conflict-item__lines p,
+.outbox-item p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.conflict-item__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.outbox-item {
+    padding: 10px 12px;
+    border: 1px solid var(--caomei-color-border);
+    border-radius: var(--caomei-radius-md);
+}
+
+.outbox-item__title {
+    font-weight: 600;
+}
+
+.outbox-item__error {
+    color: var(--caomei-color-danger);
+    font-size: 12px;
 }
 </style>
