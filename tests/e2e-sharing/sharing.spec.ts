@@ -118,6 +118,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     const assignedPage = await member.newPage()
     await assignedPage.setViewportSize({ width: 1440, height: 900 })
     await assignedPage.goto('/smart/assigned')
+    await waitForHydration(assignedPage)
     await expect(assignedPage.getByText('共享任务')).toBeVisible()
     await assignedPage.screenshot({ path: `${screenshotDir}/assigned-1440-light.png` })
     await assignedPage.setViewportSize({ width: 390, height: 844 })
@@ -127,6 +128,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     const detailPage = await member.newPage()
     await detailPage.setViewportSize({ width: 1440, height: 900 })
     await detailPage.goto(`/lists/${list.id}`)
+    await waitForHydration(detailPage)
     await detailPage.getByText('共享任务').click()
     await expect(detailPage.getByText('指派给')).toBeVisible()
     await expect(detailPage.getByText('已指派').first()).toBeVisible()
@@ -191,6 +193,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
 
     const attachPage = await member.newPage()
     await attachPage.goto(`/tasks/${task.id}`)
+    await waitForHydration(attachPage)
     for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 768], [1440, 900]] as const) {
         await attachPage.setViewportSize({ width, height })
         for (const scheme of ['light', 'dark'] as const) {
@@ -212,6 +215,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     // 真实离线队列：成员离线改任务 → owner 移除成员 → 恢复在线后推送被拒并提示。
     const memberPage = await member.newPage()
     await memberPage.goto(`/lists/${list.id}`)
+    await waitForHydration(memberPage)
     await expect(memberPage.getByText('共享任务')).toBeVisible()
     // 等待首次快照写入 IndexedDB，离线编辑才有本地基线。
     await memberPage.waitForTimeout(3000)
@@ -269,6 +273,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
     const ownerPage = await owner.newPage()
     await ownerPage.setViewportSize({ width: 1440, height: 900 })
     await ownerPage.goto(`/lists/${list.id}`)
+    await waitForHydration(ownerPage)
     await ownerPage.getByRole('button', { name: '共享', exact: true }).first().click()
     await expect(ownerPage.getByRole('dialog').getByRole('heading', { name: '成员' })).toBeVisible()
     await expect(ownerPage.getByRole('heading', { name: '最近活动' })).toBeVisible()
@@ -283,6 +288,7 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
 
     await ownerPage.setViewportSize({ width: 1440, height: 900 })
     await ownerPage.goto('/settings')
+    await waitForHydration(ownerPage)
     await ownerPage.waitForLoadState('networkidle')
     await ownerPage.getByText('简体中文', { exact: true }).click()
     await ownerPage.getByRole('option', { name: 'English' }).click()
@@ -316,8 +322,10 @@ test('共享列表：成员编辑、viewer 只读、非成员隔离与移除后�
         await anonymous.dispose()
     }
     await ownerPage.goto('/smart/important')
+    await waitForHydration(ownerPage)
     await expect(ownerPage).toHaveTitle('Important · caomei-todo')
     await ownerPage.goto('/settings')
+    await waitForHydration(ownerPage)
     await ownerPage.reload()
     await expect(ownerPage.getByText('Data export, import and account.')).toBeVisible()
     await expect(ownerPage.locator('html')).toHaveAttribute('lang', 'en-US')
