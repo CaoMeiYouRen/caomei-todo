@@ -35,6 +35,7 @@
 | [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 | [真实环境 runbook](../guides/real-environment-runbook.md) | B03 / B15 / B17 / B18 / B19 / B25 / B27 的可复跑步骤与判定 |
 | [验收证据模板](../guides/acceptance-evidence-template.md) | 截图 / 日志 / 计数的命名与归档结构 |
+| [边界测试数据生成器](../guides/boundary-fixture.md) | B44 / U1.1 固定 seed 合成 fixture、场景元信息与安全边界 |
 
 ## 3. 规范文件
 
@@ -68,4 +69,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目处于 **M9 导入落地与多端体验收尾**（进行中 2 / 10，2026-12-24 用户授权启动；方案 A：C1-R 主方向 + C2 可并入 + U1 按容量）。M0–M8 已归档（M8 12 / 12），进度见 [当前阶段待办](../plan/todo.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，规划依据见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
+项目处于 **M9 导入落地与多端体验收尾**（进行中 4 / 10，2026-12-24 用户授权启动；方案 A：C1-R 主方向 + C2 可并入 + U1 按容量）。M0–M8 已归档（M8 12 / 12），进度见 [当前阶段待办](../plan/todo.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，规划依据见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。

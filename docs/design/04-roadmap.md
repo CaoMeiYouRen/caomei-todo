@@ -403,7 +403,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 13. M9 导入落地与多端体验收尾
 
-> 状态：进行中（2 / 10，2026-12-24 用户授权启动；方案 A 默认值：C1-R 主方向 + C2 可并入 + U1 按容量；N2 本地 apply CLI、N4 SQLite 单实例、N5 环境类留 Backlog）。当前正文与进度见 [todo.md](../plan/todo.md)，规划依据见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)。
+> 状态：进行中（4 / 10，2026-12-24 用户授权启动；方案 A 默认值：C1-R 主方向 + C2 可并入 + U1 按容量；N2 本地 apply CLI、N4 SQLite 单实例、N5 环境类留 Backlog；M9.1.1–M9.1.2、M9.3.1–M9.3.2 已完成）。当前正文与进度见 [todo.md](../plan/todo.md)，规划依据见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)。
 
 **目标**：把已验收的 Microsoft To Do 一次性只读迁入产物安全、幂等、可回滚地落地到本地应用；在 SQLite 单实例前提下强化双端同步与体验；用不依赖真实数据的边界测试与 UI 小包支撑后续回归。
 

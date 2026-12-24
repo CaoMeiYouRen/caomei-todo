@@ -110,7 +110,7 @@
 ## 9. 本项目当前映射
 
 - M0–M9 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段：`docs/plan/todo.md`（M9 导入落地与多端体验收尾，2026-12-24 用户授权启动；方案 A：C1-R 主方向 + C2 可并入 + U1 按容量，2 / 10）。
+- 当前阶段：`docs/plan/todo.md`（M9 导入落地与多端体验收尾，2026-12-24 用户授权启动；方案 A：C1-R 主方向 + C2 可并入 + U1 按容量，4 / 10）。
 - 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（已按用户 2026-12-24 授权登记为 M9）。
 - 未授权候选：`docs/plan/backlog.md`。
 - 已归档阶段：`docs/plan/todo-archive.md`；M0–M8 正文见 `docs/plan/archive/`。
