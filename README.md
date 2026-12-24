@@ -47,8 +47,7 @@
 阶段进展：
 
 - M8 数据迁入与边界收口（已归档 12 / 12）：C3 前置已闭环（Docker 发布成功、CodeQL / Dependabot open 0、PR #3 已合并、issue #1/#2 已关闭）+ C1 Microsoft To Do 一次性只读迁入（CLI、字段映射、重复规则、幂等 import-map、dry-run、测试与文档；真实账号设备码登录与人工样本核对 2026-12-24 验收通过）。
-- M9 导入落地与多端体验收尾（进行中 4 / 10）：C1-R 本地 apply CLI、备份 / 幂等 / 回滚 / 报告；C2 多端同步与体验；U1 B44 生成器 / UI 小包。
-
+- M9 导入落地与多端体验收尾（进行中 9 / 10）：C1-R 本地 apply CLI、备份 / 幂等 / 回滚 / 报告；C2 多端同步与体验；U1 B44 生成器 / UI 小包。
 > 路线图与验收见 [M0–M9 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
@@ -234,8 +233,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**M9 导入落地与多端体验收尾（进行中 4 / 10）**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)；规划依据见[2026-12-24 草案](docs/plan/drafts/2026-12-24-next-stage-planning.md)。
-- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16）、M8 数据迁入与边界收口（12 / 12），见[待办归档](docs/plan/todo-archive.md)。
+- 当前阶段：**M9 导入落地与多端体验收尾（进行中 9 / 10）**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)；规划依据见[2026-12-24 草案](docs/plan/drafts/2026-12-24-next-stage-planning.md)。- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16）、M8 数据迁入与边界收口（12 / 12），见[待办归档](docs/plan/todo-archive.md)。
 - 当前阶段：M9 导入落地与多端体验收尾（C1-R / C2 / U1，2026-12-24 授权启动），见[路线图 §13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)。
 - 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)；M8 见 [§12](docs/design/04-roadmap.md#12-m8-数据迁入与边界收口)；M9 见 [§13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)。
 - 未授权候选与真机 / 跨机器验证：见[Backlog](docs/plan/backlog.md)。

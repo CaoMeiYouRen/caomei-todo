@@ -1,14 +1,14 @@
 # 当前阶段待办
 
-> 版本：v17.1 │ 日期：2026-12-24
+> 版本：v17.3 │ 日期：2026-12-24
 > 只登记已获授权启动的当前阶段；准入、双轴、粒度与归档规则见 [规划规范](../standards/planning.md)。
 
 ## 当前状态
 
-**M9 导入落地与多端体验收尾：进行中（4 / 10）。** 3 条主线、10 个原子条目，按用户 2026-12-24 授权采用方案 A 默认值登记：C1-R Microsoft To Do 导入落地收尾（主方向，5 条；C1-R.1 拆为预检校验 / 只读 CLI 两条以满足单切片容量）+ C2 多端同步与桌面 / 移动体验强化（可并入，3 条）+ U1 B44 随机边界测试数据生成器与 UI 小包（按容量，2 条）。
+**M9 导入落地与多端体验收尾：进行中（9 / 10）。** 3 条主线、10 个原子条目，按用户 2026-12-24 授权采用方案 A 默认值登记：C1-R Microsoft To Do 导入落地收尾（主方向，5 条；C1-R.1 拆为预检校验 / 只读 CLI 两条以满足单切片容量）+ C2 多端同步与桌面 / 移动体验强化（可并入，3 条）+ U1 B44 随机边界测试数据生成器与 UI 小包（按容量，2 条）。
 
 - 用户授权与裁定（2026-12-24）：N1/N3 确认按方案 A 启动（C1-R 主方向 + C2 可并入 + U1 按容量）；N2 采用**本地 apply CLI**（dry-run → 导入前备份 → import-map 幂等 → 回滚 → 报告；提醒绝对时间去重导入；附件默认只保留引用 / 元数据与 warning，不自动下载内容）；N4 保持 **SQLite 单实例**、不启动 Postgres / MySQL / 原生壳层；N5 环境 / 真机类验收依赖留 [Backlog](../plan/backlog.md)。
-- 进度（2026-12-24）：M9.1.1–M9.1.2（C1-R.1 只读预检）已完成；M9.3.1 B44 随机边界测试数据生成器与 M9.3.2 UI/a11y 小包（B41 设置页主题 hydration 与 B24 AI 验收空队列/驳回弹窗视觉基线；B13 继续留 Backlog）已完成并通过独立 Review Gate（记录 `artifacts/review-gate/2026-12-24-m9-c1r1.md` / 本次 U1 记录，gitignored）；C1-R.2 / C1-R.3 / C1-R.4、C2 与真实演练仍按规划待后续。
+- 进度（2026-12-24）：M9.1.1–M9.1.4（C1-R.1 只读预检 / C1-R.2 本地 apply / C1-R.3 提醒与附件引用）、M9.2.1–M9.2.3（C2 双端同步矩阵、失败恢复与诊断、PWA / 移动体验收口）与 M9.3.1–M9.3.2（B44 边界生成器、B41/B24 UI 小包；B13 留 Backlog）已完成并通过独立 Review Gate（记录 `artifacts/review-gate/`，gitignored）；剩余 C1-R.4（M9.1.5）真实样本演练需用户本机参与，按规划待后续。
 - M8 已于 2026-12-24 验收归档（12 / 12），验收见 [M8 验收](../audits/2026-12-24-m8-acceptance.md)，正文见 [M8 归档](./archive/todo-archive-phases-m8.md)；本阶段不改写 M8 归档。
 - 隐私 / 数据安全红线：真实 Microsoft To Do 导出 / 样本 / 任务 / 邮件内容仅允许存在用户本机 `migration/`（gitignored）；access token / refresh token 仅进程内存、永不落盘；仓库 / CI / 测试 / 日志 / 会话与 AI 不读取、不打印、不提交真实内容与 token，仅用户显式确认的本机 C1-R.4 apply 可读取本机导入包；本轮实现与测试仅用合成 / 脱敏 fixture。
 - 范围边界：不启动 C4–C7；不把 Graph 加入运行时依赖；不做运行时 delta / 双向同步 / 应用内 OAuth 按钮；不默认下载附件；不自动写生产库 / 不自动删除既有数据；不自动发布 / 发包。
@@ -39,8 +39,8 @@
 
 | 大条目 | 小条目 | 状态 | 提交 | 审计 | 容量 |
 | --- | --- | --- | --- | --- | --- |
-| M9.1 Microsoft To Do 导入落地收尾 | 2 / 5 | 进行中 | M9.1.1–M9.1.2 | Review Gate Pass | 计划 5 → 2 |
-| M9.2 多端同步与桌面 / 移动体验强化 | 0 / 3 | 未开始 | — | — | 计划 8 → 0 |
+| M9.1 Microsoft To Do 导入落地收尾 | 4 / 5 | 进行中 | M9.1.1–M9.1.4 | Review Gate Pass | 计划 5 → 4 |
+| M9.2 多端同步与桌面 / 移动体验强化 | 3 / 3 | 已完成 | M9.2.1–M9.2.3 | Review Gate Pass / UI 审计 | 计划 8 → 3 |
 | M9.3 随机边界测试数据生成器与 UI 小包 | 2 / 2 | 已完成 | M9.3.1–M9.3.2 | Review Gate Pass / UI 审计 | 计划 2 → 2 |
 
 ## 4. 主线与原子条目
@@ -65,8 +65,8 @@
 - **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：在共享模块实现导入包 schema / ID / 引用 / import-map（版本 / source / 账号 / 映射 / 指纹）/ 提醒 / 警告的 fail-closed 校验，以及基于现有 DB 状态的 create / update / unchanged / skip / warning 计划生成与格式化；不接触数据库 / 文件系统写入。
 - **验收标准**：
-  1. 非法导入包、重复 ID、断引用、非空 groups、损坏 / 版本 / source / 账号 / 重复映射 / 指纹缺失的 import-map、非法 / 重复提醒与警告全部拒绝；
-  2. 计划覆盖 lists / tasks / steps / tags 的 create / update / unchanged、skip（提醒 / 附件引用）与 warning 统计；步骤归属冲突拒绝；
+  1. 非法导入包、重复 ID、断引用、非空 groups、损坏 / 版本 / source / 账号 / 重复映射 / 指纹缺失的 import-map、非法 / 重复提醒与警告全部拒绝（提醒逐项 warning 跳过与计划纳入提醒的语义由 M9.1.4 承接并取代本条最初口径）；
+  2. 计划覆盖 lists / tasks / steps / tags 的 create / update / unchanged、skip（无效 / 重复提醒、附件引用）与 warning 统计；步骤归属冲突拒绝；
   3. 计划输出只含计数 / 统计，不含任务标题 / 备注；合成 fixture 单测通过；质量门与独立 Review Gate Pass。
 - **交付物**：`shared/migration/microsoft-todo-apply.ts` 与 `tests/unit/migration/microsoft-todo-apply.spec.ts`。
 - **依赖**：`exportPackageSchema`、`normalizeImportMap`；不依赖数据库 / 网络 / token。
@@ -76,7 +76,7 @@
 - **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：提供本地 CLI 入口与现有 JSON 导入 schema / 服务层复用；实现 `--dry-run` 可解释计划且不改库 / 不写数据文件；导入前数据库备份与完整性预检；拒绝损坏 / 来源不符 / 版本不匹配 import-map；不自动写生产库。
 - **验收标准**：
-  1. 缺失 / 非法参数给出 usage 并失败；不新增服务端 upload / Graph 路由；`--apply` 明确拒绝直到后续写入切片；
+  1. 缺失 / 非法参数给出 usage 并失败；不新增服务端 upload / Graph 路由；`--apply` 在 C1-R.1 明确拒绝，后续由 M9.1.3 接通显式写入；
   2. `--dry-run` 不改源数据库（文件哈希 / mtime / WAL / SHM / journal 不变）且不创建备份 / 数据文件；输出计划覆盖 create / update / unchanged / skip / warning 摘要；
   3. 损坏 / 版本 / source / 账号 / 映射关系不匹配 import-map 与非法导入包被拒绝（fail-closed）；显式缺失 reminders / warnings 失败，默认缺失可跳过；
   4. 数据库完整性预检（integrity_check、必要表 / 用户存在）通过；备份目标校验（非源库、非 WAL/SHM/journal、已存在 / sidecar 拒绝）与父目录可写通过；输出只含计数 / 警告，不打印任务内容；
@@ -86,6 +86,7 @@
 
 #### M9.1.3 幂等导入执行、回滚与报告（C1-R.2）
 
+- **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：把 lists / tasks / steps / tags 与 import-map 稳定 ID / 指纹接通；重复运行不重复创建、源变更只更新、源任务消失默认不自动删；事务 / 失败回滚或备份恢复；输出报告与本地元信息。
 - **验收标准**：
   1. 同一导入包重复执行 create 0 / unchanged N；源变更只 update；源任务消失默认不删，`--prune` 仅显式二次确认；
@@ -93,10 +94,11 @@
   3. 报告含计数 / 警告 / 跳过 / 失败原因，不打印任务内容；只允许本机 `migration/` 输入与显式 `--apply` 写入，不自动写生产库；
   4. 合成 / 脱敏 fixture 单测覆盖幂等、update、失败回滚、备份恢复、`--prune` 确认；质量门与独立 Review Gate Pass。
 - **交付物**：幂等 apply / 回滚 / 报告实现与测试、备份与恢复接线。
-- **依赖**：M9.1.1；现有服务层 / 数据库事务；`security-guardian` 审查。
+- **依赖**：M9.1.1 / M9.1.2；现有服务层 / 数据库事务；`security-guardian` 审查。
 
 #### M9.1.4 提醒 / 重复语义 / 附件引用收尾（C1-R.3）
 
+- **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：把 `normalized/reminders.json` 的绝对时间提醒按同时间点去重规则写入（或明确只保留本地映射并在报告中解释），复用 `isSameReminderSlot`；复核重复规则 / 提醒映射与 M8.2.7 样本基线一致；附件默认不下载内容，只保留引用 / 元数据与 `attachments_deferred` warning。
 - **验收标准**：
   1. 绝对时间提醒按同时间点去重，非法 / 缺失字段写 warning 不猜测；映射改动有 M8.2.7 语义回归；
@@ -128,6 +130,7 @@
 
 #### M9.2.1 双端同步验收矩阵（C2.1）
 
+- **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：桌面 Chromium + 移动视口双客户端验证新建 / 修改 / 完成 / 删除 / 批量 / 拖拽后的 `<3 秒` 可见、离线写入恢复 30 秒内同步、重复提交幂等。
 - **验收标准**：NFR-02 / NFR-05 场景有可复跑 Playwright 用例；重复提交幂等；合成数据不依赖真实账号内容。
 - **交付物**：双端同步 / 离线 E2E 与缺陷修复。
@@ -135,6 +138,7 @@
 
 #### M9.2.2 失败恢复与诊断（C2.2）
 
+- **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：覆盖 SSE 断线重连 / 可见性切换、`change_log` cursor `410` → snapshot 全量重拉、outbox 24 小时失败面板、冲突箱提示且不丢本地改动、同步状态可见与结构化日志。
 - **验收标准**：上述场景可构造并通过 E2E / 集成；不静默丢改动；错误提示与日志脱敏。
 - **交付物**：恢复 / 冲突 / 诊断修复与测试。
@@ -142,6 +146,7 @@
 
 #### M9.2.3 PWA 与移动体验收口（C2.3）
 
+- **状态**：已完成（2026-12-24 Review Gate Pass）。
 - **目标**：安装 / 更新提示、standalone / 安全区 / `100dvh` / 软键盘、触摸目标与滚动、桌面 / 移动关键布局回归与性能测量。
 - **验收标准**：关键视口无横向溢出；移动壳与基线不回归；性能基线不倒退；不无依据引入 VirtualList。
 - **交付物**：PWA / 移动修复、回归与性能测量记录。
