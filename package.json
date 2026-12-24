@@ -46,7 +46,8 @@
     "api:errors:check": "node --experimental-strip-types scripts/check-api-errors.mjs",
     "plan:check": "node scripts/check-plan-progress.mjs",
     "test:e2e:smoke": "playwright test tests/e2e/login.spec.ts tests/e2e/lists.spec.ts tests/e2e/tasks.spec.ts --config playwright.e2e.config.ts --project=chromium",
-    "migrate:mstodo:apply": "tsx scripts/apply-mstodo-import.ts"
+    "migrate:mstodo:apply": "tsx scripts/apply-mstodo-import.ts",
+    "fixtures:boundary": "tsx scripts/generate-boundary-fixture.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
