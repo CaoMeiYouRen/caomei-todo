@@ -1,6 +1,6 @@
 # Microsoft To Do 一次性只读迁入指南
 
-> 版本：v0.4 │ 日期：2026-12-24 │ 对应阶段：M8 数据迁入与边界收口（已归档 12 / 12）
+> 版本：v0.5 │ 日期：2026-12-24 │ 对应阶段：M9 导入落地与多端体验收尾（C1-R；M8 已归档 12 / 12）
 > 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 归档 §4 M8.2](../plan/archive/todo-archive-phases-m8.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 ## 1. 当前范围与边界
@@ -17,7 +17,7 @@
 **尚未完成**：
 
 - 真实个人账号设备码授权与首次真实导出已于 2026-12-23 完成（仅记录计数：清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；人工样本核对已完成（样本数 ≥10，不限于 10 条），用户 2026-12-24 裁定 M8.2.7 验收通过，M8 已验收归档（12 / 12）。
-- 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）；导入落地 / import-map 接通 / 附件引用收尾见 [下一阶段规划草案](../plan/drafts/2026-12-24-next-stage-planning.md) 与 Backlog B45，未在本阶段实现。
+- 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）；导入落地由 M9 C1-R 承接：C1-R.1 预检 / dry-run CLI 已提供（见 §4.3），实际 apply / 幂等 / 回滚归 C1-R.2，提醒 / 附件引用收尾归 C1-R.3，真实本机演练归 C1-R.4（用户参与门控）。
 
 **不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用；设备码流程不申请 `offline_access`，不保存 refresh token。
 
@@ -86,7 +86,7 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 - `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），并拒绝跨源 `@odata.nextLink`；不下载附件内容。
 - `--dry-run` 只输出 raw / normalized 计数与 create / update / unchanged 计划，不创建 `--out`、不修改 `import-map.json`。
 - 重复运行会复用 `import-map.json` 中的实体 ID：未变化显示 unchanged、源变化显示 update、不会重复创建；损坏的 map 会拒绝读取而非静默重建。
-- CLI 不把 `normalized/import.json` 直接写入数据库；后续导入可由现有 JSON 导入流程或下一阶段 C1-R 导入落地（Backlog B45 / [下一阶段规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)）接入。
+- CLI 不把 `normalized/import.json` 直接写入数据库；M9 C1-R 已承接导入落地（见 [M9 待办](../plan/todo.md) 与 §4.3 预检 CLI），当前只读预检已完成，实际 apply / 提醒 / 附件收尾按 M9 切片推进。
 - 设备码登录失败或超时不会写出 access token；重新运行命令即可获取新的一次性代码。
 
 ### 4.1 进度输出
@@ -115,6 +115,26 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 - 失败时输出：失败阶段、错误类型、是否可重试 / 已重试次数、已获取进度、下一步提示，并说明本次未提交不完整数据、已有输出目录保持不变。
 - **重试与重置**：同进程内自动重试复用内存中的 access token，不需要重新设备码授权。若进程最终失败退出，access token 随进程销毁（从不落盘）；重跑命令需要重新完成一次设备码授权，**无需清理任何本地 token 文件**（因为不存在）。本工具不支持断点续传 / checkpoint，重跑会从头拉取；`import-map.json` 的幂等键仅在成功写出的输出中复用。
 - **失败不覆盖旧输出**：raw / normalized / warnings / manifest / import-map 先写入同级临时暂存目录，全部成功后按条目原子替换；提交阶段任一步失败会回滚，回滚本身失败时会保留旧输出备份并提示路径；已有 `migration/mstodo` 内容保持不变（`--raw` 模式不会破坏已有 `raw/`）。自定义 `--import-map` 不能与 `raw/`、`normalized/`、`warnings.json`、`manifest.json` 重名或位于其目录内。
+
+### 4.3 本地导入预检（M9 C1-R.1）
+
+M9 C1-R.1 新增本地预检 CLI（不新增服务端 upload / Graph 路由；复用现有 JSON 导入 schema 与本地 SQLite 预检）：
+
+```bash
+pnpm migrate:mstodo:apply \
+  --package migration/mstodo/normalized/import.json \
+  --owner '<用户 ID 或邮箱>' \
+  --database sqlite://./data/caomei-todo.sqlite \
+  --backup backups/mstodo-import-$(date +%Y%m%d-%H%M%S).sqlite \
+  --dry-run
+```
+
+- 默认路径：`--import-map` 缺省为输出目录的 `import-map.json`；`--reminders` 缺省为 `normalized/reminders.json`；`--warnings` 缺省为 `warnings.json`；`--database` 缺省读 `DATABASE_URL` 或 `sqlite://./data/caomei-todo.sqlite`。
+- `--dry-run` 只读预检：输出 `清单 / 任务 / 步骤 / 标签` 的 **create / update / unchanged** 计划、`跳过`（提醒 / 附件引用）与 `警告` 统计；**不修改数据库、不创建备份 / 数据文件、不访问网络**；日志不打印任务标题 / 备注。
+- 预检：校验导入包 schema / 唯一 ID / 引用 / import-map（损坏、版本 / source / 账号不一致或与导入包不匹配直接拒绝）/ reminders / warnings；检查 SQLite `integrity_check` 与必要表、`--owner` 用户存在、备份目标不覆盖源库 / WAL / SHM / 已有备份集且父目录可写。
+- 设计边界：只接受用户显式传入的本机导出包；真实导出 / 样本 / token 不进仓库、日志、CI 或会话；当前 C1-R.1 不执行 `--apply`（`--apply` 会明确拒绝，C1-R.2 接入实际写入 / 幂等 / 回滚 / 报告）；导入包 `groups` 暂不支持并 fail-closed 拒绝；提醒不写入数据库（仅计数 / 校验），附件只保留 warning。
+- 推荐先跑 `--dry-run` 复核计划与备份路径，再等待 C1-R.2 完成实际 apply；C1-R.4 真实演练由用户本机参与并先备份。
+- 合成 fixture 测试：`pnpm exec vitest run tests/unit/migration/microsoft-todo-apply.spec.ts tests/unit/scripts/apply-mstodo-import.spec.ts`（不读取真实数据 / token）。
 
 ## 5. 字段映射摘要
 
