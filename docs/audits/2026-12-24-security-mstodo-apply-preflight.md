@@ -3,6 +3,7 @@
 > 日期：2026-12-24 │ 范围：本地只读导入预检 CLI、导入包 / import-map 校验、预检计划、SQLite 只读访问与备份 / 完整性预检、隐私日志边界
 > 审计依据：[审计规范 §3](../standards/audit.md)；项目覆盖见 [.ai/overrides/skills/security-guardian.md](../../.ai/overrides/skills/security-guardian.md)。
 > 说明：本轮只交付 M9 C1-R.1 **只读预检 / dry-run**（拆为 M9.1.1 共享校验/计划与 M9.1.2 只读 DB 预检/CLI 两个原子条目），不执行真实用户数据 apply，不读取 `migration/` 真实导出、样本或 token；测试全部使用合成 fixture。
+> 后续状态（2026-12-24）：C1-R.2 / C1-R.3 已接入显式 `--apply`、备份 / 事务回滚、`--prune` 二次确认、提醒去重写入与附件引用 warning，写入边界安全摘要见 [2026-12-24-security-mstodo-apply-write.md](./2026-12-24-security-mstodo-apply-write.md)；本摘要保留为 C1-R.1 只读预检切片的历史审计记录（其中 `--apply` 拒绝与提醒拒绝为当时切片行为）。
 
 ## 1. 结论
 

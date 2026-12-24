@@ -1,4 +1,5 @@
 import { exportPackageSchema, type ExportPackage } from '../validation/export'
+import { isSameReminderSlot } from '../../lib/reminder-slot'
 import {
     normalizeImportMap,
     type MicrosoftTodoImportMap,
@@ -23,11 +24,23 @@ export interface ApplyWarningCounts {
     info: number
 }
 
+export interface ExistingReminderState {
+    id: string
+    taskId: string
+    anchor: string
+    offsetSeconds: number | null
+    absoluteAt: string | null
+    channels: string
+    escalateAfterSeconds: number
+    enabled: boolean
+}
+
 export interface MicrosoftTodoApplyPlan {
     lists: ApplyActionCount
     tasks: ApplyActionCount
     steps: ApplyActionCount
     tags: ApplyActionCount
+    reminders: ApplyActionCount
     skip: ApplySkipCounts
     warnings: ApplyWarningCounts
 }
@@ -80,6 +93,7 @@ export interface ExistingApplyState {
     tasks: Record<string, ExistingTaskState>
     steps: Record<string, ExistingStepState>
     tags: Record<string, ExistingTagState>
+    reminders: ExistingReminderState[]
 }
 
 export interface ParsedApplyInput {
@@ -160,53 +174,79 @@ function assertFingerprints(
     }
 }
 
-function parseReminders(value: unknown, taskIds: Set<string>): MicrosoftTodoReminder[] {
+function validateReminder(
+    item: unknown,
+    index: number,
+    taskIds: Set<string>,
+): string | null {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        return `第 ${index + 1} 项无效`
+    }
+    const reminder = item as Record<string, unknown>
+    if (reminder.anchor !== 'absolute') {
+        return `第 ${index + 1} 项 anchor 必须为 absolute`
+    }
+    if (typeof reminder.taskId !== 'string' || !reminder.taskId) {
+        return `第 ${index + 1} 项缺少 taskId`
+    }
+    if (!taskIds.has(reminder.taskId)) {
+        return `第 ${index + 1} 项引用了导入包中不存在的任务`
+    }
+    if (typeof reminder.absoluteAt !== 'string'
+        || Number.isNaN(Date.parse(reminder.absoluteAt))
+        || new Date(reminder.absoluteAt).toISOString() !== reminder.absoluteAt) {
+        return `第 ${index + 1} 项 absoluteAt 需要是 ISO UTC 时间`
+    }
+    if (!Array.isArray(reminder.channels) || reminder.channels.length !== 1 || reminder.channels[0] !== 'webpush') {
+        return `第 ${index + 1} 项 channels 当前只支持 ['webpush']`
+    }
+    if (typeof reminder.sourceListId !== 'string' || !reminder.sourceListId.trim()
+        || typeof reminder.sourceTaskId !== 'string' || !reminder.sourceTaskId.trim()) {
+        return `第 ${index + 1} 项缺少源键`
+    }
+    if (!Number.isInteger(reminder.escalateAfterSeconds) || (reminder.escalateAfterSeconds as number) < 0
+        || (reminder.escalateAfterSeconds as number) > 86_400 || typeof reminder.enabled !== 'boolean') {
+        return `第 ${index + 1} 项字段无效`
+    }
+    return null
+}
+
+/**
+ * 提醒逐项校验：非法 / 缺字段只记录 warning 并跳过（不猜测、不写库）；
+ * 同一任务同一时间点按 isSameReminderSlot 去重。
+ */
+function parseReminders(value: unknown, taskIds: Set<string>, warnings: MigrationWarning[]): MicrosoftTodoReminder[] {
     if (value === undefined || value === null) {
         return []
     }
     if (!Array.isArray(value)) {
         throw new Error('reminders.json 需要是数组')
     }
-    return value.map((item, index) => {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
-            throw new Error(`reminders.json 第 ${index + 1} 项无效`)
+    const reminders: MicrosoftTodoReminder[] = []
+    value.forEach((item, index) => {
+        const issue = validateReminder(item, index, taskIds)
+        if (issue) {
+            warnings.push({
+                code: 'reminder_invalid',
+                severity: 'warning',
+                source: `reminders[${index + 1}]`,
+                message: `提醒${issue}，已跳过`,
+            })
+            return
         }
-        const reminder = item as Record<string, unknown>
-        if (reminder.anchor !== 'absolute') {
-            throw new Error(`reminders.json 第 ${index + 1} 项 anchor 必须为 absolute`)
+        const reminder = item as unknown as MicrosoftTodoReminder
+        if (reminders.some((existing) => existing.taskId === reminder.taskId && isSameReminderSlot(existing, reminder))) {
+            warnings.push({
+                code: 'reminder_duplicate',
+                severity: 'warning',
+                source: `reminders[${index + 1}]`,
+                message: '同一任务同一时间点的重复提醒，已跳过',
+            })
+            return
         }
-        if (typeof reminder.taskId !== 'string' || !reminder.taskId) {
-            throw new Error(`reminders.json 第 ${index + 1} 项缺少 taskId`)
-        }
-        if (!taskIds.has(reminder.taskId)) {
-            throw new Error(`reminders.json 第 ${index + 1} 项引用了导入包中不存在的任务`)
-        }
-        if (typeof reminder.absoluteAt !== 'string' || Number.isNaN(Date.parse(reminder.absoluteAt))
-            || new Date(reminder.absoluteAt).toISOString() !== reminder.absoluteAt) {
-            throw new Error(`reminders.json 第 ${index + 1} 项 absoluteAt 需要是 ISO UTC 时间`)
-        }
-        if (!Array.isArray(reminder.channels) || reminder.channels.length !== 1 || reminder.channels[0] !== 'webpush') {
-            throw new Error(`reminders.json 第 ${index + 1} 项 channels 当前只支持 ['webpush']`)
-        }
-        if (typeof reminder.sourceListId !== 'string' || typeof reminder.sourceTaskId !== 'string') {
-            throw new Error(`reminders.json 第 ${index + 1} 项缺少源键`)
-        }
-        if (!Number.isInteger(reminder.escalateAfterSeconds) || (reminder.escalateAfterSeconds as number) < 0 || typeof reminder.enabled !== 'boolean') {
-            throw new Error(`reminders.json 第 ${index + 1} 项字段无效`)
-        }
-        return reminder as unknown as MicrosoftTodoReminder
+        reminders.push(reminder)
     })
-}
-
-function assertUniqueReminderSlots(reminders: MicrosoftTodoReminder[]): void {
-    const seen = new Set<string>()
-    for (const reminder of reminders) {
-        const key = `${reminder.taskId}:${reminder.absoluteAt}`
-        if (seen.has(key)) {
-            throw new Error('reminders.json 包含同一任务同一时间点的重复提醒')
-        }
-        seen.add(key)
-    }
+    return reminders
 }
 
 function parseWarnings(value: unknown): MigrationWarning[] {
@@ -226,6 +266,9 @@ function parseWarnings(value: unknown): MigrationWarning[] {
             || typeof warning.source !== 'string'
             || typeof warning.message !== 'string') {
             throw new Error(`warnings.json 第 ${index + 1} 项字段无效`)
+        }
+        if (warning.code === 'reminder_invalid' || warning.code === 'reminder_duplicate') {
+            throw new Error(`warnings.json 第 ${index + 1} 项使用了保留 code：${warning.code}`)
         }
         return {
             code: warning.code,
@@ -305,9 +348,8 @@ export function parseMicrosoftTodoApplyInput(input: {
     assertFingerprints(map.tasks, new Set(taskIds), 'task', map.fingerprints, '任务')
     assertFingerprints(map.steps, new Set(stepIds), 'step', map.fingerprints, '步骤')
 
-    const reminders = parseReminders(input.remindersValue, new Set(taskIds))
-    assertUniqueReminderSlots(reminders)
     const warnings = parseWarnings(input.warningsValue)
+    const reminders = parseReminders(input.remindersValue, new Set(taskIds), warnings)
     return {
         packageValue,
         importMap: map,
@@ -315,6 +357,61 @@ export function parseMicrosoftTodoApplyInput(input: {
         warnings,
         account: input.account ?? map.account ?? 'me',
     }
+}
+
+export function isSameExistingTag(current: ExistingTagState | undefined, tag: ExportPackage['tags'][number]): boolean {
+    return Boolean(current && current.name === tag.name && sameNullable(current.color, tag.color))
+}
+
+export function isSameExistingList(current: ExistingListState | undefined, list: ExportPackage['lists'][number]): boolean {
+    return Boolean(current
+        && current.name === list.name
+        && sameNullable(current.color, list.color)
+        && sameNullable(current.icon, list.icon)
+        && sameNullable(current.groupId, list.groupId)
+        && current.sortOrder === list.sortOrder
+        && current.sortMode === list.sortMode)
+}
+
+export function isSameExistingTask(current: ExistingTaskState | undefined, task: ExportPackage['tasks'][number]): boolean {
+    return Boolean(current
+        && current.listId === task.listId
+        && current.title === task.title
+        && sameNullable(current.notes, task.notes)
+        && current.status === task.status
+        && current.importance === task.importance
+        && sameNullable(current.dueAt, task.dueAt)
+        && sameNullable(current.dueTz, task.dueTz)
+        && sameNullable(current.scheduledStart, task.scheduledStart)
+        && sameNullable(current.scheduledEnd, task.scheduledEnd)
+        && sameNullable(current.myDayOn, task.myDayOn)
+        && sameNullable(current.rrule, task.rrule)
+        && sameNullable(current.rruleDtstart, task.rruleDtstart)
+        && sameNullable(current.tz, task.tz)
+        && sameNullable(current.nextOccurrenceAt, task.nextOccurrenceAt)
+        && current.sortOrder === task.sortOrder
+        && sameNullable(current.completedAt, task.completedAt)
+        && sameNullable(current.assigneeType, task.assigneeType)
+        && sameNullable(current.assigneeId, task.assigneeId)
+        && sameStringArray(current.tagIds, task.tags.map((tag) => tag.id)))
+}
+
+export function isSameExistingStep(current: ExistingStepState | undefined, step: ExportPackage['tasks'][number]['steps'][number]): boolean {
+    return Boolean(current
+        && current.title === step.title
+        && current.done === step.done
+        && current.sortOrder === step.sortOrder)
+}
+
+export function isSameReminderTaskTime(
+    existing: ExistingReminderState,
+    reminder: MicrosoftTodoReminder,
+): boolean {
+    return existing.taskId === reminder.taskId && isSameReminderSlot({
+        anchor: existing.anchor as 'absolute' | 'due' | 'scheduled_start',
+        offsetSeconds: existing.offsetSeconds,
+        absoluteAt: existing.absoluteAt,
+    }, reminder)
 }
 
 function countAction(existing: boolean, same: boolean): keyof ApplyActionCount {
@@ -330,7 +427,7 @@ function increment(counts: ApplyActionCount, action: keyof ApplyActionCount): vo
 
 /**
  * 以当前数据库中的已存在实体对比导入包，生成可解释的 create / update / unchanged 计划；
- * 未接入的提醒与附件分别计入 skip，不伪装为已导入。
+ * 无效 / 重复提醒与未下载附件分别计入 skip 与 warning，不伪装为已导入。
  */
 export function buildMicrosoftTodoApplyPlan(
     packageValue: ExportPackage,
@@ -343,8 +440,9 @@ export function buildMicrosoftTodoApplyPlan(
         tasks: { create: 0, update: 0, unchanged: 0 },
         steps: { create: 0, update: 0, unchanged: 0 },
         tags: { create: 0, update: 0, unchanged: 0 },
+        reminders: { create: 0, update: 0, unchanged: 0 },
         skip: {
-            reminders: reminders.length,
+            reminders: warnings.filter((warning) => warning.code === 'reminder_invalid' || warning.code === 'reminder_duplicate').length,
             attachments: warnings.filter((warning) => warning.code === 'attachments_deferred').length,
         },
         warnings: {
@@ -354,58 +452,31 @@ export function buildMicrosoftTodoApplyPlan(
         },
     }
 
+    for (const reminder of reminders) {
+        const current = existing.reminders.find((row) => isSameReminderTaskTime(row, reminder))
+        increment(plan.reminders, current ? 'unchanged' : 'create')
+    }
+
     for (const tag of packageValue.tags) {
         const current = existing.tags[tag.id]
-        const same = Boolean(current && current.name === tag.name && sameNullable(current.color, tag.color))
-        increment(plan.tags, countAction(Boolean(current), same))
+        increment(plan.tags, countAction(Boolean(current), isSameExistingTag(current, tag)))
     }
 
     for (const list of packageValue.lists) {
         const current = existing.lists[list.id]
-        const same = Boolean(current
-            && current.name === list.name
-            && sameNullable(current.color, list.color)
-            && sameNullable(current.icon, list.icon)
-            && sameNullable(current.groupId, list.groupId)
-            && current.sortOrder === list.sortOrder
-            && current.sortMode === list.sortMode)
-        increment(plan.lists, countAction(Boolean(current), same))
+        increment(plan.lists, countAction(Boolean(current), isSameExistingList(current, list)))
     }
 
     for (const task of packageValue.tasks) {
         const current = existing.tasks[task.id]
-        const same = Boolean(current
-            && current.listId === task.listId
-            && current.title === task.title
-            && sameNullable(current.notes, task.notes)
-            && current.status === task.status
-            && current.importance === task.importance
-            && sameNullable(current.dueAt, task.dueAt)
-            && sameNullable(current.dueTz, task.dueTz)
-            && sameNullable(current.scheduledStart, task.scheduledStart)
-            && sameNullable(current.scheduledEnd, task.scheduledEnd)
-            && sameNullable(current.myDayOn, task.myDayOn)
-            && sameNullable(current.rrule, task.rrule)
-            && sameNullable(current.rruleDtstart, task.rruleDtstart)
-            && sameNullable(current.tz, task.tz)
-            && sameNullable(current.nextOccurrenceAt, task.nextOccurrenceAt)
-            && current.sortOrder === task.sortOrder
-            && sameNullable(current.completedAt, task.completedAt)
-            && sameNullable(current.assigneeType, task.assigneeType)
-            && sameNullable(current.assigneeId, task.assigneeId)
-            && sameStringArray(current.tagIds, task.tags.map((tag) => tag.id)))
-        increment(plan.tasks, countAction(Boolean(current), same))
+        increment(plan.tasks, countAction(Boolean(current), isSameExistingTask(current, task)))
 
         for (const step of task.steps) {
             const currentStep = existing.steps[step.id]
             if (currentStep && currentStep.taskId !== task.id) {
                 throw new Error(`步骤 ${step.id} 的现有归属与导入包不一致`)
             }
-            const sameStep = Boolean(currentStep
-                && currentStep.title === step.title
-                && currentStep.done === step.done
-                && currentStep.sortOrder === step.sortOrder)
-            increment(plan.steps, countAction(Boolean(currentStep), sameStep))
+            increment(plan.steps, countAction(Boolean(currentStep), isSameExistingStep(currentStep, step)))
         }
     }
 
@@ -420,7 +491,8 @@ export function formatMicrosoftTodoApplyPlan(plan: MicrosoftTodoApplyPlan): stri
         formatCounts('任务', plan.tasks),
         formatCounts('步骤', plan.steps),
         formatCounts('标签', plan.tags),
-        `跳过：提醒 ${plan.skip.reminders} / 附件引用 ${plan.skip.attachments}（仅保留 warning，不下载内容；提醒写入将在后续切片接入）`,
+        formatCounts('提醒', plan.reminders),
+        `跳过：无效提醒 ${plan.skip.reminders} / 附件引用 ${plan.skip.attachments}（仅保留 warning，不下载内容）`,
         `警告：共 ${plan.warnings.total} 条（warning ${plan.warnings.warning} / info ${plan.warnings.info}）`,
     ]
 }

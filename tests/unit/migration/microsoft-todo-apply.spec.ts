@@ -5,7 +5,7 @@ import {
     parseMicrosoftTodoApplyInput,
     type ExistingApplyState,
 } from '../../../shared/migration/microsoft-todo-apply'
-import { convertMicrosoftTodo, type MicrosoftTodoRawBundle } from '../../../shared/migration/microsoft-todo'
+import { convertMicrosoftTodo, type MicrosoftTodoRawBundle, type MicrosoftTodoReminder } from '../../../shared/migration/microsoft-todo'
 import type { ExportPackage } from '../../../shared/validation/export'
 
 function syntheticRaw(): MicrosoftTodoRawBundle {
@@ -54,8 +54,18 @@ function convertedFixture() {
     })
 }
 
-function existingFromPackage(pkg: ExportPackage): ExistingApplyState {
+function existingFromPackage(pkg: ExportPackage, reminders: MicrosoftTodoReminder[] = []): ExistingApplyState {
     return {
+        reminders: reminders.map((reminder, index) => ({
+            id: `reminder-${index + 1}`,
+            taskId: reminder.taskId,
+            anchor: reminder.anchor,
+            offsetSeconds: null,
+            absoluteAt: reminder.absoluteAt,
+            channels: JSON.stringify(reminder.channels),
+            escalateAfterSeconds: reminder.escalateAfterSeconds,
+            enabled: reminder.enabled,
+        })),
         lists: Object.fromEntries(pkg.lists.map((list) => [list.id, {
             name: list.name,
             color: list.color,
@@ -96,7 +106,7 @@ function existingFromPackage(pkg: ExportPackage): ExistingApplyState {
 }
 
 function existingEmpty(): ExistingApplyState {
-    return { lists: {}, tasks: {}, steps: {}, tags: {} }
+    return { lists: {}, tasks: {}, steps: {}, tags: {}, reminders: [] }
 }
 
 function parseFixture() {
@@ -183,26 +193,6 @@ describe('Microsoft To Do 导入预检与计划', () => {
 
         expect(() => parseMicrosoftTodoApplyInput({
             packageValue: result.package,
-            importMapValue: result.importMap,
-            remindersValue: [{ ...result.reminders[0], anchor: 'due' }],
-        })).toThrow(/anchor 必须为 absolute/)
-        expect(() => parseMicrosoftTodoApplyInput({
-            packageValue: result.package,
-            importMapValue: result.importMap,
-            remindersValue: [{ ...result.reminders[0], channels: ['email'] }],
-        })).toThrow(/channels 当前只支持/)
-        expect(() => parseMicrosoftTodoApplyInput({
-            packageValue: result.package,
-            importMapValue: result.importMap,
-            remindersValue: [{ ...result.reminders[0], escalateAfterSeconds: -1 }],
-        })).toThrow(/字段无效/)
-        expect(() => parseMicrosoftTodoApplyInput({
-            packageValue: result.package,
-            importMapValue: result.importMap,
-            remindersValue: [result.reminders[0], result.reminders[0]],
-        })).toThrow(/重复提醒/)
-        expect(() => parseMicrosoftTodoApplyInput({
-            packageValue: result.package,
             importMapValue: { ...result.importMap, tags: { a: result.package.tags[0]!.id, b: result.package.tags[0]!.id } },
         })).toThrow(/重复的本地 ID/)
         expect(() => parseMicrosoftTodoApplyInput({
@@ -212,13 +202,47 @@ describe('Microsoft To Do 导入预检与计划', () => {
         expect(() => parseMicrosoftTodoApplyInput({
             packageValue: result.package,
             importMapValue: result.importMap,
-            remindersValue: [{ ...result.reminders[0], absoluteAt: 'not-a-date' }],
-        })).toThrow(/absoluteAt 需要是 ISO UTC/)
+            warningsValue: [{ code: 'x', severity: 'error', source: 's', message: 'm' }],
+        })).toThrow(/warnings.json/)
         expect(() => parseMicrosoftTodoApplyInput({
             packageValue: result.package,
             importMapValue: result.importMap,
-            warningsValue: [{ code: 'x', severity: 'error', source: 's', message: 'm' }],
-        })).toThrow(/warnings.json/)
+            warningsValue: [{ code: 'reminder_invalid', severity: 'warning', source: 's', message: 'm' }],
+        })).toThrow(/保留 code/)
+    })
+
+    it('非法 / 缺失提醒写 warning 跳过并按同任务同时间点去重', () => {
+        const { result } = parseFixture()
+        const reminder = result.reminders[0]!
+        const invalid = [reminder, reminder]
+        const parsedDuplicate = parseMicrosoftTodoApplyInput({
+            packageValue: result.package,
+            importMapValue: result.importMap,
+            remindersValue: invalid,
+        })
+        expect(parsedDuplicate.reminders).toHaveLength(1)
+        expect(parsedDuplicate.warnings.filter((warning) => warning.code === 'reminder_duplicate')).toHaveLength(1)
+
+        const parsedInvalid = parseMicrosoftTodoApplyInput({
+            packageValue: result.package,
+            importMapValue: result.importMap,
+            remindersValue: [
+                { ...reminder, anchor: 'due' },
+                { ...reminder, channels: ['email'] },
+                { ...reminder, escalateAfterSeconds: -1 },
+                { ...reminder, absoluteAt: 'not-a-date' },
+                { ...reminder, taskId: 'missing-task' },
+                { ...reminder, sourceTaskId: '' },
+                reminder,
+            ],
+        })
+        expect(parsedInvalid.reminders).toHaveLength(1)
+        expect(parsedInvalid.warnings.filter((warning) => warning.code === 'reminder_invalid')).toHaveLength(6)
+        expect(parsedInvalid.warnings.some((warning) => warning.code === 'reminder_invalid'
+            && warning.source === 'reminders[1]')).toBe(true)
+        const plan = buildMicrosoftTodoApplyPlan(parsedInvalid.packageValue, existingEmpty(), parsedInvalid.reminders, parsedInvalid.warnings)
+        expect(plan.reminders).toEqual({ create: 1, update: 0, unchanged: 0 })
+        expect(plan.skip.reminders).toBe(6)
     })
 
     it('生成 create / update / unchanged 计划并保留 skip / warning 摘要', () => {
@@ -228,12 +252,14 @@ describe('Microsoft To Do 导入预检与计划', () => {
         expect(createPlan.tasks).toEqual({ create: 2, update: 0, unchanged: 0 })
         expect(createPlan.steps).toEqual({ create: 1, update: 0, unchanged: 0 })
         expect(createPlan.tags).toEqual({ create: 1, update: 0, unchanged: 0 })
-        expect(createPlan.skip).toEqual({ reminders: 1, attachments: 1 })
+        expect(createPlan.reminders).toEqual({ create: 1, update: 0, unchanged: 0 })
+        expect(createPlan.skip).toEqual({ reminders: 0, attachments: 1 })
         expect(createPlan.warnings.warning).toBeGreaterThanOrEqual(1)
         expect(createPlan.warnings.total).toBe(parsed.warnings.length)
 
-        const unchangedState = existingFromPackage(parsed.packageValue)
+        const unchangedState = existingFromPackage(parsed.packageValue, parsed.reminders)
         const unchangedPlan = buildMicrosoftTodoApplyPlan(parsed.packageValue, unchangedState, parsed.reminders, parsed.warnings)
+        expect(unchangedPlan.reminders).toEqual({ create: 0, update: 0, unchanged: 1 })
         expect(unchangedPlan.lists).toEqual({ create: 0, update: 0, unchanged: 1 })
         expect(unchangedPlan.tasks).toEqual({ create: 0, update: 0, unchanged: 2 })
         expect(unchangedPlan.steps).toEqual({ create: 0, update: 0, unchanged: 1 })
@@ -249,12 +275,14 @@ describe('Microsoft To Do 导入预检与计划', () => {
         expect(updatePlan.tasks).toEqual({ create: 0, update: 1, unchanged: 1 })
         expect(updatePlan.steps).toEqual({ create: 0, update: 1, unchanged: 0 })
         expect(updatePlan.tags).toEqual({ create: 0, update: 1, unchanged: 0 })
+        expect(updatePlan.reminders).toEqual({ create: 0, update: 0, unchanged: 1 })
 
         const lines = formatMicrosoftTodoApplyPlan(createPlan)
         const text = lines.join('\n')
         expect(text).toContain('清单：create 1 / update 0 / unchanged 0')
         expect(text).toContain('任务：create 2 / update 0 / unchanged 0')
-        expect(text).toContain('跳过：提醒 1 / 附件引用 1')
+        expect(text).toContain('提醒：create 1 / update 0 / unchanged 0')
+        expect(text).toContain('跳过：无效提醒 0 / 附件引用 1')
         expect(text).toContain('警告：共')
         expect(text).not.toContain('合成任务')
         expect(text).not.toContain('合成备注')

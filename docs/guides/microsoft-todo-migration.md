@@ -1,6 +1,6 @@
 # Microsoft To Do 一次性只读迁入指南
 
-> 版本：v0.5 │ 日期：2026-12-24 │ 对应阶段：M9 导入落地与多端体验收尾（C1-R；M8 已归档 12 / 12）
+> 版本：v0.6 │ 日期：2026-12-24 │ 对应阶段：M9 导入落地与多端体验收尾（C1-R.1–R.3 本地预检 / apply / 提醒与附件引用；M8 已归档 12 / 12）
 > 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 归档 §4 M8.2](../plan/archive/todo-archive-phases-m8.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 ## 1. 当前范围与边界
@@ -17,7 +17,7 @@
 **尚未完成**：
 
 - 真实个人账号设备码授权与首次真实导出已于 2026-12-23 完成（仅记录计数：清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；人工样本核对已完成（样本数 ≥10，不限于 10 条），用户 2026-12-24 裁定 M8.2.7 验收通过，M8 已验收归档（12 / 12）。
-- 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）；导入落地由 M9 C1-R 承接：C1-R.1 预检 / dry-run CLI 已提供（见 §4.3），实际 apply / 幂等 / 回滚归 C1-R.2，提醒 / 附件引用收尾归 C1-R.3，真实本机演练归 C1-R.4（用户参与门控）。
+- 本地导入落地由 M9 C1-R 承接：C1-R.1 预检 / dry-run、C1-R.2 显式 `--apply` 幂等导入 / 备份 / 事务回滚 / 报告、C1-R.3 绝对时间提醒去重与附件引用 warning 已提供（见 §4.3）；附件内容仍不下载；真实本机演练归 C1-R.4（用户参与门控）。
 
 **不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用；设备码流程不申请 `offline_access`，不保存 refresh token。
 
@@ -46,7 +46,7 @@ migration/mstodo/
     checklists/<encodeURIComponent(taskId)>.json
   normalized/
     import.json                      # 兼容 caomei-todo 现有 JSON 导出/导入 schema
-    reminders.json                   # 提醒映射（absolute 时间；本轮不直接写库）
+    reminders.json                   # 提醒映射（absolute 时间；可经本地 apply 写入）
   warnings.json
   manifest.json
   import-map.json                    # (listId, taskId) / step / tag → 新 ID 与内容指纹
@@ -86,7 +86,7 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 - `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），并拒绝跨源 `@odata.nextLink`；不下载附件内容。
 - `--dry-run` 只输出 raw / normalized 计数与 create / update / unchanged 计划，不创建 `--out`、不修改 `import-map.json`。
 - 重复运行会复用 `import-map.json` 中的实体 ID：未变化显示 unchanged、源变化显示 update、不会重复创建；损坏的 map 会拒绝读取而非静默重建。
-- CLI 不把 `normalized/import.json` 直接写入数据库；M9 C1-R 已承接导入落地（见 [M9 待办](../plan/todo.md) 与 §4.3 预检 CLI），当前只读预检已完成，实际 apply / 提醒 / 附件收尾按 M9 切片推进。
+- CLI 不把 `normalized/import.json` 直接写入数据库；导入落地统一走 M9 C1-R 本地 CLI（见 [M9 待办](../plan/todo.md) 与 §4.3）：dry-run 预检、显式 `--apply` 幂等写入 / 回滚、提醒去重与附件引用 warning 均已提供；附件内容仍不下载，真实本机演练归 C1-R.4。
 - 设备码登录失败或超时不会写出 access token；重新运行命令即可获取新的一次性代码。
 
 ### 4.1 进度输出
@@ -116,24 +116,38 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 - **重试与重置**：同进程内自动重试复用内存中的 access token，不需要重新设备码授权。若进程最终失败退出，access token 随进程销毁（从不落盘）；重跑命令需要重新完成一次设备码授权，**无需清理任何本地 token 文件**（因为不存在）。本工具不支持断点续传 / checkpoint，重跑会从头拉取；`import-map.json` 的幂等键仅在成功写出的输出中复用。
 - **失败不覆盖旧输出**：raw / normalized / warnings / manifest / import-map 先写入同级临时暂存目录，全部成功后按条目原子替换；提交阶段任一步失败会回滚，回滚本身失败时会保留旧输出备份并提示路径；已有 `migration/mstodo` 内容保持不变（`--raw` 模式不会破坏已有 `raw/`）。自定义 `--import-map` 不能与 `raw/`、`normalized/`、`warnings.json`、`manifest.json` 重名或位于其目录内。
 
-### 4.3 本地导入预检（M9 C1-R.1）
+### 4.3 本地导入预检与显式 apply（M9 C1-R.1–R.3）
 
-M9 C1-R.1 新增本地预检 CLI（不新增服务端 upload / Graph 路由；复用现有 JSON 导入 schema 与本地 SQLite 预检）：
+M9 C1-R 提供本地 CLI（不新增服务端 upload / Graph 路由；复用现有 JSON 导入 schema、本地 SQLite 与备份脚本）：
 
 ```bash
+# 只读预检（默认；不改库、不写备份 / 报告）
 pnpm migrate:mstodo:apply \
   --package migration/mstodo/normalized/import.json \
   --owner '<用户 ID 或邮箱>' \
   --database sqlite://./data/caomei-todo.sqlite \
   --backup backups/mstodo-import-$(date +%Y%m%d-%H%M%S).sqlite \
   --dry-run
+
+# 显式写入：先备份，再在单一事务内幂等导入（--backup / --database 必须显式）
+pnpm migrate:mstodo:apply \
+  --apply \
+  --package migration/mstodo/normalized/import.json \
+  --owner '<用户 ID 或邮箱>' \
+  --database sqlite://./data/caomei-todo.sqlite \
+  --backup backups/mstodo-import-$(date +%Y%m%d-%H%M%S).sqlite
 ```
 
-- 默认路径：`--import-map` 缺省为输出目录的 `import-map.json`；`--reminders` 缺省为 `normalized/reminders.json`；`--warnings` 缺省为 `warnings.json`；`--database` 缺省读 `DATABASE_URL` 或 `sqlite://./data/caomei-todo.sqlite`。
-- `--dry-run` 只读预检：输出 `清单 / 任务 / 步骤 / 标签` 的 **create / update / unchanged** 计划、`跳过`（提醒 / 附件引用）与 `警告` 统计；**不修改数据库、不创建备份 / 数据文件、不访问网络**；日志不打印任务标题 / 备注。
-- 预检：校验导入包 schema / 唯一 ID / 引用 / import-map（损坏、版本 / source / 账号不一致或与导入包不匹配直接拒绝）/ reminders / warnings；检查 SQLite `integrity_check` 与必要表、`--owner` 用户存在、备份目标不覆盖源库 / WAL / SHM / 已有备份集且父目录可写。
-- 设计边界：只接受用户显式传入的本机导出包；真实导出 / 样本 / token 不进仓库、日志、CI 或会话；当前 C1-R.1 不执行 `--apply`（`--apply` 会明确拒绝，C1-R.2 接入实际写入 / 幂等 / 回滚 / 报告）；导入包 `groups` 暂不支持并 fail-closed 拒绝；提醒不写入数据库（仅计数 / 校验），附件只保留 warning。
-- 推荐先跑 `--dry-run` 复核计划与备份路径，再等待 C1-R.2 完成实际 apply；C1-R.4 真实演练由用户本机参与并先备份。
+- 默认路径：`--import-map` 缺省为输出目录的 `import-map.json`；`--reminders` 缺省为 `normalized/reminders.json`；`--warnings` 缺省为 `warnings.json`；`--database` 缺省读 `DATABASE_URL` 或 `sqlite://./data/caomei-todo.sqlite`，但 `--apply` 必须显式传入 `--database` 与 `--backup`。
+- `--dry-run` 只读预检：输出 `清单 / 任务 / 步骤 / 标签 / 提醒` 的 **create / update / unchanged** 计划、`跳过`（无效 / 重复提醒、附件引用）与 `警告` 统计；**不修改数据库、不创建备份 / 数据文件、不访问网络**。只读打开 WAL / sidecar 源库时先复制到权限受限的临时快照并在结束后删除，源文件哈希 / mtime / sidecar 不变。
+- 预检：校验导入包 schema / 唯一 ID / 引用 / import-map（损坏、版本 / source / 账号不一致或与导入包不匹配直接拒绝）/ reminders / warnings；检查 SQLite `integrity_check`、必要表、`PRAGMA foreign_key_check` 与 `--owner` 用户存在（ID 或邮箱）；拒绝已有备份 / 报告 / sidecar 或父目录不可写；跨用户 / 回收站实体拒绝。
+- `--apply`：先创建完整备份集（数据库 + manifest，必要时附带附件 / 背景目录），再打开数据库在单个事务内按 import-map 稳定 ID 幂等写入（清单 / 标签 / 任务 / 步骤 / 标签关联 / 提醒）：重复运行只报 `create 0 / unchanged N`，源变更只 `update`，未变化实体不写库；任何事务失败整体回滚并保留备份，输出缩短后的失败原因（不含任务标题 / 备注）。进入事务后的成功或回滚均以原子方式写出仅含计数 / 警告统计 / 失败原因的本地报告 `<backup>.report.json`（权限 0600）；预检 / 备份阶段失败不会创建事务与报告。
+- 源任务消失：import-map 中存在但当前导入包已不含的映射任务**默认保留、不删除**；仅显式 `--apply --prune --confirm-prune` 时软删除（写入 `deleted_at`、提升 version 并清理 pending / failed 提醒投递），缺少 `--confirm-prune` 或未同时 `--apply` 直接拒绝；跨用户映射与 `source_uid` 来源标识不一致的映射拒绝清理。`sending` 状态投递由后续 tick / 运维处理，不在清理范围。
+- 提醒：`normalized/reminders.json` 的绝对时间提醒按 `anchor=absolute` 写入 `reminders`，同一任务同一时间点复用 `isSameReminderSlot` 去重（已有同槽提醒记为 unchanged，不重复创建；既有同槽的 `enabled` / `channels` / `escalateAfterSeconds` 保留本地现值，源提醒时间变化会新增一条、旧槽不自动删除）；非法 / 缺失字段逐项写 warning 跳过，不猜测、不写库；`reminders.json` 非数组等损坏文件仍拒绝。提醒投递由现有服务端 tick 物化，CLI 不直接发送。
+- 附件：仍不下载内容；解析 `warnings.json` 的 `attachments_deferred` 只计入跳过 / 警告统计，不写 `attachments` 表、不宣称已下载。
+- 回滚 / 恢复：事务失败自动回滚；如需回到导入前，使用本次备份执行 `pnpm db:restore -- <backup.sqlite> --to <目标目录> [--force]`（会在目标目录生成 `caomei-todo.sqlite` 与附件 / 背景目录，不是原地替换，详见备份与恢复说明）。不自动写生产库、不自动发布。
+- 运行边界：`--apply` 绕过 `change_log` 直接写实体，导入前应停止应用或安排短暂停写窗口，导入后刷新 / 重启客户端；在线多端需要刷新或重新拉取 snapshot。备份 / 恢复细节与仓库级风险见 [C1-R 写入安全摘要](../audits/2026-12-24-security-mstodo-apply-write.md)。
+- 设计边界：只接受用户显式传入的本机导出包；真实导出 / 样本 / token 不进仓库、日志、CI 或会话；导入包 `groups` 暂不支持并 fail-closed 拒绝；真实 C1-R.4 演练由用户本机参与并先备份。
 - 合成 fixture 测试：`pnpm exec vitest run tests/unit/migration/microsoft-todo-apply.spec.ts tests/unit/scripts/apply-mstodo-import.spec.ts`（不读取真实数据 / token）。
 
 ## 5. 字段映射摘要
@@ -177,7 +191,7 @@ pnpm migrate:mstodo:apply \
 ## 8. 输出说明
 
 - `normalized/import.json`：符合 `shared/validation/export.ts` 的 `ExportPackage`（lists / tasks / steps / tags），可用于现有 JSON 导入；不包含提醒与附件。
-- `normalized/reminders.json`：`{ sourceListId, sourceTaskId, taskId, anchor: 'absolute', absoluteAt, channels: ['webpush'], escalateAfterSeconds: 300, enabled: true }` 数组；需后续导入器接入。
+- `normalized/reminders.json`：`{ sourceListId, sourceTaskId, taskId, anchor: 'absolute', absoluteAt, channels: ['webpush'], escalateAfterSeconds: 300, enabled: true }` 数组；由 §4.3 本地 apply CLI 写入（同槽去重；非法项 warning 跳过）。
 - `warnings.json`：`{ code, severity: 'warning' | 'info', source, message }[]`；不可得项与降级都记录。
 - `manifest.json`：raw / normalized 计数、导入计划（清单 / 任务 / 步骤 / 标签的 create / update / unchanged）、警告统计与 limitations。
 - `import-map.json`：`version=1`、`source=microsoft-todo`、`lists` / `tasks` / `steps` / `tags` 源键映射与 `fingerprints`；不要手工破坏，损坏时 CLI 会拒绝。
@@ -185,7 +199,7 @@ pnpm migrate:mstodo:apply \
 ## 9. 测试与验证
 
 ```bash
-pnpm exec vitest run tests/unit/migration tests/unit/scripts/migrate-mstodo.spec.ts
+pnpm exec vitest run tests/unit/migration tests/unit/scripts/migrate-mstodo.spec.ts tests/unit/scripts/apply-mstodo-import.spec.ts
 pnpm check
 ```
 

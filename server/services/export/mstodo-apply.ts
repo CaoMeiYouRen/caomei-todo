@@ -1,13 +1,15 @@
 import type {
     ExistingApplyState,
     ExistingListState,
+    ExistingReminderState,
     ExistingStepState,
     ExistingTagState,
     ExistingTaskState,
 } from '../../../shared/migration/microsoft-todo-apply'
+import type { MicrosoftTodoImportMap } from '../../../shared/migration/microsoft-todo'
 import type { ExportPackage } from '../../../shared/validation/export'
 
-const REQUIRED_TABLES = ['user', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'list_groups']
+const REQUIRED_TABLES = ['user', 'lists', 'tasks', 'task_steps', 'tags', 'task_tags', 'list_groups', 'reminders', 'reminder_fires']
 
 export type ApplySqlParam = string | number | null
 
@@ -69,6 +71,25 @@ interface StepRow {
     deletedAt: string | null
 }
 
+interface ReminderRow {
+    id: string
+    taskId: string
+    anchor: string
+    offsetSeconds: number | null
+    absoluteAt: string | null
+    channels: string
+    escalateAfterSeconds: number
+    enabled: number
+}
+
+export interface ObsoleteApplyTaskRow {
+    id: string
+    ownerId: string
+    deletedAt: string | null
+    sourceUid: string | null
+    sourceKey: string
+}
+
 function chunks<T>(items: T[], size = QUERY_CHUNK_SIZE): T[][] {
     const result: T[][] = []
     for (let index = 0; index < items.length; index += size) {
@@ -94,7 +115,17 @@ async function queryByIds<T>(
 }
 
 /**
- * 数据库完整性预检：SQLite integrity_check 与必要表检查；只读，不修改数据库。
+ * 外键 / 孤儿引用预检：损坏数据库或跨表残留一律 fail-closed，避免被内连接漏读后误判 create。
+ */
+export async function assertApplyForeignKeys(reader: ApplyDatabaseReader): Promise<void> {
+    const rows = await reader.query('PRAGMA foreign_key_check') as unknown[]
+    if (rows.length > 0) {
+        throw new Error('数据库存在外键或孤儿引用，拒绝导入')
+    }
+}
+
+/**
+ * 数据库完整性预检：SQLite integrity_check、必要表与外键检查；只读，不修改数据库。
  */
 export async function preflightDatabaseIntegrity(reader: ApplyDatabaseReader): Promise<void> {
     const integrityRows = await reader.query('PRAGMA integrity_check') as Array<Record<string, unknown>>
@@ -111,6 +142,7 @@ export async function preflightDatabaseIntegrity(reader: ApplyDatabaseReader): P
     if (missing.length > 0) {
         throw new Error(`数据库缺少必要表：${missing.join(', ')}`)
     }
+    await assertApplyForeignKeys(reader)
 }
 
 /**
@@ -151,6 +183,7 @@ export async function loadExistingApplyState(
         tasks: {},
         steps: {},
         tags: {},
+        reminders: [],
     }
 
     const listIds = packageValue.lists.map((list) => list.id)
@@ -285,5 +318,59 @@ export async function loadExistingApplyState(
         state.steps[row.id] = step
     }
 
+    const reminderRows = await queryByIds<ReminderRow>(
+        reader,
+        `SELECT id, task_id AS taskId, anchor, offset_seconds AS offsetSeconds, absolute_at AS absoluteAt,
+                channels, escalate_after_seconds AS escalateAfterSeconds, enabled
+         FROM reminders WHERE task_id IN`,
+        taskIds,
+    )
+    const taskIdSet = new Set(taskIds)
+    for (const row of reminderRows) {
+        if (!taskIdSet.has(row.taskId)) {
+            continue
+        }
+        const reminder: ExistingReminderState = {
+            id: row.id,
+            taskId: row.taskId,
+            anchor: row.anchor,
+            offsetSeconds: row.offsetSeconds === null ? null : Number(row.offsetSeconds),
+            absoluteAt: row.absoluteAt ?? null,
+            channels: row.channels,
+            escalateAfterSeconds: Number(row.escalateAfterSeconds ?? 300),
+            enabled: Number(row.enabled) === 1,
+        }
+        state.reminders.push(reminder)
+    }
+
     return state
+}
+
+/**
+ * 找出 import-map 中存在、但当前导入包已不包含的本地任务映射；只读查询归属与删除状态。
+ * 供 dry-run 报告与 apply 清理（默认不删）使用。
+ */
+export async function loadObsoleteApplyTasks(
+    reader: ApplyDatabaseReader,
+    importMap: MicrosoftTodoImportMap,
+    packageValue: ExportPackage,
+): Promise<ObsoleteApplyTaskRow[]> {
+    const currentIds = new Set(packageValue.tasks.map((task) => task.id))
+    const entries = Object.entries(importMap.tasks).filter(([, id]) => !currentIds.has(id))
+    if (entries.length === 0) {
+        return []
+    }
+    const sourceKeyById = new Map(entries.map(([sourceKey, id]) => [id, sourceKey]))
+    const rows = await queryByIds<Omit<ObsoleteApplyTaskRow, 'sourceKey'>>(
+        reader,
+        `SELECT t.id, l.owner_id AS ownerId, t.deleted_at AS deletedAt, t.source_uid AS sourceUid
+         FROM tasks t JOIN lists l ON l.id = t.list_id
+         WHERE t.id IN`,
+        entries.map(([, id]) => id),
+    )
+    return rows.map((row) => ({
+        ...row,
+        sourceUid: row.sourceUid ?? null,
+        sourceKey: sourceKeyById.get(row.id) ?? '',
+    }))
 }
