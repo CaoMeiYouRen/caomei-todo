@@ -110,7 +110,8 @@
 ## 9. 本项目当前映射
 
 - M0–M8 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前阶段：`docs/plan/todo.md`（M8 数据迁入与边界收口，2026-12-20 启动；方案 A：C3 前置 + C1 主方向，C2 待确认）。
+- 当前阶段：`docs/plan/todo.md`（当前无进行中阶段；M8 数据迁入与边界收口已于 2026-12-24 验收并归档，12 / 12）。
+- 下一阶段候选：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（未立项，待用户裁定）。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`；M0–M7 正文见 `docs/plan/archive/`。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0–M8 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。

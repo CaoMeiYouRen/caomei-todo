@@ -1,6 +1,6 @@
 # 待办归档
 
-> 版本：v1.7 │ 日期：2026-12-19
+> 版本：v1.8 │ 日期：2026-12-24
 > 只保留已收口阶段的索引；阶段正文在需要时迁入 `archive/todo-archive-phases-*.md`。归档规则见 [规划规范](../standards/planning.md) §8。
 
 ## 归档索引
@@ -15,6 +15,7 @@
 | M5 | 共享与打磨：权限、成员、指派、通知、审计、附件、i18n、清理、性能 | 已归档（有边界）；真机 / 多实例 / 外部通道 / 跨机器恢复遗留 | [todo-archive-phases-m5](./archive/todo-archive-phases-m5.md) | 2026-12-09 |
 | M6 | 对齐补完与本机收口：偏好、背景、复制、只读、离线拒绝、恢复、文案、F6/缩放 | 已闭环（12 / 12）；环境类验收留 Backlog | [todo-archive-phases-m6](./archive/todo-archive-phases-m6.md) | 2026-12-10 |
 | M7 | 质量、发布与回归收口：CI / Docker 发布、审计 follow-up、E1、多库预研、环境验收准备 | 已归档（16 / 16；附 2 项遗留：发布运行阻塞、CodeQL 复扫）；环境类验收留 Backlog | [todo-archive-phases-m7](./archive/todo-archive-phases-m7.md) | 2026-12-19 |
+| M8 | 数据迁入与边界收口：M7 遗留收尾 + Microsoft To Do 一次性只读迁入 | 已归档（12 / 12；M8.2.7 真实设备码登录与人工样本核对 2026-12-24 验收通过） | [todo-archive-phases-m8](./archive/todo-archive-phases-m8.md) · [验收](../audits/2026-12-24-m8-acceptance.md) | 2026-12-24 |
 
 ## 说明
 

@@ -1,7 +1,7 @@
 # Microsoft To Do 数据迁移调研（Microsoft Graph）
 
-> 版本：v1.1 │ 日期：2026-12-04 │ 状态：结论已定，待真实账号验证
-> 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [技术架构](02-architecture.md) · [决策记录](03-decisions.md) · [里程碑](04-roadmap.md) · [To Do 功能与视觉](07-microsoft-todo-parity.md)
+> 版本：v1.2 │ 日期：2026-12-24 │ 状态：结论已定；M8.2.7 真实账号设备码登录、只读导出与人工样本核对已由用户 2026-12-24 验收通过（M8 已归档 12 / 12）
+> 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [技术架构](02-architecture.md) · [决策记录](03-decisions.md) · [里程碑](04-roadmap.md) · [To Do 功能与视觉](07-microsoft-todo-parity.md) · [M8 验收](../audits/2026-12-24-m8-acceptance.md)
 
 ## 1. 结论先行
 
@@ -331,6 +331,8 @@ migration/mstodo/
 
 ### 9.3 验收
 
+> 状态说明（2026-12-24）：本节为 M1 迁移调研时的验收草案口径；M8.2.7 已由用户 2026-12-24 验收通过（真实样本核对样本数 ≥10，不限于 10 条；以 [M8 验收](../audits/2026-12-24-m8-acceptance.md) 与 M8 归档为准）。
+
 1. 个人账号授权成功，scope 只有 `Tasks.Read`（+ 可选 `offline_access`）。
 2. 清单 / 任务 / 步骤 / 附件计数与 To Do UI 一致。
 3. 10 条重复规则、10 条提醒抽查通过；无法映射的规则进入 `warnings.json`。
@@ -350,6 +352,8 @@ migration/mstodo/
 | 令牌或原始数据泄露 | 隐私 | 只读 scope；本机 token；`migration/` gitignored；导入后删除 |
 
 ## 10. 待验证清单
+
+> 状态说明（2026-12-24）：下表为 M1 调研时待验证清单；真实账号授权 / 样本 / 重复规则相关项已由 M8.2.7 真实导出与人工样本核对覆盖，具体以 [M8 验收](../audits/2026-12-24-m8-acceptance.md) 为准；附件内容下载与导入落地仍待下一阶段 C1-R。
 
 | 编号 | 事项 | 方法 | 截止 |
 | --- | --- | --- | --- |

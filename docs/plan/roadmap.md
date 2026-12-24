@@ -1,11 +1,11 @@
 # 阶段路线图索引
 
-> 版本：v1.15 │ 日期：2026-12-20
+> 版本：v1.16 │ 日期：2026-12-24
 > **范围与验收的唯一事实源是 [docs/design/04-roadmap.md](../design/04-roadmap.md)**；本文件只维护阶段状态索引，不复制正文。
 
 ## 阶段状态
 
-> 当前进行中阶段：M8 数据迁入与边界收口（11 / 12，2026-12-20 启动；方案 A：C3 前置 + C1 主方向，C2 待确认未纳入）；M7 已于 2026-12-19 归档（16 / 16；2 项遗留已由 M8.1.5 闭环）。
+> 当前无进行中阶段：M8 数据迁入与边界收口已于 2026-12-24 验收并归档（12 / 12；M8.2.7 用户确认真实设备码登录与人工样本核对通过，样本数 ≥10；方案 A：C3 前置 + C1 主方向，C2 未纳入本阶段）。M7 已于 2026-12-19 归档（16 / 16；2 项遗留已由 M8.1.5 闭环）。下一阶段候选见 [2026-12-24 规划草案](./drafts/2026-12-24-next-stage-planning.md)（未立项，待用户裁定）。
 
 | 阶段 | 状态 | 主题 | 详情 |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@
 | M5 | 已归档（有边界；真机 / 多实例 / 外部通道 / 跨机器恢复遗留） | 共享与打磨 | [04 §8](../design/04-roadmap.md#8-m5-共享与打磨) · [验收](../audits/2026-12-09-m5-acceptance.md) · [归档](./archive/todo-archive-phases-m5.md) |
 | M6 | 已闭环（12 / 12） | 对齐补完与本机收口 | [04 §9](../design/04-roadmap.md#9-m6-对齐补完与本机收口) · [验收](../audits/2026-12-10-m6-acceptance.md) · [归档](./archive/todo-archive-phases-m6.md) |
 | M7 | 已归档（16 / 16；2 项遗留已由 M8.1.5 闭环） | 质量、发布与回归收口 | [04 §10](../design/04-roadmap.md#10-m7-质量发布与回归收口) · [验收](../audits/2026-12-19-m7-acceptance.md) · [归档](./archive/todo-archive-phases-m7.md) |
-| M8 | 进行中（11 / 12） | 数据迁入与边界收口（C3 前置 + C1 Microsoft To Do 迁入；C2 待确认） | [04 §12](../design/04-roadmap.md#12-m8-数据迁入与边界收口) · [todo](./todo.md) · [候选草案](./drafts/2026-12-20-m8-candidate-planning.md) |
+| M8 | 已归档（12 / 12） | 数据迁入与边界收口（C3 前置 + C1 Microsoft To Do 迁入；M8.2.7 2026-12-24 验收通过） | [04 §12](../design/04-roadmap.md#12-m8-数据迁入与边界收口) · [验收](../audits/2026-12-24-m8-acceptance.md) · [归档](./archive/todo-archive-phases-m8.md) · [候选草案](./drafts/2026-12-20-m8-candidate-planning.md) |
 
 ## 状态说明
 
@@ -25,6 +25,8 @@
 - `进行中`：已登记到 [todo](./todo.md)，有当前阶段进度表。
 - `已闭环`：验收通过并归档到 [todo-archive](./todo-archive.md)。
 - `已阻塞`：有明确阻塞点与解除条件。
+
+下一阶段（暂称 M9）仅见 [候选规划草案](./drafts/2026-12-24-next-stage-planning.md)，**未获启动授权、未登记到 `todo.md`**；候选条目登记在 [Backlog](./backlog.md)。
 
 ## 更新规则
 

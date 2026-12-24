@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v1.7 │ 日期：2026-12-21
+> 版本：v1.8 │ 日期：2026-12-24
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -20,7 +20,7 @@
 | [需求与验收](../design/01-requirements.md) | 需求编号、优先级、验收要点 |
 | [技术架构](../design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、部署 |
 | [决策记录](../design/03-decisions.md) | ADR、事实修正、待验证清单 |
-| [里程碑](../design/04-roadmap.md) | M0–M7 范围、依赖、验收、停止点 |
+| [里程碑](../design/04-roadmap.md) | M0–M8 范围、依赖、验收、停止点 |
 | [迁移调研](../design/05-migration-microsoft-todo.md) | Graph 可行性、字段映射、限制 |
 | [caomei-ui 评估](../design/06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
 | [To Do 对标](../design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
@@ -29,7 +29,8 @@
 | [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md) | M7.4.1 方言清单、阻断与工作量估算 |
 | [Postgres 演练方案](../design/15-postgres-rehearsal.md) | M7.4.2 CI service、迁移 / 核心 e2e 草案与未验证项 |
 | [阶段索引](../plan/roadmap.md) | 阶段状态索引 |
-| [当前阶段待办](../plan/todo.md) | M8 数据迁入与边界收口进度与原子条目 |
+| [当前阶段待办](../plan/todo.md) | 当前无进行中阶段（M8 已归档）；下一阶段草案索引 |
+| [下一阶段规划草案](../plan/drafts/2026-12-24-next-stage-planning.md) | 候选方案、切片、隐私边界与待裁定项（未立项） |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
 | [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 | [真实环境 runbook](../guides/real-environment-runbook.md) | B03 / B15 / B17 / B18 / B19 / B25 / B27 的可复跑步骤与判定 |
@@ -67,4 +68,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目处于 **M8 数据迁入与边界收口**（进行中，2026-12-20 启动；方案 A：C3 前置 + C1 Microsoft To Do 一次性只读迁入，C2 待确认未纳入）。M0–M7 已归档，进度与原子条目见 [当前阶段待办](../plan/todo.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
+当前**无进行中阶段**；M8 数据迁入与边界收口已于 2026-12-24 验收并归档（12 / 12），M0–M8 已归档，进度与归档见 [当前阶段待办](../plan/todo.md) / [待办归档](../plan/todo-archive.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，下一阶段仅见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)（未立项），未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。

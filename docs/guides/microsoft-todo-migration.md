@@ -1,7 +1,7 @@
 # Microsoft To Do 一次性只读迁入指南
 
-> 版本：v0.3 │ 日期：2026-12-23 │ 对应阶段：M8 数据迁入与边界收口（方案 A）
-> 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 待办 §4 M8.2](../plan/todo.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
+> 版本：v0.4 │ 日期：2026-12-24 │ 对应阶段：M8 数据迁入与边界收口（已归档 12 / 12）
+> 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 归档 §4 M8.2](../plan/archive/todo-archive-phases-m8.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 ## 1. 当前范围与边界
 
@@ -16,8 +16,8 @@
 
 **尚未完成**：
 
-- 真实个人账号设备码授权与首次真实导出已于 2026-12-23 完成（仅记录计数：清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；仍待 10 条重复规则 + 10 条提醒样本核对，完成后才验收 M8.2.7。
-- 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）。
+- 真实个人账号设备码授权与首次真实导出已于 2026-12-23 完成（仅记录计数：清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；人工样本核对已完成（样本数 ≥10，不限于 10 条），用户 2026-12-24 裁定 M8.2.7 验收通过，M8 已验收归档（12 / 12）。
+- 附件内容下载、提醒 / 导入包写入应用数据库（本轮输出 `normalized/reminders.json` 保留提醒映射；`normalized/import.json` 可用于现有 JSON 导入能力，不含提醒 / 附件）；导入落地 / import-map 接通 / 附件引用收尾见 [下一阶段规划草案](../plan/drafts/2026-12-24-next-stage-planning.md) 与 Backlog B45，未在本阶段实现。
 
 **不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用；设备码流程不申请 `offline_access`，不保存 refresh token。
 
@@ -86,7 +86,7 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 - `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），并拒绝跨源 `@odata.nextLink`；不下载附件内容。
 - `--dry-run` 只输出 raw / normalized 计数与 create / update / unchanged 计划，不创建 `--out`、不修改 `import-map.json`。
 - 重复运行会复用 `import-map.json` 中的实体 ID：未变化显示 unchanged、源变化显示 update、不会重复创建；损坏的 map 会拒绝读取而非静默重建。
-- CLI 不把 `normalized/import.json` 直接写入数据库；后续导入可由现有 JSON 导入流程或后续 M8 条目接入。
+- CLI 不把 `normalized/import.json` 直接写入数据库；后续导入可由现有 JSON 导入流程或下一阶段 C1-R 导入落地（Backlog B45 / [下一阶段规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)）接入。
 - 设备码登录失败或超时不会写出 access token；重新运行命令即可获取新的一次性代码。
 
 ### 4.1 进度输出
@@ -169,6 +169,6 @@ pnpm exec vitest run tests/unit/migration tests/unit/scripts/migrate-mstodo.spec
 pnpm check
 ```
 
-真实账号联调（M8.2.7）在用户提供 Entra 应用 / `Tasks.Read` 授权后进行，结果写入 M8 进度审计与验收摘要；当前不得用 fixture 代替真机 / 真实账号验收。本仓库测试全部使用 mock HTTP，不访问真实网络。
+真实账号联调（M8.2.7）已完成并经用户 2026-12-24 验收通过，结果见 [M8 验收](../audits/2026-12-24-m8-acceptance.md)；不得用 fixture 代替真实账号验收结论。本仓库测试全部使用 mock HTTP，不访问真实网络，也不读取真实导出或 token。
 
-当前设备码实现记录见 [M8.2.7 设备码授权安全摘要](../audits/2026-12-22-security-mstodo-device-code.md)，进度、超时重试与失败保护记录见 [M8.2.7 迁移进度与容错安全摘要](../audits/2026-12-23-security-mstodo-progress.md)；真实账号导出已完成一次，但 10 条重复 / 10 条提醒样本核对完成前，M8.2.7 仍保持未验收。
+当前设备码实现记录见 [M8.2.7 设备码授权安全摘要](../audits/2026-12-22-security-mstodo-device-code.md)，进度、超时重试与失败保护记录见 [M8.2.7 迁移进度与容错安全摘要](../audits/2026-12-23-security-mstodo-progress.md)；真实账号导出与人工样本核对（样本数 ≥10）已由用户 2026-12-24 验收通过，M8 已归档。
