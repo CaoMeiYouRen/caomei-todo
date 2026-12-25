@@ -1,6 +1,6 @@
 # Microsoft To Do 一次性只读迁入指南
 
-> 版本：v0.6 │ 日期：2026-12-24 │ 对应阶段：M9 导入落地与多端体验收尾（C1-R.1–R.3 本地预检 / apply / 提醒与附件引用；M8 已归档 12 / 12）
+> 版本：v0.7 │ 日期：2026-12-25 │ 对应阶段：M9 导入落地与多端体验收尾（已归档 10 / 10；C1-R.1–R.4；M8 已归档 12 / 12）
 > 依据：[Microsoft To Do 迁移调研](../design/05-migration-microsoft-todo.md)、[M8 归档 §4 M8.2](../plan/archive/todo-archive-phases-m8.md)、[候选规划草案](../plan/drafts/2026-12-20-m8-candidate-planning.md)。
 
 ## 1. 当前范围与边界
@@ -17,7 +17,7 @@
 **尚未完成**：
 
 - 真实个人账号设备码授权与首次真实导出已于 2026-12-23 完成（仅记录计数：清单 7 / 任务 1677 / 步骤 1467 / 附件引用 0）；人工样本核对已完成（样本数 ≥10，不限于 10 条），用户 2026-12-24 裁定 M8.2.7 验收通过，M8 已验收归档（12 / 12）。
-- 本地导入落地由 M9 C1-R 承接：C1-R.1 预检 / dry-run、C1-R.2 显式 `--apply` 幂等导入 / 备份 / 事务回滚 / 报告、C1-R.3 绝对时间提醒去重与附件引用 warning 已提供（见 §4.3）；附件内容仍不下载；真实本机演练归 C1-R.4（用户参与门控）。
+- 本地导入落地由 M9 C1-R 承接：C1-R.1 预检 / dry-run、C1-R.2 显式 `--apply` 幂等导入 / 备份 / 事务回滚 / 报告、C1-R.3 绝对时间提醒去重与附件引用 warning 已提供（见 §4.3）；附件内容仍不下载；C1-R.4 真实本机演练由用户 2026-12-25 确认已完成并可用（见 §4.4，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节）。
 
 **不做**：运行时 delta / 双向同步、应用内 OAuth 导入按钮、把 Graph 作为运行时依赖、使用 Microsoft 账号登录本应用；设备码流程不申请 `offline_access`，不保存 refresh token。
 
@@ -86,7 +86,7 @@ pnpm migrate:mstodo --raw migration/mstodo/raw --out migration/mstodo --account 
 - `--from-graph` 只做只读分页拉取（清单 → 任务 → checklistItems；任务 `hasAttachments=true` 时读取 `/attachments` 元数据），并拒绝跨源 `@odata.nextLink`；不下载附件内容。
 - `--dry-run` 只输出 raw / normalized 计数与 create / update / unchanged 计划，不创建 `--out`、不修改 `import-map.json`。
 - 重复运行会复用 `import-map.json` 中的实体 ID：未变化显示 unchanged、源变化显示 update、不会重复创建；损坏的 map 会拒绝读取而非静默重建。
-- CLI 不把 `normalized/import.json` 直接写入数据库；导入落地统一走 M9 C1-R 本地 CLI（见 [M9 待办](../plan/todo.md) 与 §4.3）：dry-run 预检、显式 `--apply` 幂等写入 / 回滚、提醒去重与附件引用 warning 均已提供；附件内容仍不下载，真实本机演练归 C1-R.4。
+- CLI 不把 `normalized/import.json` 直接写入数据库；导入落地统一走 M9 C1-R 本地 CLI（见 [M9 归档](../plan/archive/todo-archive-phases-m9.md) 与 §4.3）：dry-run 预检、显式 `--apply` 幂等写入 / 回滚、提醒去重与附件引用 warning 均已提供；附件内容仍不下载，C1-R.4 真实本机演练由用户 2026-12-25 确认完成（见 §4.4）。
 - 设备码登录失败或超时不会写出 access token；重新运行命令即可获取新的一次性代码。
 
 ### 4.1 进度输出
@@ -147,8 +147,15 @@ pnpm migrate:mstodo:apply \
 - 附件：仍不下载内容；解析 `warnings.json` 的 `attachments_deferred` 只计入跳过 / 警告统计，不写 `attachments` 表、不宣称已下载。
 - 回滚 / 恢复：事务失败自动回滚；如需回到导入前，使用本次备份执行 `pnpm db:restore -- <backup.sqlite> --to <目标目录> [--force]`（会在目标目录生成 `caomei-todo.sqlite` 与附件 / 背景目录，不是原地替换，详见备份与恢复说明）。不自动写生产库、不自动发布。
 - 运行边界：`--apply` 绕过 `change_log` 直接写实体，导入前应停止应用或安排短暂停写窗口，导入后刷新 / 重启客户端；在线多端需要刷新或重新拉取 snapshot。备份 / 恢复细节与仓库级风险见 [C1-R 写入安全摘要](../audits/2026-12-24-security-mstodo-apply-write.md)。
-- 设计边界：只接受用户显式传入的本机导出包；真实导出 / 样本 / token 不进仓库、日志、CI 或会话；导入包 `groups` 暂不支持并 fail-closed 拒绝；真实 C1-R.4 演练由用户本机参与并先备份。
+- 设计边界：只接受用户显式传入的本机导出包；真实导出 / 样本 / token 不进仓库、日志、CI 或会话；导入包 `groups` 暂不支持并 fail-closed 拒绝；C1-R.4 真实演练已由用户 2026-12-25 本机确认完成（见 §4.4；后续再次演练仍需先备份）。
 - 合成 fixture 测试：`pnpm exec vitest run tests/unit/migration/microsoft-todo-apply.spec.ts tests/unit/scripts/apply-mstodo-import.spec.ts`（不读取真实数据 / token）。
+
+### 4.4 C1-R.4 真实样本本地演练验收边界（2026-12-25 用户确认）
+
+- 用户 2026-12-25 明确确认：真实样本本地导入演练已在本机完成并可用；M9.1.5 / C1-R.4 据此收口，M9 总体 10 / 10 归档。
+- 仓库 / AI 本轮未读取 `migration/` 真实导入包、任务 / 邮件内容或 token，未独立复核真实导入计数、备份 / 回滚细节或幂等重跑次数，也未复算附件 / 提醒数量；本指南与验收摘要不编造脱敏计数或未见的验证步骤。
+- 真实演练的操作前置仍适用于后续再次操作：停止应用 / 短暂停写、先 `--dry-run` 核对、显式 `--backup` / `--database`、`--apply`、核对计数 / 警告、重跑确认 create 0 / unchanged、使用 `pnpm db:restore` 验证备份恢复 / 回滚；token 仅进程内存、永不落盘。
+- 验收记录见 [M9 验收](../audits/2026-12-25-m9-acceptance.md) 与 [M9 归档](../plan/archive/todo-archive-phases-m9.md)。
 
 ## 5. 字段映射摘要
 
