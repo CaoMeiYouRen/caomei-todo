@@ -1,6 +1,6 @@
 # 待办归档
 
-> 版本：v1.8 │ 日期：2026-12-24
+> 版本：v1.9 │ 日期：2026-12-25
 > 只保留已收口阶段的索引；阶段正文在需要时迁入 `archive/todo-archive-phases-*.md`。归档规则见 [规划规范](../standards/planning.md) §8。
 
 ## 归档索引
@@ -16,6 +16,7 @@
 | M6 | 对齐补完与本机收口：偏好、背景、复制、只读、离线拒绝、恢复、文案、F6/缩放 | 已闭环（12 / 12）；环境类验收留 Backlog | [todo-archive-phases-m6](./archive/todo-archive-phases-m6.md) | 2026-12-10 |
 | M7 | 质量、发布与回归收口：CI / Docker 发布、审计 follow-up、E1、多库预研、环境验收准备 | 已归档（16 / 16；附 2 项遗留：发布运行阻塞、CodeQL 复扫）；环境类验收留 Backlog | [todo-archive-phases-m7](./archive/todo-archive-phases-m7.md) | 2026-12-19 |
 | M8 | 数据迁入与边界收口：M7 遗留收尾 + Microsoft To Do 一次性只读迁入 | 已归档（12 / 12；M8.2.7 真实设备码登录与人工样本核对 2026-12-24 验收通过） | [todo-archive-phases-m8](./archive/todo-archive-phases-m8.md) · [验收](../audits/2026-12-24-m8-acceptance.md) | 2026-12-24 |
+| M9 | 导入落地与多端体验收尾：C1-R 导入落地 + C2 多端同步与体验 + U1 边界生成器 / UI 小包 | 已归档（10 / 10；M9.1.5 / C1-R.4 由用户 2026-12-25 确认本机真实导入可用，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节） | [todo-archive-phases-m9](./archive/todo-archive-phases-m9.md) · [验收](../audits/2026-12-25-m9-acceptance.md) | 2026-12-25 |
 
 ## 说明
 

@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v1.9 │ 日期：2026-12-24
+> 版本：v2.0 │ 日期：2026-12-25
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -29,8 +29,8 @@
 | [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md) | M7.4.1 方言清单、阻断与工作量估算 |
 | [Postgres 演练方案](../design/15-postgres-rehearsal.md) | M7.4.2 CI service、迁移 / 核心 e2e 草案与未验证项 |
 | [阶段索引](../plan/roadmap.md) | 阶段状态索引 |
-| [当前阶段待办](../plan/todo.md) | M9 导入落地与多端体验收尾进度与原子条目 |
-| [M9 规划依据草案](../plan/drafts/2026-12-24-next-stage-planning.md) | 候选方案、切片、隐私边界与用户裁定记录（已登记 M9） |
+| [当前阶段待办](../plan/todo.md) | 当前无进行中阶段；M9 已归档（10 / 10）与未授权候选入口 |
+| [M9 规划依据草案](../plan/drafts/2026-12-24-next-stage-planning.md) | 候选方案、切片、隐私边界与用户裁定记录（M9 已归档 10 / 10；C4–C7 未授权） |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
 | [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 | [真实环境 runbook](../guides/real-environment-runbook.md) | B03 / B15 / B17 / B18 / B19 / B25 / B27 的可复跑步骤与判定 |
@@ -69,4 +69,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目处于 **M9 导入落地与多端体验收尾**（进行中 9 / 10，2026-12-24 用户授权启动；方案 A：C1-R 主方向 + C2 可并入 + U1 按容量）。M0–M8 已归档（M8 12 / 12），进度见 [当前阶段待办](../plan/todo.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，规划依据见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)，未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
+项目当前**无进行中阶段**；M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10；M9.1.5 / C1-R.4 依据用户本机确认，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节）。M0–M9 均已归档，摘要见 [M9 验收](../audits/2026-12-25-m9-acceptance.md) 与 [当前阶段待办](../plan/todo.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，下阶段候选见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)（C4–C7 未授权），其他未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
