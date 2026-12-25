@@ -48,7 +48,7 @@
 
 - M8 数据迁入与边界收口（已归档 12 / 12）：C3 前置已闭环（Docker 发布成功、CodeQL / Dependabot open 0、PR #3 已合并、issue #1/#2 已关闭）+ C1 Microsoft To Do 一次性只读迁入（CLI、字段映射、重复规则、幂等 import-map、dry-run、测试与文档；真实账号设备码登录与人工样本核对 2026-12-24 验收通过）。
 - M9 导入落地与多端体验收尾（已归档 10 / 10，2026-12-25）：C1-R 本地 apply CLI、备份 / 幂等 / 回滚 / 报告；C2 多端同步与体验；U1 B44 生成器 / UI 小包。M9.1.5 / C1-R.4 依据用户本机确认，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节。
-- M10 实例维护者 CLI 与测试基建（进行中，2026-12-25 启动）：组合 A（K1 维护者 CLI + K2 测试基建与文案回归核心；B26 后置）。
+- M10 实例维护者 CLI 与测试基建（进行中，2026-12-25 启动）：组合 A（K1 维护者 CLI + K2 测试基建与文案回归核心；B26 后置）；首切片 K1.1 只读盘点与安全确认契约已落地，见 [维护者 CLI 指南](docs/guides/user-maintenance.md)。
 
 > 路线图与验收见 [M0–M10 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
 
@@ -201,6 +201,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | [UI 设计审计](docs/design/08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
 | [部署指南](docs/guides/deployment.md) | Docker Compose、环境变量、反向代理、备份、升级与排障 |
 | [边界测试数据生成器](docs/guides/boundary-fixture.md) | B44 / U1.1 固定 seed 合成 fixture、场景元信息与安全边界 |
+| [维护者 CLI 指南](docs/guides/user-maintenance.md) | `user:list` / `user:show` 只读盘点、输出字段、退出码、确认契约与安全边界 |
 | [规范索引](docs/standards/index.md) | 协作、开发、测试、Git、安全、审计、规划规范 |
 | [规划索引](docs/plan/roadmap.md) | 阶段状态、当前待办与 Backlog |
 | [下一阶段规划草案](docs/plan/drafts/2026-12-25-next-stage-planning.md) | 组合 A 已登记为 M10（K1 + K2 核心）；K3–K7 仍为未授权候选 |

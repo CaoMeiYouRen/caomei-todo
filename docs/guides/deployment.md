@@ -94,6 +94,18 @@ docker compose start server cron
 
 `pnpm user:create` 需要源码仓库和 Node.js，运行时镜像里没有这个脚本。也可以先把 3000 端口限制在 `127.0.0.1`，通过 SSH 隧道完成首用户注册，再开放反向代理。
 
+### 1.4.1 维护者 CLI（只读盘点）
+
+无 SMTP / 无管理后台时，可用维护者 CLI 只读盘点本地账号（仅用户元数据与会话计数，不输出密码哈希、token 或任务正文）：
+
+```bash
+pnpm user:list --database /srv/caomei-todo/data/caomei-todo.sqlite
+pnpm user:show --user admin@example.com --database /srv/caomei-todo/data/caomei-todo.sqlite
+pnpm user:list --json
+```
+
+完整命令、输出字段、退出码、安全确认契约与 WAL 只读快照边界见 [维护者 CLI 指南](./user-maintenance.md)。当前切片只读；禁用 / 撤销会话 / 重置密码 / 删除边界将在 M10.1 后续切片提供。
+
 ### 1.5 本地构建（可选）
 
 生产不需要在服务器上构建。需要验证本地代码时，叠加 build 覆盖文件：

@@ -1,0 +1,255 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import {
+    USER_MAINTENANCE_EXIT_CODES,
+    findUserInventory,
+    listUserInventory,
+    openReadonlyUserDatabase,
+    type ReadonlyUserDatabase,
+    type UserInventoryRecord,
+} from '../server/services/users/maintenance'
+
+export interface UserMaintenanceCliIo {
+    log(message: string): void
+    error(message: string): void
+}
+
+export interface UserMaintenanceCliOptions {
+    now?: Date
+}
+
+const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+const USAGE = `维护者 CLI（只读盘点）
+
+用法：
+  pnpm user:list [--database <path>] [--json]
+  pnpm user:show --user <用户 ID 或邮箱> [--database <path>] [--json]
+  pnpm exec tsx scripts/user-maintenance.ts <list|show> [选项]
+
+选项：
+  --user <id|email>   要查询的用户 ID 或邮箱（show 必填）
+  --database <path>   SQLite 文件或 sqlite:// URL；默认 DATABASE_URL / .env / sqlite://./data/caomei-todo.sqlite
+  --json              输出 JSON（仅白名单元数据）
+  --dry-run           显式声明只读（只读盘点命令默认即只读；不写库）
+  --apply             预留：本切片只读命令拒绝，变更命令在后续切片提供
+  --confirm <值>      预留：变更操作二次确认（必须匹配目标用户 ID 或邮箱）；只读命令拒绝
+  -h, --help          显示本帮助
+
+退出码：
+  0 成功；1 参数 / 命令 / 确认拒绝；2 数据源错误；3 目标用户不存在
+
+安全边界：
+  - 仅只读打开 SQLite，不执行 migration、不创建数据库或写入数据。
+  - 仅输出用户元数据与会话计数；不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文。
+  - 不导入应用运行环境或 better-auth 登录逻辑；不访问网络。`
+
+function readDotEnvValue(key: string): string | undefined {
+    const envPath = join(PROJECT_ROOT, '.env')
+    if (!existsSync(envPath)) {
+        return undefined
+    }
+    try {
+        for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+            const trimmed = line.trim()
+            if (!trimmed || trimmed.startsWith('#')) {
+                continue
+            }
+            const index = trimmed.indexOf('=')
+            if (index === -1) {
+                continue
+            }
+            if (trimmed.slice(0, index).trim() !== key) {
+                continue
+            }
+            const value = trimmed.slice(index + 1).trim().replace(/^['"]|['"]$/g, '')
+            return value || undefined
+        }
+    } catch {
+        // .env 不可读时退回环境变量 / 默认路径。
+    }
+    return undefined
+}
+
+function normalizeDatabaseUrl(value: string | undefined): string {
+    const raw = value?.trim()
+    if (!raw) {
+        return 'sqlite://./data/caomei-todo.sqlite'
+    }
+    if (raw === ':memory:') {
+        return 'sqlite://:memory:'
+    }
+    if (raw.startsWith('sqlite://')) {
+        return raw
+    }
+    return `sqlite://${resolve(raw)}`
+}
+
+function resolveDatabaseFile(databaseUrl: string): string {
+    const raw = databaseUrl.slice('sqlite://'.length)
+    if (!raw) {
+        throw new Error('DATABASE_URL 缺少 SQLite 路径')
+    }
+    if (raw === ':memory:') {
+        return raw
+    }
+    return isAbsolute(raw) ? raw : resolve(process.cwd(), raw)
+}
+
+/**
+ * 文本输出清洗控制字符 / ANSI 转义，避免显示名或邮箱污染终端；JSON 输出由 JSON.stringify 转义。
+ */
+function sanitizeText(value: string): string {
+    let result = ''
+    for (const char of value) {
+        const code = char.codePointAt(0) ?? 0
+        const unsafe = code < 0x20 || (code >= 0x7f && code <= 0x9f)
+        result += unsafe ? '?' : char
+    }
+    return result
+}
+
+function formatUserLine(user: UserInventoryRecord): string {
+    return `${sanitizeText(user.id)} | ${sanitizeText(user.email)} | ${sanitizeText(user.name)} | ${user.disabled ? '已禁用' : '正常'} | 会话 ${user.sessions.active}/${user.sessions.total} | 创建 ${sanitizeText(user.createdAt)}`
+}
+
+function formatUserDetail(user: UserInventoryRecord): string {
+    return [
+        `ID：${sanitizeText(user.id)}`,
+        `邮箱：${sanitizeText(user.email)}`,
+        `显示名：${sanitizeText(user.name)}`,
+        `邮箱已验证：${user.emailVerified ? '是' : '否'}`,
+        `禁用状态：${user.disabled ? '已禁用' : '正常'}`,
+        `会话：活跃 ${user.sessions.active} / 总计 ${user.sessions.total}`,
+        `创建时间：${sanitizeText(user.createdAt)}`,
+        `更新时间：${sanitizeText(user.updatedAt)}`,
+    ].join('\n')
+}
+
+function errorMessage(error: unknown): string {
+    const message = error instanceof Error ? error.message : String(error)
+    return message.length > 300 ? `${message.slice(0, 297)}...` : message
+}
+
+/**
+ * 维护者 CLI 入口；只读盘点，返回稳定退出码，便于单测与脚本编排。
+ */
+export async function runUserMaintenanceCli(
+    argv: string[],
+    io: UserMaintenanceCliIo = console,
+    env: NodeJS.ProcessEnv = process.env,
+    options: UserMaintenanceCliOptions = {},
+): Promise<number> {
+    let values: {
+        help?: boolean
+        user?: string
+        database?: string
+        json?: boolean
+        'dry-run'?: boolean
+        apply?: boolean
+        confirm?: string
+    }
+    let positionals: string[]
+    try {
+        const parsed = parseArgs({
+            args: argv,
+            options: {
+                help: { type: 'boolean', short: 'h' },
+                user: { type: 'string' },
+                database: { type: 'string' },
+                json: { type: 'boolean' },
+                'dry-run': { type: 'boolean' },
+                apply: { type: 'boolean' },
+                confirm: { type: 'string' },
+            },
+            allowPositionals: true,
+        })
+        values = parsed.values
+        positionals = parsed.positionals
+    } catch (error) {
+        io.error(errorMessage(error))
+        io.error(USAGE)
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values.help) {
+        io.log(USAGE)
+        return USER_MAINTENANCE_EXIT_CODES.ok
+    }
+    if (positionals.length !== 1) {
+        io.error(positionals.length === 0 ? '需要子命令：list 或 show' : '只支持一个子命令：list 或 show')
+        io.error(USAGE)
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    const command = positionals[0]
+    if (command !== 'list' && command !== 'show') {
+        io.error('只支持子命令：list 或 show')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values.apply || values.confirm !== undefined) {
+        io.error('只读盘点命令不支持 --apply / --confirm；变更操作将在后续切片提供')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values.database !== undefined && !values.database.trim()) {
+        io.error('--database 不能为空')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (command === 'list' && values.user !== undefined) {
+        io.error('list 不接受 --user；请使用 show --user <用户 ID 或邮箱>')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (command === 'show' && (!values.user || !values.user.trim())) {
+        io.error('show 需要 --user <用户 ID 或邮箱>')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+
+    let session: ReadonlyUserDatabase | null = null
+    try {
+        const databaseInput = values.database ?? env.DATABASE_URL ?? readDotEnvValue('DATABASE_URL')
+        const sourcePath = resolveDatabaseFile(normalizeDatabaseUrl(databaseInput))
+        session = openReadonlyUserDatabase(sourcePath)
+        const now = options.now ?? new Date()
+        if (command === 'list') {
+            const users = listUserInventory(session.reader, { now })
+            if (values.json) {
+                io.log(JSON.stringify({ users, total: users.length }, null, 2))
+            } else {
+                io.log(`用户总数：${users.length}`)
+                for (const user of users) {
+                    io.log(formatUserLine(user))
+                }
+            }
+            return USER_MAINTENANCE_EXIT_CODES.ok
+        }
+        const user = findUserInventory(session.reader, values.user!, { now })
+        if (!user) {
+            io.error('未找到目标用户')
+            return USER_MAINTENANCE_EXIT_CODES.notFound
+        }
+        if (values.json) {
+            io.log(JSON.stringify({ user }, null, 2))
+        } else {
+            io.log(formatUserDetail(user))
+        }
+        return USER_MAINTENANCE_EXIT_CODES.ok
+    } catch (error) {
+        io.error(`用户盘点失败：${errorMessage(error)}`)
+        return USER_MAINTENANCE_EXIT_CODES.dataSource
+    } finally {
+        session?.close()
+    }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    runUserMaintenanceCli(process.argv.slice(2))
+        .then((code) => {
+            if (code !== 0) {
+                process.exitCode = code
+            }
+        })
+        .catch((error: unknown) => {
+            console.error(errorMessage(error))
+            process.exitCode = USER_MAINTENANCE_EXIT_CODES.dataSource
+        })
+}

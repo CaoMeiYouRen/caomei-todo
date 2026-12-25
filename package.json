@@ -27,6 +27,8 @@
     "deploy:check": "node scripts/check-deploy-paths.mjs",
     "i18n:check": "node scripts/check-i18n-keys.mjs",
     "user:create": "tsx scripts/create-user.ts",
+    "user:list": "tsx scripts/user-maintenance.ts list",
+    "user:show": "tsx scripts/user-maintenance.ts show",
     "check": "pnpm ai:check && pnpm audit:docs:check && pnpm docs:links:check && pnpm deploy:check && pnpm i18n:check && pnpm api:errors:check && pnpm plan:check && pnpm lint:check && pnpm lint:css:check && pnpm lint:md:check && pnpm typecheck && pnpm test:unit && pnpm build && pnpm test:smoke && pnpm test:integration",
     "commit": "cz",
     "prepare": "husky",

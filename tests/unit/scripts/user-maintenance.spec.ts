@@ -1,0 +1,625 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import Database from 'better-sqlite3'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+    USER_MAINTENANCE_EXIT_CODES,
+    resolveMutationConfirmation,
+} from '../../../server/services/users/maintenance'
+import { runUserMaintenanceCli } from '../../../scripts/user-maintenance'
+
+const NOW = new Date('2026-12-25T12:00:00.000Z')
+
+const SENSITIVE = {
+    passwordHash: 'SYNTHETIC_PASSWORD_HASH_DO_NOT_LEAK',
+    sessionToken: 'SYNTHETIC_SESSION_TOKEN_DO_NOT_LEAK',
+    verificationValue: 'SYNTHETIC_VERIFICATION_VALUE_DO_NOT_LEAK',
+    taskTitle: 'SYNTHETIC_TASK_TITLE_DO_NOT_LEAK',
+    taskNotes: 'SYNTHETIC_TASK_NOTES_DO_NOT_LEAK',
+}
+
+const USER_COLUMNS = `"id" text PRIMARY KEY NOT NULL, "name" text NOT NULL, "email" text NOT NULL UNIQUE,
+    "emailVerified" integer NOT NULL, "image" text, "createdAt" date NOT NULL, "updatedAt" date NOT NULL`
+
+const SESSION_COLUMNS = `"id" text PRIMARY KEY NOT NULL, "expiresAt" date NOT NULL, "token" text NOT NULL UNIQUE,
+    "createdAt" date NOT NULL, "updatedAt" date NOT NULL, "ipAddress" text, "userAgent" text, "userId" text NOT NULL`
+
+function createSchemaSql(options: { missingUserColumn?: boolean } = {}): string {
+    const userColumns = options.missingUserColumn
+        ? USER_COLUMNS.replace(', "createdAt" date NOT NULL', '')
+        : USER_COLUMNS
+    return `
+        CREATE TABLE "user" (${userColumns});
+        CREATE TABLE "session" (${SESSION_COLUMNS});
+        CREATE TABLE "account" (
+            "id" text PRIMARY KEY NOT NULL, "accountId" text NOT NULL, "providerId" text NOT NULL,
+            "userId" text NOT NULL, "password" text, "createdAt" date NOT NULL, "updatedAt" date NOT NULL
+        );
+        CREATE TABLE "verification" (
+            "id" text PRIMARY KEY NOT NULL, "identifier" text NOT NULL, "value" text NOT NULL,
+            "expiresAt" date NOT NULL, "createdAt" date NOT NULL, "updatedAt" date NOT NULL
+        );
+        CREATE TABLE "tasks" ("id" text PRIMARY KEY NOT NULL, "title" text NOT NULL, "notes" text);
+    `
+}
+
+function seedUsers(db: Database.Database): void {
+    const users = [
+        ['u-1', 'Alpha User', 'alpha@example.com', 0, '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z'],
+        ['u-2', 'Beta User', 'Beta@Example.com', 1, '2026-12-03T00:00:00.000Z', '2026-12-04T00:00:00.000Z'],
+        ['u-3', 'Gamma User', 'gamma@example.com', 0, '2026-12-05T00:00:00.000Z', '2026-12-06T00:00:00.000Z'],
+    ]
+    const insertUser = db.prepare(
+        `INSERT INTO "user" ("id", "name", "email", "emailVerified", "image", "createdAt", "updatedAt")
+         VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+    )
+    for (const user of users) {
+        insertUser.run(...user)
+    }
+    const insertSession = db.prepare(
+        `INSERT INTO "session" ("id", "expiresAt", "token", "createdAt", "updatedAt", "ipAddress", "userAgent", "userId")
+         VALUES (?, ?, ?, ?, ?, '', '', ?)`,
+    )
+    insertSession.run('s-1', '2027-01-24T00:00:00.000Z', SENSITIVE.sessionToken, '2026-12-05T00:00:00.000Z', '2026-12-05T00:00:00.000Z', 'u-1')
+    insertSession.run('s-2', '2026-12-01T00:00:00.000Z', 'synthetic-expired-token', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z', 'u-1')
+    insertSession.run('s-3', '2027-02-01T00:00:00.000Z', 'synthetic-token-2', '2026-12-04T00:00:00.000Z', '2026-12-04T00:00:00.000Z', 'u-2')
+    db.prepare(
+        `INSERT INTO "account" ("id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt")
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run('account-1', 'u-1', 'credential', 'u-1', SENSITIVE.passwordHash, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')
+    db.prepare(
+        `INSERT INTO "verification" ("id", "identifier", "value", "expiresAt", "createdAt", "updatedAt")
+         VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run('verification-1', 'alpha@example.com', SENSITIVE.verificationValue, '2027-01-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')
+    db.prepare('INSERT INTO "tasks" ("id", "title", "notes") VALUES (?, ?, ?)')
+        .run('task-1', SENSITIVE.taskTitle, SENSITIVE.taskNotes)
+}
+
+function seedDatabase(
+    path: string,
+    options: { disabledColumn?: boolean, missingUserColumn?: boolean, wal?: boolean } = {},
+): Database.Database {
+    const db = new Database(path)
+    if (options.wal) {
+        db.pragma('journal_mode = WAL')
+    }
+    db.exec(createSchemaSql(options))
+    if (options.disabledColumn) {
+        db.exec('ALTER TABLE "user" ADD COLUMN "disabled" integer NOT NULL DEFAULT 0')
+    }
+    seedUsers(db)
+    return db
+}
+
+function captureIo() {
+    const logs: string[] = []
+    const errors: string[] = []
+    return {
+        io: {
+            log: (message: string) => logs.push(message),
+            error: (message: string) => errors.push(message),
+        },
+        logs,
+        errors,
+        allOutput: () => [...logs, ...errors].join('\n'),
+    }
+}
+
+function fileState(path: string): { hash: string, mtimeMs: number, size: number } {
+    const stat = statSync(path)
+    return {
+        hash: createHash('sha256').update(readFileSync(path)).digest('hex'),
+        mtimeMs: stat.mtimeMs,
+        size: stat.size,
+    }
+}
+
+let root: string
+let databasePath: string
+
+beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'caomei-user-maintenance-'))
+    databasePath = join(root, 'app.sqlite')
+})
+
+afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+})
+
+describe('维护者 CLI 只读盘点', () => {
+    it('list 只输出白名单用户元数据与会话计数，不泄露敏感字段或修改数据库', async () => {
+        const db = seedDatabase(databasePath)
+        db.close()
+        const beforeState = fileState(databasePath)
+        const beforeFiles = readdirSync(root).sort()
+        const capture = captureIo()
+
+        const code = await runUserMaintenanceCli(
+            ['list', '--database', databasePath, '--json'],
+            capture.io,
+            {},
+            { now: NOW },
+        )
+
+        expect(code).toBe(USER_MAINTENANCE_EXIT_CODES.ok)
+        expect(capture.errors).toEqual([])
+        const parsed = JSON.parse(capture.logs.join('\n')) as {
+            total: number
+            users: Array<Record<string, unknown>>
+        }
+        expect(parsed.total).toBe(3)
+        expect(parsed.users.map((user) => user.email)).toEqual([
+            'alpha@example.com',
+            'Beta@Example.com',
+            'gamma@example.com',
+        ])
+        expect(parsed.users[0]).toEqual({
+            id: 'u-1',
+            email: 'alpha@example.com',
+            name: 'Alpha User',
+            emailVerified: false,
+            disabled: false,
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-02T00:00:00.000Z',
+            sessions: { active: 1, total: 2 },
+        })
+        expect(Object.keys(parsed.users[0]!).sort()).toEqual([
+            'createdAt',
+            'disabled',
+            'email',
+            'emailVerified',
+            'id',
+            'name',
+            'sessions',
+            'updatedAt',
+        ])
+        expect(parsed.users[1]).toMatchObject({
+            id: 'u-2',
+            email: 'Beta@Example.com',
+            emailVerified: true,
+            sessions: { active: 1, total: 1 },
+        })
+        expect(parsed.users[2]).toMatchObject({
+            id: 'u-3',
+            sessions: { active: 0, total: 0 },
+        })
+        for (const value of Object.values(SENSITIVE)) {
+            expect(capture.allOutput()).not.toContain(value)
+        }
+        expect(fileState(databasePath)).toEqual(beforeState)
+        expect(readdirSync(root).sort()).toEqual(beforeFiles)
+    })
+
+    it('show 支持按 ID 或邮箱（大小写不敏感）查询，未找到时不回显输入', async () => {
+        const db = seedDatabase(databasePath)
+        db.close()
+
+        const byId = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'u-1', '--database', databasePath, '--json'],
+            byId.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(byId.logs.join('\n'))).toEqual({
+            user: {
+                id: 'u-1',
+                email: 'alpha@example.com',
+                name: 'Alpha User',
+                emailVerified: false,
+                disabled: false,
+                createdAt: '2026-12-01T00:00:00.000Z',
+                updatedAt: '2026-12-02T00:00:00.000Z',
+                sessions: { active: 1, total: 2 },
+            },
+        })
+
+        const byEmail = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'BETA@example.com', '--database', databasePath],
+            byEmail.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(byEmail.logs.join('\n')).toContain('ID：u-2')
+        expect(byEmail.logs.join('\n')).toContain('邮箱已验证：是')
+        expect(byEmail.logs.join('\n')).toContain('会话：活跃 1 / 总计 1')
+
+        const injection = `' OR 1=1 --`
+        const missing = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', injection, '--database', databasePath],
+            missing.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.notFound)
+        expect(missing.logs).toEqual([])
+        expect(missing.errors.join('\n')).toContain('未找到目标用户')
+        expect(missing.allOutput()).not.toContain('1=1')
+
+        for (const capture of [byId, byEmail]) {
+            for (const value of Object.values(SENSITIVE)) {
+                expect(capture.allOutput()).not.toContain(value)
+            }
+        }
+    })
+
+    it('disabled 列存在时读取真实值，缺失时保持 false', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.prepare('UPDATE "user" SET "disabled" = 1 WHERE "id" = ?').run('u-2')
+        db.close()
+
+        const list = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', databasePath, '--json'],
+            list.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        const parsed = JSON.parse(list.logs.join('\n')) as {
+            users: Array<{ id: string, disabled: boolean }>
+        }
+        expect(parsed.users.find((user) => user.id === 'u-1')?.disabled).toBe(false)
+        expect(parsed.users.find((user) => user.id === 'u-2')?.disabled).toBe(true)
+
+        const show = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'u-2', '--database', databasePath],
+            show.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(show.logs.join('\n')).toContain('禁用状态：已禁用')
+    })
+
+    it('活跃会话按注入的 now 计算', async () => {
+        const db = seedDatabase(databasePath)
+        db.close()
+
+        const early = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'u-1', '--database', databasePath, '--json'],
+            early.io,
+            {},
+            { now: new Date('2026-01-01T00:00:00.000Z') },
+        )).toBe(0)
+        expect(JSON.parse(early.logs.join('\n')).user.sessions).toEqual({ active: 2, total: 2 })
+
+        const late = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', databasePath, '--json'],
+            late.io,
+            {},
+            { now: new Date('2027-02-02T00:00:00.000Z') },
+        )).toBe(0)
+        const parsed = JSON.parse(late.logs.join('\n')) as {
+            users: Array<{ id: string, sessions: { active: number, total: number } }>
+        }
+        expect(parsed.users.find((user) => user.id === 'u-1')?.sessions).toEqual({ active: 0, total: 2 })
+        expect(parsed.users.find((user) => user.id === 'u-2')?.sessions).toEqual({ active: 0, total: 1 })
+    })
+
+    it('空用户列表可正常返回，show 未找到返回退出码 3', async () => {
+        const db = new Database(databasePath)
+        db.exec(createSchemaSql())
+        db.close()
+
+        const list = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', databasePath, '--json'],
+            list.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(list.logs.join('\n'))).toEqual({ users: [], total: 0 })
+
+        const show = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'missing@example.com', '--database', databasePath],
+            show.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.notFound)
+        expect(show.errors.join('\n')).not.toContain('missing@example.com')
+    })
+
+    it('WAL / sidecar 数据库走临时快照只读打开，不改源库与 sidecar', async () => {
+        const db = seedDatabase(databasePath, { wal: true })
+        try {
+            db.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?').run('Alpha WAL', 'u-1')
+            expect(existsSync(`${databasePath}-wal`)).toBe(true)
+            expect(existsSync(`${databasePath}-shm`)).toBe(true)
+            const paths = [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]
+            const beforeStates = Object.fromEntries(paths.map((path) => [path, fileState(path)]))
+            const beforeFiles = readdirSync(root).sort()
+            const capture = captureIo()
+
+            const code = await runUserMaintenanceCli(
+                ['show', '--user', 'u-1', '--database', databasePath, '--json'],
+                capture.io,
+                {},
+                { now: NOW },
+            )
+
+            expect(code).toBe(0)
+            expect(JSON.parse(capture.logs.join('\n')).user.name).toBe('Alpha WAL')
+            for (const path of paths) {
+                expect(fileState(path)).toEqual(beforeStates[path])
+            }
+            expect(readdirSync(root).sort()).toEqual(beforeFiles)
+        } finally {
+            db.close()
+        }
+    })
+
+    it('clean-close 的 WAL 数据库（无 sidecar）直接只读打开且不产生新文件', async () => {
+        const db = seedDatabase(databasePath, { wal: true })
+        db.close()
+        expect(existsSync(`${databasePath}-wal`)).toBe(false)
+        const beforeState = fileState(databasePath)
+        const beforeFiles = readdirSync(root).sort()
+        const capture = captureIo()
+
+        const code = await runUserMaintenanceCli(
+            ['show', '--user', 'u-1', '--database', databasePath, '--json'],
+            capture.io,
+            {},
+            { now: NOW },
+        )
+
+        expect(code).toBe(0)
+        expect(JSON.parse(capture.logs.join('\n')).user.id).toBe('u-1')
+        expect(fileState(databasePath)).toEqual(beforeState)
+        expect(readdirSync(root).sort()).toEqual(beforeFiles)
+    })
+
+    it('临时快照复制失败时返回数据源错误并清理临时目录', async () => {
+        const db = seedDatabase(databasePath)
+        db.close()
+        mkdirSync(`${databasePath}-wal`)
+        const fakeTmp = join(root, 'fake-tmp')
+        mkdirSync(fakeTmp)
+        const previousTmp = process.env.TMPDIR
+        process.env.TMPDIR = fakeTmp
+        try {
+            const capture = captureIo()
+            const code = await runUserMaintenanceCli(
+                ['list', '--database', databasePath],
+                capture.io,
+                {},
+                { now: NOW },
+            )
+            expect(code).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+            expect(capture.errors.join('\n')).toContain('无法以只读方式打开数据库')
+            expect(capture.errors.join('\n')).not.toContain(databasePath)
+            expect(readdirSync(fakeTmp)).toEqual([])
+        } finally {
+            if (previousTmp === undefined) {
+                delete process.env.TMPDIR
+            } else {
+                process.env.TMPDIR = previousTmp
+            }
+        }
+    })
+
+    it('文本输出清洗控制字符 / ANSI，JSON 仍保持安全转义', async () => {
+        const db = seedDatabase(databasePath)
+        db.prepare('UPDATE "user" SET "name" = ? WHERE "id" = ?').run('Evil\u001b[31m\nName', 'u-1')
+        db.close()
+
+        const text = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'u-1', '--database', databasePath],
+            text.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        const detail = text.logs.join('\n')
+        expect(detail).not.toContain('\u001b')
+        expect(detail.split('\n')).toHaveLength(8)
+
+        const list = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', databasePath],
+            list.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(list.logs.join('\n')).not.toContain('\u001b')
+        expect(list.logs).toHaveLength(4)
+
+        const json = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'u-1', '--database', databasePath, '--json'],
+            json.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(json.logs.join('\n')).not.toContain('\u001b')
+        expect(JSON.parse(json.logs.join('\n')).user.name).toBe('Evil\u001b[31m\nName')
+    })
+
+    it('邮箱查询支持 Unicode 大小写，多个仅大小写不同匹配时 fail-closed', async () => {
+        const unicodePath = join(root, 'unicode.sqlite')
+        const db = new Database(unicodePath)
+        db.exec(createSchemaSql())
+        const insertUser = db.prepare(
+            `INSERT INTO "user" ("id", "name", "email", "emailVerified", "image", "createdAt", "updatedAt")
+             VALUES (?, ?, ?, 0, NULL, ?, ?)`,
+        )
+        const nowText = '2026-12-01T00:00:00.000Z'
+        insertUser.run('u-umlaut', 'Umlaut', 'Ä@example.com', nowText, nowText)
+        insertUser.run('u-dup-a', 'Dup A', 'dup@example.com', nowText, nowText)
+        insertUser.run('u-dup-b', 'Dup B', 'DUP@example.com', nowText, nowText)
+        db.close()
+
+        const unicode = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'ä@example.com', '--database', unicodePath, '--json'],
+            unicode.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(unicode.logs.join('\n')).user.id).toBe('u-umlaut')
+
+        const exact = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'dup@example.com', '--database', unicodePath, '--json'],
+            exact.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(exact.logs.join('\n')).user.id).toBe('u-dup-a')
+
+        const ambiguous = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['show', '--user', 'Dup@example.com', '--database', unicodePath],
+            ambiguous.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(ambiguous.errors.join('\n')).toContain('存在多个仅大小写不同的邮箱匹配，请使用用户 ID')
+        expect(ambiguous.allOutput()).not.toContain('Dup@example.com')
+    })
+})
+
+describe('维护者 CLI 错误与确认契约', () => {
+    it('数据库缺失 / :memory: / 损坏 / 缺表缺列 fail-closed 并返回数据源退出码', async () => {
+        const missing = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', join(root, 'missing.sqlite')],
+            missing.io,
+            {},
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(missing.errors.join('\n')).toContain('数据库文件不存在')
+
+        const memory = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', 'sqlite://:memory:'],
+            memory.io,
+            {},
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(memory.errors.join('\n')).toContain('不支持 :memory:')
+
+        const bareMemory = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', ':memory:'],
+            bareMemory.io,
+            {},
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(bareMemory.errors.join('\n')).toContain('不支持 :memory:')
+
+        const corruptPath = join(root, 'corrupt.sqlite')
+        writeFileSync(corruptPath, 'not a sqlite database')
+        const corrupt = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', corruptPath],
+            corrupt.io,
+            {},
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(corrupt.errors.join('\n')).toContain('用户盘点失败')
+
+        const noSessionPath = join(root, 'no-session.sqlite')
+        const noSession = new Database(noSessionPath)
+        noSession.exec(`CREATE TABLE "user" (${USER_COLUMNS})`)
+        noSession.close()
+        const missingSession = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', noSessionPath],
+            missingSession.io,
+            {},
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(missingSession.errors.join('\n')).toContain('缺少必要的 better-auth 表或列')
+
+        const noColumnPath = join(root, 'no-column.sqlite')
+        const noColumn = new Database(noColumnPath)
+        noColumn.exec(createSchemaSql({ missingUserColumn: true }))
+        noColumn.close()
+        const missingColumn = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--database', noColumnPath],
+            missingColumn.io,
+            {},
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(missingColumn.errors.join('\n')).toContain('缺少必要的 better-auth 表或列')
+    })
+
+    it('参数校验与只读命令拒绝变更参数', async () => {
+        const db = seedDatabase(databasePath)
+        db.close()
+
+        const help = captureIo()
+        expect(await runUserMaintenanceCli(['--help'], help.io)).toBe(0)
+        expect(help.logs.join('\n')).toContain('退出码：')
+        expect(help.logs.join('\n')).toContain('安全边界：')
+
+        const noArgs = captureIo()
+        expect(await runUserMaintenanceCli([], noArgs.io)).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(noArgs.errors.join('\n')).toContain('需要子命令')
+
+        const unknown = captureIo()
+        expect(await runUserMaintenanceCli(['drop'], unknown.io)).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(unknown.errors.join('\n')).toContain('只支持子命令')
+
+        const showWithoutUser = captureIo()
+        expect(await runUserMaintenanceCli(['show', '--database', databasePath], showWithoutUser.io))
+            .toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(showWithoutUser.errors.join('\n')).toContain('show 需要 --user')
+
+        const listWithUser = captureIo()
+        expect(await runUserMaintenanceCli(['list', '--user', 'u-1', '--database', databasePath], listWithUser.io))
+            .toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(listWithUser.errors.join('\n')).toContain('list 不接受 --user')
+
+        const emptyDatabase = captureIo()
+        expect(await runUserMaintenanceCli(['list', '--database', ''], emptyDatabase.io))
+            .toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(emptyDatabase.errors.join('\n')).toContain('--database 不能为空')
+
+        for (const args of [
+            ['list', '--apply', '--database', databasePath],
+            ['show', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            ['show', '--user', 'u-1', '--confirm', 'u-1', '--database', databasePath],
+        ]) {
+            const capture = captureIo()
+            expect(await runUserMaintenanceCli(args, capture.io, {}, { now: NOW }))
+                .toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+            expect(capture.errors.join('\n')).toContain('只读盘点命令不支持 --apply / --confirm')
+        }
+
+        const dryRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['list', '--dry-run', '--json', '--database', databasePath],
+            dryRun.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(dryRun.logs.join('\n')).total).toBe(3)
+    })
+
+    it('通用确认契约：默认 dry-run，写入需显式 --apply 且 --confirm 匹配目标', () => {
+        const target = { targetId: 'u-1', targetEmail: 'Alpha@Example.com' }
+        expect(resolveMutationConfirmation(target)).toEqual({ mode: 'dry-run' })
+        expect(resolveMutationConfirmation({ ...target, dryRun: true })).toEqual({ mode: 'dry-run' })
+        expect(resolveMutationConfirmation({ ...target, apply: true, confirm: 'u-1' }))
+            .toEqual({ mode: 'apply', confirmedBy: 'id' })
+        expect(resolveMutationConfirmation({ ...target, apply: true, confirm: ' alpha@example.com ' }))
+            .toEqual({ mode: 'apply', confirmedBy: 'email' })
+
+        expect(() => resolveMutationConfirmation({ ...target, apply: true }))
+            .toThrow(/需要显式 --apply 与 --confirm/)
+        expect(() => resolveMutationConfirmation({ ...target, apply: true, confirm: '   ' }))
+            .toThrow(/需要显式 --apply 与 --confirm/)
+        expect(() => resolveMutationConfirmation({ ...target, apply: true, confirm: 'wrong-target' }))
+            .toThrow(/必须与目标用户 ID 或邮箱一致/)
+        expect(() => resolveMutationConfirmation({ ...target, apply: true, confirm: 'wrong-target' }))
+            .not.toThrow(/wrong-target/)
+        expect(() => resolveMutationConfirmation({ ...target, apply: true, dryRun: true, confirm: 'u-1' }))
+            .toThrow(/不能同时使用/)
+        expect(() => resolveMutationConfirmation({ ...target, confirm: 'u-1' }))
+            .toThrow(/仅能配合 --apply/)
+    })
+})

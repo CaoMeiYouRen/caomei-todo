@@ -32,6 +32,7 @@
 | [当前阶段待办](../plan/todo.md) | M10 实例维护者 CLI 与测试基建（进行中，组合 A：K1 + K2 核心）；M9 已归档（10 / 10）与未授权候选入口 |
 | [M9 规划依据草案](../plan/drafts/2026-12-24-next-stage-planning.md) | 候选方案、切片、隐私边界与用户裁定记录（M9 已归档 10 / 10；C4–C7 未授权） |
 | [下一阶段规划草案（2026-12-25）](../plan/drafts/2026-12-25-next-stage-planning.md) | 候选评估、组合、放弃条件与用户决策记录（组合 A 已登记为 M10；K3–K7 仍为未授权候选） |
+| [维护者 CLI 指南](../guides/user-maintenance.md) | 只读盘点命令（`user:list` / `user:show`）、输出字段、退出码、确认契约与安全边界 |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
 | [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 | [真实环境 runbook](../guides/real-environment-runbook.md) | B03 / B15 / B17 / B18 / B19 / B25 / B27 的可复跑步骤与判定 |
