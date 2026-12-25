@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.14 │ 日期：2026-12-24 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.15 │ 日期：2026-12-25 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -23,8 +23,9 @@ M0 脚手架 ──► M1 核心 CRUD + 离线 ──► M2 提醒 ──► M3 
 | M7 | 质量、发布与回归收口 | 32–36 天 | CI / 发布链、多库预研与真实环境验收准备 |
 | M8 | 数据迁入与边界收口 | 4–8 天 | Microsoft Graph 语义 / 外部凭据、M7 遗留外部动作 |
 | M9 | 导入落地与多端体验收尾 | 8–16 天 | 真实数据导入本地边界、同步 / 离线回归、容量取舍 |
+| M10 | 实例维护者 CLI 与测试基建 | 4–10 天 | 维护者 CLI 安全边界、测试基建漂移与容量取舍 |
 
-M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（已归档 10 / 10，见 §13）。一期只交付 SQLite。
+M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（已归档 10 / 10，见 §13）；M10 处理实例维护者 CLI 与测试基建（组合 A，进行中，见 §14）。一期只交付 SQLite。
 
 ## 2. 通用完成定义（DoD）
 
@@ -445,7 +446,46 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 **风险与缓解**：真实数据 / token 泄露风险 → 仅本机 `migration/`、token 仅内存、日志计数白名单；C1-R.4 已由用户本机确认完成但仓库未独立复核细节 → 未复核边界如实登记，不编造计数；数据写入风险 → 事务 / 备份 / 回滚 + `security-guardian`；双端 E2E flaky → 先收敛基础设施；生成器误用真实数据 → 明确禁止并只用合成 fixture。
 
-## 14. 不在里程碑内
+## 14. M10 实例维护者 CLI 与测试基建
+
+> 状态：进行中（2026-12-25 授权启动；组合 A：K1 + K2 核心；B26 后置；K3–K7 未授权）。当前正文见 [M10 待办](../plan/todo.md)，规划依据见 [2026-12-25 下一阶段规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)，M9 归档见 [M9 归档](../plan/archive/todo-archive-phases-m9.md)。
+**目标**：在无 SMTP / 无管理后台前提下补齐实例维护者 CLI 的只读盘点、账号状态操作与安全确认边界；同时收敛 E2E 工作流漂移、hydration 等待与 en-US 长文案回归测试基建，全部在仓库内以合成 fixture 完成。
+
+**范围**：K1（B38）M10.1.1 只读盘点与安全确认契约、M10.1.2 禁用 / 启用与撤销会话、M10.1.3 重置密码与删除 / 匿名化边界；K2 核心 M10.2.1 B36 工作流漂移机检、M10.2.2 B37 hydration 等待推广（限额）、M10.2.3 B13 en-US 长文案回归。
+
+**范围外**：B26 提醒投递记录分页（后置、不纳入本轮）；K3–K7 与环境类 / 外部凭据候选；应用内管理后台 / impersonation / 读取任务正文；SMTP / 邮件自助；多实例 / Postgres / MySQL / 原生壳层；物理级联删除任务或附件；自动发布或未经用户要求的 `git push`。
+
+**依赖**：现有 better-auth 表结构（`user` / `session` / `account` / `verification`）、`scripts/create-user.ts`、备份 / 恢复脚本；现有 Playwright / E2E / 视觉基线与 `.github/workflows`；`package.json` scripts 与 boundary fixture。
+
+**环境要求**：本地 Node / `tsx`；隔离临时 SQLite 与合成 fixture；真实 Chromium（既有 Playwright 环境）用于 B13；不读取 `migration/` 真实数据 / 样本 / token，不需要设备 / SMTP / 外部凭据。
+
+**新增依赖**：无新增运行时依赖（CLI 复用 better-sqlite3 / `tsx`；测试复用 Vitest / Playwright）。
+
+### 14.1 主线与原子条目
+
+| 编号 | 条目 | 验收要点 |
+| --- | --- | --- |
+| M10.1.1 | K1.1 维护者 CLI 只读盘点与安全确认契约 | `user:list` / `user:show` 仅输出白名单元数据与会话计数；只读打开不改库 / sidecar；退出码与确认契约可测；不输出密码哈希 / token / 任务正文 |
+| M10.1.2 | K1.2 禁用 / 启用与撤销会话 | 禁用后登录失败；撤销 / 禁用后既有会话访问受保护 API 401；启用后可重新登录；dry-run 不改库；不修改任务数据 |
+| M10.1.3 | K1.3 重置密码与删除 / 匿名化边界 | 重置后旧会话失效且新密码可登录；破坏性操作需显式确认与 dry-run；默认不物理删除任务 / 附件，优先禁用 / 匿名化 / 保留策略；失败可回滚 |
+| M10.2.1 | K2.1 / B36 E2E 工作流漂移机检 | 脚本校验 workflow 与 package.json / 浏览器 / 字体 / 性能预算一致性；负例失败、修复后通过；不改变 workflow 触发 / 权限语义 |
+| M10.2.2 | K2.2 / B37 hydration 等待推广 | 仅迁移判据满足用例；无等待可复现失败、套用后稳定通过；不修改无关断言 |
+| M10.2.3 | K2.3 / B13 en-US 长文案回归 | 真实 Chromium 覆盖关键页面 en-US 长文案亮 / 暗与视口无溢出 / 截断；证据留存 artifacts；不扩大为全站 i18n 重写 |
+
+### 14.2 验收
+
+| 编号 | 验收点 |
+| --- | --- |
+| M10-A1 | K1 CLI 只读盘点 / 禁用 / 撤销会话 / 重置密码 / 删除边界完成并有合成 fixture 单测与 CLI 冒烟；`security-guardian` 专项与 Review Gate Pass |
+| M10-A2 | 破坏性操作无显式确认不执行、dry-run 不改库；默认不物理删除任务 / 附件，遵守不删除用户数据红线 |
+| M10-A3 | K2.1 漂移机检负例失败、修复通过；K2.2 限量迁移可复现；K2.3 en-US 长文案真实 Chromium 证据齐全 |
+| M10-A4 | `pnpm check` 与相关 E2E / 视觉门禁全绿；文档、规划与审计同步；不自动发布 / 不未经授权 push |
+
+**容量**：6 条、4–10 人日（计划 9 人日；草案粗估 4–9.5 人日），单条目 ≤10 个代码文件 / ≤800 行新增（测试与生成物不计）。
+
+**风险与缓解**：误操作 / 误删 → dry-run 默认 + 显式 `--apply` / `--confirm` + 备份与失败回滚；敏感字段泄露 → 列白名单、不调用返回 token 的 auth API、测试断言敏感内容不出现；workflow 规则过严 / hydration 迁移扩散 → 只校验稳定契约、仅迁移判据满足用例；B13 需组件 / 全站改版 → 转独立 Backlog，不扩大范围。
+
+## 15. 不在里程碑内
 
 - 原生 App、应用商店上架。
 - 团队 / 企业功能、SSO、审批流。
@@ -454,7 +494,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 - 多租户 SaaS、计费。
 - 语音输入、AI 自动拆解任务等增强功能（可作为 M6 之后的候选）。
 
-## 15. 复盘节奏
+## 16. 复盘节奏
 
 | 时间 | 内容 | 产出 |
 | --- | --- | --- |

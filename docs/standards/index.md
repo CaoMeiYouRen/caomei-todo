@@ -1,6 +1,6 @@
 # 项目规范索引
 
-> 版本：v2.1 │ 日期：2026-12-25
+> 版本：v2.2 │ 日期：2026-12-25
 > 本文是 AI 与人类协作的规范入口；`AGENTS.md` 是唯一权威事实源，本文只展开其引用的项目级规则。
 
 ## 1. 权威顺序
@@ -20,7 +20,7 @@
 | [需求与验收](../design/01-requirements.md) | 需求编号、优先级、验收要点 |
 | [技术架构](../design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、部署 |
 | [决策记录](../design/03-decisions.md) | ADR、事实修正、待验证清单 |
-| [里程碑](../design/04-roadmap.md) | M0–M9 范围、依赖、验收、停止点 |
+| [里程碑](../design/04-roadmap.md) | M0–M10 范围、依赖、验收、停止点 |
 | [迁移调研](../design/05-migration-microsoft-todo.md) | Graph 可行性、字段映射、限制 |
 | [caomei-ui 评估](../design/06-caomei-ui-reevaluation.md) | 组件库能力、升级注意、剩余缺口 |
 | [To Do 对标](../design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
@@ -29,9 +29,9 @@
 | [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md) | M7.4.1 方言清单、阻断与工作量估算 |
 | [Postgres 演练方案](../design/15-postgres-rehearsal.md) | M7.4.2 CI service、迁移 / 核心 e2e 草案与未验证项 |
 | [阶段索引](../plan/roadmap.md) | 阶段状态索引 |
-| [当前阶段待办](../plan/todo.md) | 当前无进行中阶段；M9 已归档（10 / 10）与未授权候选入口 |
+| [当前阶段待办](../plan/todo.md) | M10 实例维护者 CLI 与测试基建（进行中，组合 A：K1 + K2 核心）；M9 已归档（10 / 10）与未授权候选入口 |
 | [M9 规划依据草案](../plan/drafts/2026-12-24-next-stage-planning.md) | 候选方案、切片、隐私边界与用户裁定记录（M9 已归档 10 / 10；C4–C7 未授权） |
-| [下一阶段候选规划草案（2026-12-25）](../plan/drafts/2026-12-25-next-stage-planning.md) | 候选评估、组合、放弃条件与待用户拍板项（未立项、未建阶段，K1–K7 仅草案代号） |
+| [下一阶段规划草案（2026-12-25）](../plan/drafts/2026-12-25-next-stage-planning.md) | 候选评估、组合、放弃条件与用户决策记录（组合 A 已登记为 M10；K3–K7 仍为未授权候选） |
 | [Backlog](../plan/backlog.md) | 未授权候选、长期主线与冻结项 |
 | [待办归档](../plan/todo-archive.md) | 已收口阶段的索引 |
 | [真实环境 runbook](../guides/real-environment-runbook.md) | B03 / B15 / B17 / B18 / B19 / B25 / B27 的可复跑步骤与判定 |
@@ -70,4 +70,4 @@ pnpm check          # 上述质量门的串联
 
 ## 5. 当前阶段
 
-项目当前**无进行中阶段**；M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10；M9.1.5 / C1-R.4 依据用户本机确认，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节）。M0–M9 均已归档，摘要见 [M9 验收](../audits/2026-12-25-m9-acceptance.md) 与 [当前阶段待办](../plan/todo.md)，阶段索引见 [阶段索引](../plan/roadmap.md)，下阶段候选见 [2026-12-24 规划草案](../plan/drafts/2026-12-24-next-stage-planning.md)（C4–C7 未授权），下一阶段候选评估草案见 [2026-12-25 规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)（未立项），其他未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
+项目当前进行中阶段为 **M10 实例维护者 CLI 与测试基建**（组合 A：K1 维护者 CLI + K2 测试基建与文案回归核心；用户 2026-12-25 决策卡授权；B26 后置；K3–K7 未授权），见 [当前阶段待办](../plan/todo.md) 与 [阶段索引](../plan/roadmap.md)。M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10；M9.1.5 / C1-R.4 依据用户本机确认，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节），摘要见 [M9 验收](../audits/2026-12-25-m9-acceptance.md)。规划依据见 [2026-12-25 规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)，其他未授权候选见 [Backlog](../plan/backlog.md)。任何实现工作先按 [规划规范](./planning.md) 登记与授权。
