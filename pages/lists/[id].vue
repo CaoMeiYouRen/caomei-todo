@@ -374,7 +374,7 @@ await Promise.all([refresh(), refreshTags(), refreshPreferences()])
 const listId = computed(() => typeof route.params.id === 'string' ? route.params.id : '')
 const list = computed(() => lists.value.find((item) => item.id === listId.value))
 
-const { tasks, loading, error, load, update, toggle, batch, reorder, replace, removeLocal } = useTasks(listId)
+const { tasks, loading, error, load, update, toggle, batch, reorder, replace, removeLocal, applyLocal } = useTasks(listId)
 const { revision } = useOfflineSync()
 
 if (list.value) {
@@ -603,7 +603,7 @@ async function onReorder(values: unknown[]): Promise<void> {
 
 function onTaskCreated(task: TaskDto): void {
     if (sortMode.value === 'manual') {
-        tasks.value = insertCreatedTask(tasks.value, task, userSettings.value.addToTop)
+        applyLocal(insertCreatedTask(tasks.value, task, userSettings.value.addToTop))
         return
     }
     // 非手动排序由服务端决定位置，重新拉取避免即时位置与刷新后不一致。

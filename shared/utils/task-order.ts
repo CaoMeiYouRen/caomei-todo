@@ -1,8 +1,10 @@
 /**
  * 按“顶部添加”偏好插入新建任务：开启时放到最前，关闭时追加到末尾。
+ * 同一 id 的既有项会被替换，避免同步刷新与本地新建交错时出现重复行。
  */
-export function insertCreatedTask<T>(tasks: T[], task: T, addToTop: boolean): T[] {
-    return addToTop ? [task, ...tasks] : [...tasks, task]
+export function insertCreatedTask<T extends { id: string }>(tasks: T[], task: T, addToTop: boolean): T[] {
+    const rest = tasks.filter((item) => item.id !== task.id)
+    return addToTop ? [task, ...rest] : [...rest, task]
 }
 
 /**

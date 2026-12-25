@@ -137,6 +137,19 @@ describe('新建任务插入位置', () => {
         expect(insertCreatedTask(tasks, { id: 'c' }, false).map((task) => task.id)).toEqual(['a', 'b', 'c'])
         expect(tasks.map((task) => task.id)).toEqual(['a', 'b'])
     })
+
+    it('同 id 已存在时替换旧项且不产生重复', () => {
+        const tasks = [{ id: 'a', title: 'A' }, { id: 'b', title: '旧' }]
+        expect(insertCreatedTask(tasks, { id: 'b', title: '新' }, true)).toEqual([
+            { id: 'b', title: '新' },
+            { id: 'a', title: 'A' },
+        ])
+        expect(insertCreatedTask(tasks, { id: 'b', title: '新' }, false)).toEqual([
+            { id: 'a', title: 'A' },
+            { id: 'b', title: '新' },
+        ])
+        expect(tasks.map((task) => task.title)).toEqual(['A', '旧'])
+    })
 })
 
 describe('星标置顶', () => {

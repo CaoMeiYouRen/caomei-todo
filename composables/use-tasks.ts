@@ -24,25 +24,49 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
     const { queueTaskCreate, queueTaskUpdate, queueTaskDelete } = useOfflineSync()
 
     const listIdValue = computed(() => toValue(listId))
+    let loadSeq = 0
+
+    /**
+     * 应用本地变更并作废进行中的旧快照加载，避免 SSE 触发的刷新覆盖新状态。
+     */
+    function applyLocal(next: TaskDto[]): void {
+        loadSeq += 1
+        loading.value = false
+        tasks.value = next
+    }
 
     async function load(): Promise<void> {
         if (!listIdValue.value) {
             return
         }
+        const seq = ++loadSeq
         loading.value = true
         error.value = ''
         try {
-            tasks.value = await requestFetch<TaskDto[]>(`/api/lists/${listIdValue.value}/tasks`)
+            const loaded = await requestFetch<TaskDto[]>(`/api/lists/${listIdValue.value}/tasks`)
+            if (seq !== loadSeq) {
+                return
+            }
+            tasks.value = loaded
         } catch (cause) {
+            if (seq !== loadSeq) {
+                return
+            }
             if (import.meta.client) {
                 const { readLocalTasks } = await import('~/lib/offline-read')
-                tasks.value = await readLocalTasks(listIdValue.value)
+                const localTasks = await readLocalTasks(listIdValue.value)
+                if (seq !== loadSeq) {
+                    return
+                }
+                tasks.value = localTasks
                 error.value = navigator.onLine ? apiErrorMessage(cause) : ''
             } else {
                 error.value = apiErrorMessage(cause)
             }
         } finally {
-            loading.value = false
+            if (seq === loadSeq) {
+                loading.value = false
+            }
         }
     }
 
@@ -50,7 +74,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         const payload = typeof input === 'string' ? { title: input } : input
         if (import.meta.client && !navigator.onLine) {
             const created = await queueTaskCreate(listIdValue.value, payload)
-            tasks.value = [...tasks.value, created]
+            applyLocal([...tasks.value, created])
             await Promise.all([refreshLists(true), refreshSmartCounts()])
             return created
         }
@@ -59,13 +83,13 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
                 method: 'POST',
                 body: payload,
             })
-            tasks.value = [...tasks.value, created]
+            applyLocal([...tasks.value, created])
             await Promise.all([refreshLists(true), refreshSmartCounts()])
             return created
         } catch (cause) {
             if (import.meta.client) {
                 const created = await queueTaskCreate(listIdValue.value, payload)
-                tasks.value = [...tasks.value, created]
+                applyLocal([...tasks.value, created])
                 await Promise.all([refreshLists(true), refreshSmartCounts()])
                 return created
             }
@@ -79,7 +103,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
             if (!updated) {
                 throw new Error('本地任务不存在，请刷新后重试')
             }
-            tasks.value = replaceTask(tasks.value, updated)
+            applyLocal(replaceTask(tasks.value, updated))
             await Promise.all([refreshLists(true), refreshSmartCounts()])
             return updated
         }
@@ -87,7 +111,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
             method: 'PUT',
             body: patch,
         })
-        tasks.value = replaceTask(tasks.value, updated)
+        applyLocal(replaceTask(tasks.value, updated))
         await Promise.all([refreshLists(true), refreshSmartCounts()])
         return updated
     }
@@ -125,16 +149,16 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         } else {
             await requestFetch(`/api/tasks/${taskId}`, { method: 'DELETE' })
         }
-        tasks.value = tasks.value.filter((task) => task.id !== taskId)
+        applyLocal(tasks.value.filter((task) => task.id !== taskId))
         await Promise.all([refreshLists(true), refreshSmartCounts()])
     }
 
     function replace(updated: TaskDto): void {
-        tasks.value = replaceTask(tasks.value, updated)
+        applyLocal(replaceTask(tasks.value, updated))
     }
 
     function removeLocal(taskId: string): void {
-        tasks.value = tasks.value.filter((task) => task.id !== taskId)
+        applyLocal(tasks.value.filter((task) => task.id !== taskId))
     }
 
     return {
@@ -150,6 +174,7 @@ export function useTasks(listId: MaybeRefOrGetter<string>) {
         remove,
         replace,
         removeLocal,
+        applyLocal,
     }
 }
 
