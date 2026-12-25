@@ -111,7 +111,7 @@
 
 - M0–M9 的范围与验收：`docs/design/04-roadmap.md`。
 - 当前无进行中阶段；M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10），见 `docs/audits/2026-12-25-m9-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m9.md`。
-- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（M9 已归档；C4–C7 仍为未授权候选，不自动启动）。
+- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（M9 已归档；C4–C7 仍为未授权候选，不自动启动）；下一阶段候选评估草案：`docs/plan/drafts/2026-12-25-next-stage-planning.md`（未立项、未建阶段，K1–K7 仅草案代号）。
 - 未授权候选：`docs/plan/backlog.md`。
 - 已归档阶段：`docs/plan/todo-archive.md`；M0–M9 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。

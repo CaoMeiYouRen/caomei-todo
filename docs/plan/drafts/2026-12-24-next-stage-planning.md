@@ -4,6 +4,7 @@
 > 依据：[规划规范](../../standards/planning.md)（v2.6）、[M8 验收](../../audits/2026-12-24-m8-acceptance.md)、[M8 归档](../archive/todo-archive-phases-m8.md)、[当前阶段待办](../todo.md)、[Backlog](../backlog.md)、[Microsoft To Do 迁入指南](../../guides/microsoft-todo-migration.md)、[迁移调研](../../design/05-migration-microsoft-todo.md)、[E1 复评结论](../../design/14-e1-review.md)。
 > 说明：本文件保留 M9 候选评估、切片、边界与裁定记录；M9 已按用户 2026-12-24 授权启动并于 2026-12-25 验收归档（10 / 10，见 [M9 验收](../../audits/2026-12-25-m9-acceptance.md) 与 [M9 归档](../archive/todo-archive-phases-m9.md)）。未确认的候选（C4–C7）保持未授权，不自动启动。
 > PDTFC+ 口径：本草案处于 P（Plan）完成、已按用户授权登记 M9；实现按 M9 切片 D/T/F/C 执行，未纳入的候选不自动实现。
+> 后续草案（未授权评估，未立项）：[2026-12-25 下一阶段规划草案](./2026-12-25-next-stage-planning.md)。
 
 ## 0. 决策与现状记录
 
