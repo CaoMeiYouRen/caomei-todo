@@ -55,7 +55,7 @@
 | `scripts/user-maintenance.ts` / `docs/guides/user-maintenance.md` 文档一致性 | 指南描述与实现一致（不修改任务 / 附件、仅更新 disabled / updatedAt 与删除 session） | 指南 §1 已修正；CLI/服务事务内复核确认值；计划进度在 Pass 前保持 1 / 6 进行中 | 文档核对；Review Gate 第 2 轮复核 | 保持；Pass 并提交后再回填进度 | fixed / verified |
 | `scripts/user-maintenance.ts` 只读 / 确认边界 | 变更默认 dry-run；只读命令不接受变更参数；确认不回显 | `disable` / `enable` / `revoke-sessions` 默认 dry-run；`--apply` 需匹配 `--confirm`；只读拒绝 `--apply` / `--confirm` | CLI 单测 dry-run / 确认分支 / 既有只读拒绝测试 | 保持；K1.3 删除 / 重置命令沿用 | verified |
 | 任务 / 附件数据不变性 | 账号状态操作不得修改任务 / 附件 / 其他用户数据 | 仅更新 `user` 与删除目标 `session`；测试断言 `tasks` / `attachments` 计数与 `u-2` 会话不变 | `user-maintenance.spec.ts` `tableCounts` / `readSessionOwners` 断言；集成层任务回读 | 保持；物理清理不在本切片范围 | verified |
-| 文档 / 规划同步 | CLI 命令、迁移前提、安全边界、M10 进度与旧审计摘要一致 | 指南 §1–§5、架构 §5.1、部署 §1.4.1 已同步；M10.1.2 进行中，阶段进度与 roadmap 保持 1 / 6（2 / 6 待 Review Gate Pass 并提交后回填） | `pnpm plan:check` / `docs:links:check` / `audit:docs:check`；独立审查 | 保持；K1.3 完成后继续同步 | verified |
+| 文档 / 规划同步 | CLI 命令、迁移前提、安全边界、M10 进度与旧审计摘要一致 | 指南 §1–§5、架构 §5.1、部署 §1.4.1 已同步；M10.1.2 已完成（Review Gate Pass），阶段进度与 roadmap 回填 2 / 6（提交 297ccd4 / 8f029da / d8bf55d） | `pnpm plan:check` / `docs:links:check` / `audit:docs:check`；独立审查 | 保持；K1.3 完成后继续同步 | verified |
 
 ## 4. 关键实测值
 
