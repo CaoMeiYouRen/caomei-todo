@@ -104,7 +104,7 @@ pnpm user:show --user admin@example.com --database /srv/caomei-todo/data/caomei-
 pnpm user:list --json
 ```
 
-完整命令、输出字段、退出码、安全确认契约与 WAL 只读快照边界见 [维护者 CLI 指南](./user-maintenance.md)。当前已支持只读盘点与禁用 / 启用 / 撤销会话（默认 dry-run，写入需 `--apply --confirm`）；重置密码与删除 / 匿名化边界将在 M10.1 后续切片提供。
+完整命令、输出字段、退出码、安全确认契约与 WAL 只读快照边界见 [维护者 CLI 指南](./user-maintenance.md)。当前已支持只读盘点、禁用 / 启用 / 撤销会话、重置密码（`--password-stdin`）与软删除（`user:delete` 禁用并撤销会话，保留任务 / 附件数据，可经 `user:enable` 恢复），全部默认 dry-run、写入需 `--apply --confirm`；匿名化与物理清理未实现，`--purge` / `--anonymize` 会被拒绝，需单独授权、先备份并明确保留策略。
 
 ### 1.5 本地构建（可选）
 
