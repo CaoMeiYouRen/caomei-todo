@@ -76,6 +76,7 @@ const PATTERNS: MessagePattern[] = [
     exact('单个附件不能超过 20MB', 'attachment_too_large', 'Attachment must be at most 20MB'),
     exact('AI 指派中的任务不能改为人类指派', 'assignment_agent_lock', 'Tasks assigned to an agent cannot be reassigned to a human'),
     exact('Agent 已禁用', 'agent_disabled', 'Agent is disabled'),
+    exact('账号已被禁用，请联系维护者', 'user_disabled', 'Account is disabled; contact the maintainer'),
     exact('URL 产出物只接受 http / https', 'artifact_url_scheme', 'URL artifacts must use http or https'),
     exact('URL 产出物格式无效', 'artifact_url_invalid', 'Invalid URL artifact'),
     exact('不支持的文件类型', 'unsupported_file_type', 'Unsupported file type'),

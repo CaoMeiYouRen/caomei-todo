@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { auth } from './auth'
+import { isDisabledFlag } from './auth-config'
 
 export interface SessionUser {
     id: string
@@ -12,7 +13,8 @@ export interface SessionUser {
  */
 export async function requireUser(event: H3Event): Promise<SessionUser> {
     const session = await auth.api.getSession({ headers: event.headers })
-    if (!session?.user) {
+    const disabled = (session?.user as { disabled?: unknown } | undefined)?.disabled
+    if (!session?.user || isDisabledFlag(disabled)) {
         throw createError({
             statusCode: 401,
             message: '请先登录',
