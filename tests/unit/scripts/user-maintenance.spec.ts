@@ -19,6 +19,7 @@ const SENSITIVE = {
     verificationValue: 'SYNTHETIC_VERIFICATION_VALUE_DO_NOT_LEAK',
     taskTitle: 'SYNTHETIC_TASK_TITLE_DO_NOT_LEAK',
     taskNotes: 'SYNTHETIC_TASK_NOTES_DO_NOT_LEAK',
+    attachmentKey: 'SYNTHETIC_ATTACHMENT_KEY_DO_NOT_LEAK',
 }
 
 const USER_COLUMNS = `"id" text PRIMARY KEY NOT NULL, "name" text NOT NULL, "email" text NOT NULL UNIQUE,
@@ -43,6 +44,7 @@ function createSchemaSql(options: { missingUserColumn?: boolean } = {}): string 
             "expiresAt" date NOT NULL, "createdAt" date NOT NULL, "updatedAt" date NOT NULL
         );
         CREATE TABLE "tasks" ("id" text PRIMARY KEY NOT NULL, "title" text NOT NULL, "notes" text);
+        CREATE TABLE "attachments" ("id" text PRIMARY KEY NOT NULL, "storage_key" text NOT NULL);
     `
 }
 
@@ -76,6 +78,8 @@ function seedUsers(db: Database.Database): void {
     ).run('verification-1', 'alpha@example.com', SENSITIVE.verificationValue, '2027-01-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')
     db.prepare('INSERT INTO "tasks" ("id", "title", "notes") VALUES (?, ?, ?)')
         .run('task-1', SENSITIVE.taskTitle, SENSITIVE.taskNotes)
+    db.prepare('INSERT INTO "attachments" ("id", "storage_key") VALUES (?, ?)')
+        .run('attachment-1', SENSITIVE.attachmentKey)
 }
 
 function seedDatabase(
@@ -114,6 +118,38 @@ function fileState(path: string): { hash: string, mtimeMs: number, size: number 
         hash: createHash('sha256').update(readFileSync(path)).digest('hex'),
         mtimeMs: stat.mtimeMs,
         size: stat.size,
+    }
+}
+
+function tableCounts(path: string): Record<string, number> {
+    const db = new Database(path, { readonly: true })
+    try {
+        const tables = ['user', 'session', 'account', 'verification', 'tasks', 'attachments']
+        return Object.fromEntries(tables.map((table) => [
+            table,
+            Number((db.prepare(`SELECT COUNT(*) AS count FROM "${table}"`).get() as { count: number }).count),
+        ]))
+    } finally {
+        db.close()
+    }
+}
+
+function readUserRows(path: string): Array<{ id: string, disabled?: number }> {
+    const db = new Database(path, { readonly: true })
+    try {
+        return db.prepare('SELECT "id" AS id, "disabled" AS disabled FROM "user" ORDER BY "id"').all() as Array<{ id: string, disabled?: number }>
+    } finally {
+        db.close()
+    }
+}
+
+function readSessionOwners(path: string): string[] {
+    const db = new Database(path, { readonly: true })
+    try {
+        return db.prepare('SELECT "userId" AS userId FROM "session" ORDER BY "id"').all()
+            .map((row) => String((row as { userId: string }).userId))
+    } finally {
+        db.close()
     }
 }
 
@@ -621,5 +657,311 @@ describe('维护者 CLI 错误与确认契约', () => {
             .toThrow(/不能同时使用/)
         expect(() => resolveMutationConfirmation({ ...target, confirm: 'u-1' }))
             .toThrow(/仅能配合 --apply/)
+    })
+})
+
+describe('维护者 CLI 禁用 / 启用与撤销会话', () => {
+    it('disable 默认 dry-run 不写库并预览影响，--apply + 匹配确认才禁用并撤销会话', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+        const beforeState = fileState(databasePath)
+
+        const dryRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'alpha@example.com', '--database', databasePath, '--json'],
+            dryRun.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(dryRun.errors).toEqual([])
+        expect(JSON.parse(dryRun.logs.join('\n'))).toEqual({
+            mutation: {
+                action: 'disable',
+                applied: false,
+                target: { id: 'u-1', email: 'alpha@example.com', name: 'Alpha User' },
+                before: { disabled: false, sessions: { active: 1, total: 2 } },
+                after: { disabled: true, sessions: { active: 0, total: 0 } },
+                changed: true,
+                sessionsToRevoke: 2,
+                sessionsRevoked: 0,
+            },
+        })
+        expect(fileState(databasePath)).toEqual(beforeState)
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const missingConfirm = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'alpha@example.com', '--apply', '--database', databasePath],
+            missingConfirm.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(missingConfirm.errors.join('\n')).toContain('需要显式 --apply 与 --confirm')
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const wrongConfirm = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'alpha@example.com', '--apply', '--confirm', 'wrong-target', '--database', databasePath],
+            wrongConfirm.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(wrongConfirm.errors.join('\n')).toContain('必须与目标用户 ID 或邮箱一致')
+        expect(wrongConfirm.errors.join('\n')).not.toContain('wrong-target')
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const conflict = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'u-1', '--apply', '--dry-run', '--confirm', 'u-1', '--database', databasePath],
+            conflict.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(conflict.errors.join('\n')).toContain('不能同时使用')
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const applied = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'alpha@example.com', '--apply', '--confirm', 'ALPHA@EXAMPLE.COM', '--database', databasePath, '--json'],
+            applied.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        const appliedBody = JSON.parse(applied.logs.join('\n')).mutation
+        expect(appliedBody).toMatchObject({
+            action: 'disable',
+            applied: true,
+            before: { disabled: false, sessions: { active: 1, total: 2 } },
+            after: { disabled: true, sessions: { active: 0, total: 0 } },
+            changed: true,
+            sessionsToRevoke: 2,
+            sessionsRevoked: 2,
+            confirmedBy: 'email',
+        })
+        expect(readUserRows(databasePath)).toEqual([
+            { id: 'u-1', disabled: 1 },
+            { id: 'u-2', disabled: 0 },
+            { id: 'u-3', disabled: 0 },
+        ])
+        expect(readSessionOwners(databasePath)).toEqual(['u-2'])
+        const afterCounts = tableCounts(databasePath)
+        expect(afterCounts).toEqual({ ...beforeCounts, session: 1 })
+        expect(afterCounts.tasks).toBe(1)
+        expect(afterCounts.attachments).toBe(1)
+        for (const value of Object.values(SENSITIVE)) {
+            expect(applied.allOutput()).not.toContain(value)
+        }
+
+        const repeat = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath, '--json'],
+            repeat.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(repeat.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            changed: false,
+            sessionsToRevoke: 0,
+            sessionsRevoked: 0,
+            before: { disabled: true, sessions: { active: 0, total: 0 } },
+            after: { disabled: true, sessions: { active: 0, total: 0 } },
+        })
+        expect(tableCounts(databasePath)).toEqual(afterCounts)
+    })
+
+    it('enable 清掉禁用账号残留旧会话并允许恢复；对已启用账号保持幂等不踢在线会话', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.prepare('UPDATE "user" SET "disabled" = 1 WHERE "id" = ?').run('u-2')
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+        const beforeState = fileState(databasePath)
+
+        const dryRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['enable', '--user', 'u-2', '--database', databasePath, '--json'],
+            dryRun.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(dryRun.logs.join('\n')).mutation).toMatchObject({
+            action: 'enable',
+            applied: false,
+            before: { disabled: true, sessions: { active: 1, total: 1 } },
+            after: { disabled: false, sessions: { active: 0, total: 0 } },
+            changed: true,
+            sessionsToRevoke: 1,
+            sessionsRevoked: 0,
+        })
+        expect(fileState(databasePath)).toEqual(beforeState)
+
+        const applied = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['enable', '--user', 'u-2', '--apply', '--confirm', 'u-2', '--database', databasePath, '--json'],
+            applied.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(applied.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            changed: true,
+            sessionsToRevoke: 1,
+            sessionsRevoked: 1,
+            confirmedBy: 'id',
+            after: { disabled: false, sessions: { active: 0, total: 0 } },
+        })
+        expect(readUserRows(databasePath).find((row) => row.id === 'u-2')?.disabled).toBe(0)
+        expect(readSessionOwners(databasePath)).toEqual(['u-1', 'u-1'])
+        expect(tableCounts(databasePath)).toEqual({ ...beforeCounts, session: 2 })
+
+        const noop = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['enable', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath, '--json'],
+            noop.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(noop.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            changed: false,
+            sessionsToRevoke: 0,
+            sessionsRevoked: 0,
+            before: { disabled: false, sessions: { active: 1, total: 2 } },
+            after: { disabled: false, sessions: { active: 1, total: 2 } },
+        })
+        expect(readSessionOwners(databasePath)).toEqual(['u-1', 'u-1'])
+    })
+
+    it('revoke-sessions 只撤销目标用户全部会话，不触碰其他用户与任务 / 附件数据', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+
+        const dryRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['revoke-sessions', '--user', 'alpha@example.com', '--database', databasePath, '--json'],
+            dryRun.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(dryRun.logs.join('\n')).mutation).toMatchObject({
+            action: 'revoke-sessions',
+            applied: false,
+            changed: true,
+            sessionsToRevoke: 2,
+            sessionsRevoked: 0,
+            before: { disabled: false, sessions: { active: 1, total: 2 } },
+            after: { disabled: false, sessions: { active: 0, total: 0 } },
+        })
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const applied = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['revoke-sessions', '--user', 'alpha@example.com', '--apply', '--confirm', 'u-1', '--database', databasePath, '--json'],
+            applied.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(applied.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            changed: true,
+            sessionsToRevoke: 2,
+            sessionsRevoked: 2,
+            confirmedBy: 'id',
+            after: { disabled: false, sessions: { active: 0, total: 0 } },
+        })
+        expect(readUserRows(databasePath).map((row) => row.disabled)).toEqual([0, 0, 0])
+        expect(readSessionOwners(databasePath)).toEqual(['u-2'])
+        expect(tableCounts(databasePath)).toEqual({ ...beforeCounts, session: 1 })
+
+        const repeat = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['revoke-sessions', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath, '--json'],
+            repeat.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(repeat.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            changed: false,
+            sessionsToRevoke: 0,
+            sessionsRevoked: 0,
+        })
+    })
+
+    it('目标不存在、缺 disabled 列与事务失败 fail-closed 且不产生半成品', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+
+        const missing = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'missing@example.com', '--database', databasePath],
+            missing.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.notFound)
+        expect(missing.errors.join('\n')).toContain('未找到目标用户')
+        expect(missing.allOutput()).not.toContain('missing@example.com')
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const missingUserFlag = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--database', databasePath],
+            missingUserFlag.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(missingUserFlag.errors.join('\n')).toContain('disable 需要 --user')
+
+        // 旧库缺少 disabled 列：dry-run 即 fail-closed，避免误判并提示先迁移。
+        const oldPath = join(root, 'old.sqlite')
+        const oldDb = seedDatabase(oldPath)
+        oldDb.close()
+        const oldState = fileState(oldPath)
+        const oldCounts = tableCounts(oldPath)
+        const old = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'u-1', '--database', oldPath],
+            old.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(old.errors.join('\n')).toContain('数据库缺少 disabled 列')
+        expect(fileState(oldPath)).toEqual(oldState)
+        expect(tableCounts(oldPath)).toEqual(oldCounts)
+
+        const triggerDb = new Database(databasePath)
+        triggerDb.exec(`CREATE TRIGGER fail_session_delete BEFORE DELETE ON "session"
+            BEGIN SELECT RAISE(ABORT, 'synthetic delete failure'); END;`)
+        triggerDb.close()
+        const rollback = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            rollback.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(rollback.errors.join('\n')).toContain('用户维护失败')
+        expect(readUserRows(databasePath).find((row) => row.id === 'u-1')?.disabled).toBe(0)
+        expect(readSessionOwners(databasePath)).toEqual(['u-1', 'u-1', 'u-2'])
+        for (const value of Object.values(SENSITIVE)) {
+            expect(rollback.allOutput()).not.toContain(value)
+        }
+    })
+
+    it('变更命令帮助与只读拒绝保持兼容', async () => {
+        const help = captureIo()
+        expect(await runUserMaintenanceCli(['--help'], help.io)).toBe(0)
+        expect(help.logs.join('\n')).toContain('user:disable')
+        expect(help.logs.join('\n')).toContain('user:enable')
+        expect(help.logs.join('\n')).toContain('user:revoke-sessions')
+        expect(help.logs.join('\n')).toContain('默认 dry-run')
+
+        const capture = captureIo()
+        expect(await runUserMaintenanceCli(['list', '--apply', '--database', databasePath], capture.io))
+            .toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(capture.errors.join('\n')).toContain('只读盘点命令不支持 --apply / --confirm')
     })
 })

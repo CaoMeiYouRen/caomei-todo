@@ -2,6 +2,7 @@ import { chmodSync, closeSync, copyFileSync, existsSync, mkdtempSync, openSync, 
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import Database from 'better-sqlite3'
+import { isDisabledFlag } from '../../utils/auth-config'
 
 /**
  * 维护者 CLI 退出码契约：与 scripts/user-maintenance.ts 文档保持一致。
@@ -59,6 +60,41 @@ export type MutationConfirmation =
     | { mode: 'dry-run' }
     | { mode: 'apply', confirmedBy: 'id' | 'email' }
 
+export type UserMutationAction = 'disable' | 'enable' | 'revoke-sessions'
+
+export interface UserMutationTarget {
+    id: string
+    email: string
+    name: string
+}
+
+export interface UserMutationState {
+    disabled: boolean
+    sessions: UserSessionSummary
+}
+
+export interface UserMutationResult {
+    action: UserMutationAction
+    applied: boolean
+    target: UserMutationTarget
+    before: UserMutationState
+    after: UserMutationState
+    changed: boolean
+    sessionsToRevoke: number
+    sessionsRevoked: number
+    confirmedBy?: 'id' | 'email'
+}
+
+export interface UserMutationApplyOptions {
+    confirm: string
+    now?: Date
+}
+
+export interface UserMutationTransition {
+    nextDisabled: boolean
+    revokeSessions: boolean
+}
+
 interface UserInventoryRow {
     id: unknown
     email: unknown
@@ -85,7 +121,7 @@ function asText(value: unknown): string {
 }
 
 function asBoolean(value: unknown): boolean {
-    return value === true || value === 1 || value === '1' || value === 'true'
+    return isDisabledFlag(value)
 }
 
 function asCount(value: unknown): number {
@@ -281,6 +317,149 @@ export function findUserInventory(
         throw new Error('存在多个仅大小写不同的邮箱匹配，请使用用户 ID')
     }
     return caseInsensitive[0] ?? null
+}
+
+function targetOf(user: UserInventoryRecord): UserMutationTarget {
+    return { id: user.id, email: user.email, name: user.name }
+}
+
+function stateOf(user: UserInventoryRecord): UserMutationState {
+    return { disabled: user.disabled, sessions: { ...user.sessions } }
+}
+
+/**
+ * 变更类命令要求已应用 better-auth disabled 持久化字段；旧库 fail-closed 提示先迁移。
+ */
+export function assertUserMutationSchema(reader: UserInventoryReader): void {
+    const { hasDisabled } = assertInventorySchema(reader)
+    if (!hasDisabled) {
+        throw new Error('数据库缺少 disabled 列，请先启动应用以应用 better-auth 迁移')
+    }
+}
+
+function resolveMutationTransition(user: UserInventoryRecord, action: UserMutationAction): UserMutationTransition {
+    if (action === 'disable') {
+        return { nextDisabled: true, revokeSessions: true }
+    }
+    if (action === 'enable') {
+        // 启用已禁用账号时清掉可能残留的旧会话；对已启用账号保持幂等，不误踢在线会话。
+        return { nextDisabled: false, revokeSessions: user.disabled }
+    }
+    return { nextDisabled: user.disabled, revokeSessions: true }
+}
+
+/**
+ * 生成 dry-run 计划：不写数据库，仅描述前后状态与待撤销会话数。
+ */
+export function planUserMutation(user: UserInventoryRecord, action: UserMutationAction): UserMutationResult {
+    const { nextDisabled, revokeSessions } = resolveMutationTransition(user, action)
+    const before = stateOf(user)
+    const after: UserMutationState = {
+        disabled: nextDisabled,
+        sessions: revokeSessions ? { active: 0, total: 0 } : { ...before.sessions },
+    }
+    const sessionsToRevoke = revokeSessions ? before.sessions.total : 0
+    return {
+        action,
+        applied: false,
+        target: targetOf(user),
+        before,
+        after,
+        changed: before.disabled !== after.disabled || before.sessions.total !== after.sessions.total,
+        sessionsToRevoke,
+        sessionsRevoked: 0,
+    }
+}
+
+function createDatabaseReader(database: InstanceType<typeof Database>): UserInventoryReader {
+    const queryAll = <T>(sql: string, params: UserInventorySqlParam[] = []): T[] => database.prepare(sql).all(...params) as T[]
+    return { all: queryAll }
+}
+
+function openWritableConnection(sourcePath: string): InstanceType<typeof Database> {
+    if (!sourcePath || sourcePath === ':memory:') {
+        throw new Error('维护者 CLI 需要文件型 SQLite 数据库，不支持 :memory:')
+    }
+    if (!existsSync(sourcePath) || !statSync(sourcePath).isFile()) {
+        throw new Error('数据库文件不存在')
+    }
+    let database: InstanceType<typeof Database> | null = null
+    try {
+        database = new Database(sourcePath, { fileMustExist: true })
+        database.pragma('foreign_keys = ON')
+        database.pragma('busy_timeout = 5000')
+    } catch {
+        try {
+            database?.close()
+        } catch {
+            // 打开失败时忽略关闭异常。
+        }
+        throw new Error('无法以读写方式打开数据库')
+    }
+    return database
+}
+
+/**
+ * 在单个立即写事务内执行禁用 / 启用 / 撤销会话；失败整体回滚，不触碰任务与附件表。
+ * 目标不存在时返回 null 且不写库；重复操作按幂等返回 changed=false。
+ */
+export function applyUserMutation(
+    sourcePath: string,
+    action: UserMutationAction,
+    userId: string,
+    options: UserMutationApplyOptions,
+): UserMutationResult | null {
+    const now = options.now ?? new Date()
+    const database = openWritableConnection(sourcePath)
+    try {
+        const reader = createDatabaseReader(database)
+        assertUserMutationSchema(reader)
+        const transaction = database.transaction((): UserMutationResult | null => {
+            const user = findUserInventory(reader, userId, { now })
+            if (!user || user.id !== userId) {
+                return null
+            }
+            const confirmation = resolveMutationConfirmation({
+                apply: true,
+                confirm: options.confirm,
+                targetId: user.id,
+                targetEmail: user.email,
+            })
+            if (confirmation.mode !== 'apply') {
+                throw new Error('变更操作需要显式确认')
+            }
+            const { nextDisabled, revokeSessions } = resolveMutationTransition(user, action)
+            const before = stateOf(user)
+            if (user.disabled !== nextDisabled) {
+                database.prepare('UPDATE "user" SET "disabled" = ?, "updatedAt" = ? WHERE "id" = ?')
+                    .run(nextDisabled ? 1 : 0, now.toISOString(), user.id)
+            }
+            let sessionsRevoked = 0
+            if (revokeSessions) {
+                const result = database.prepare('DELETE FROM "session" WHERE "userId" = ?').run(user.id)
+                sessionsRevoked = Number(result.changes)
+            }
+            const updated = findUserInventory(reader, user.id, { now })
+            if (!updated) {
+                throw new Error('更新后无法读取目标用户')
+            }
+            const after = stateOf(updated)
+            return {
+                action,
+                applied: true,
+                target: targetOf(user),
+                before,
+                after,
+                changed: before.disabled !== after.disabled || before.sessions.total !== after.sessions.total,
+                sessionsToRevoke: revokeSessions ? before.sessions.total : 0,
+                sessionsRevoked,
+                confirmedBy: confirmation.confirmedBy,
+            }
+        })
+        return transaction.immediate()
+    } finally {
+        database.close()
+    }
 }
 
 /**

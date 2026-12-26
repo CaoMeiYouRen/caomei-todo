@@ -4,11 +4,18 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import {
     USER_MAINTENANCE_EXIT_CODES,
+    applyUserMutation,
+    assertUserMutationSchema,
     findUserInventory,
     listUserInventory,
     openReadonlyUserDatabase,
+    planUserMutation,
+    resolveMutationConfirmation,
+    type MutationConfirmation,
     type ReadonlyUserDatabase,
     type UserInventoryRecord,
+    type UserMutationAction,
+    type UserMutationResult,
 } from '../server/services/users/maintenance'
 
 export interface UserMaintenanceCliIo {
@@ -22,29 +29,45 @@ export interface UserMaintenanceCliOptions {
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-const USAGE = `维护者 CLI（只读盘点）
+const READ_ONLY_COMMANDS = new Set(['list', 'show'])
+const MUTATION_COMMANDS = new Map<string, UserMutationAction>([
+    ['disable', 'disable'],
+    ['enable', 'enable'],
+    ['revoke-sessions', 'revoke-sessions'],
+])
+const SUPPORTED_COMMANDS = ['list', 'show', 'disable', 'enable', 'revoke-sessions']
+const ACTION_LABELS: Record<UserMutationAction, string> = {
+    disable: '禁用用户',
+    enable: '启用用户',
+    'revoke-sessions': '撤销会话',
+}
+
+const USAGE = `维护者 CLI（实例账号盘点与维护）
 
 用法：
   pnpm user:list [--database <path>] [--json]
   pnpm user:show --user <用户 ID 或邮箱> [--database <path>] [--json]
-  pnpm exec tsx scripts/user-maintenance.ts <list|show> [选项]
+  pnpm user:disable --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm user:enable --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm user:revoke-sessions --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm exec tsx scripts/user-maintenance.ts <${SUPPORTED_COMMANDS.join('|')}> [选项]
 
 选项：
-  --user <id|email>   要查询的用户 ID 或邮箱（show 必填）
+  --user <id|email>   目标用户的 ID 或邮箱（show / 变更命令必填）
   --database <path>   SQLite 文件或 sqlite:// URL；默认 DATABASE_URL / .env / sqlite://./data/caomei-todo.sqlite
-  --json              输出 JSON（仅白名单元数据）
-  --dry-run           显式声明只读（只读盘点命令默认即只读；不写库）
-  --apply             预留：本切片只读命令拒绝，变更命令在后续切片提供
-  --confirm <值>      预留：变更操作二次确认（必须匹配目标用户 ID 或邮箱）；只读命令拒绝
+  --json              输出 JSON（仅白名单元数据与变更计数）
+  --dry-run           显式声明只读预览（变更命令默认 dry-run，不写库）
+  --apply             变更操作显式写入；必须同时提供匹配目标的 --confirm
+  --confirm <值>      变更操作二次确认（必须匹配目标用户 ID 或邮箱）；未提供 --apply 时拒绝
   -h, --help          显示本帮助
 
 退出码：
   0 成功；1 参数 / 命令 / 确认拒绝；2 数据源错误；3 目标用户不存在
 
 安全边界：
-  - 仅只读打开 SQLite，不执行 migration、不创建数据库或写入数据。
-  - 仅输出用户元数据与会话计数；不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文。
-  - 不导入应用运行环境或 better-auth 登录逻辑；不访问网络。`
+  - list / show 严格只读；disable / enable / revoke-sessions 默认 dry-run，仅 --apply + --confirm 写入。
+  - 不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文。
+  - 不修改任务 / 附件数据；禁用 / 启用 / 撤销会话不删除任务、附件或用户记录。`
 
 function readDotEnvValue(key: string): string | undefined {
     const envPath = join(PROJECT_ROOT, '.env')
@@ -128,13 +151,42 @@ function formatUserDetail(user: UserInventoryRecord): string {
     ].join('\n')
 }
 
+function formatMutationResult(result: UserMutationResult): string {
+    const mode = result.applied ? 'apply' : 'dry-run（不写库）'
+    const lines = [
+        `[${mode}] ${ACTION_LABELS[result.action]}：${sanitizeText(result.target.id)}（${sanitizeText(result.target.email)}）`,
+        `禁用状态：${result.before.disabled ? '已禁用' : '正常'} → ${result.after.disabled ? '已禁用' : '正常'}`,
+        `会话：活跃 ${result.before.sessions.active} / 总计 ${result.before.sessions.total} → 活跃 ${result.after.sessions.active} / 总计 ${result.after.sessions.total}`,
+    ]
+    if (result.applied) {
+        lines.push(`已撤销会话：${result.sessionsRevoked} 个`)
+    } else if (result.sessionsToRevoke > 0) {
+        lines.push(`将撤销会话：${result.sessionsToRevoke} 个`)
+    }
+    lines.push(`是否发生变化：${result.changed ? '是' : '否'}`)
+    if (!result.applied) {
+        lines.push('确认方式：--apply --confirm <用户 ID 或邮箱>')
+    } else if (result.confirmedBy) {
+        lines.push(`确认方式：${result.confirmedBy === 'id' ? '用户 ID' : '邮箱'}`)
+    }
+    return lines.join('\n')
+}
+
 function errorMessage(error: unknown): string {
     const message = error instanceof Error ? error.message : String(error)
     return message.length > 300 ? `${message.slice(0, 297)}...` : message
 }
 
+function outputMutation(result: UserMutationResult, json: boolean, io: UserMaintenanceCliIo): void {
+    if (json) {
+        io.log(JSON.stringify({ mutation: result }, null, 2))
+    } else {
+        io.log(formatMutationResult(result))
+    }
+}
+
 /**
- * 维护者 CLI 入口；只读盘点，返回稳定退出码，便于单测与脚本编排。
+ * 维护者 CLI 入口；只读盘点与安全变更命令，返回稳定退出码，便于单测与脚本编排。
  */
 export async function runUserMaintenanceCli(
     argv: string[],
@@ -178,17 +230,18 @@ export async function runUserMaintenanceCli(
         return USER_MAINTENANCE_EXIT_CODES.ok
     }
     if (positionals.length !== 1) {
-        io.error(positionals.length === 0 ? '需要子命令：list 或 show' : '只支持一个子命令：list 或 show')
+        io.error(positionals.length === 0 ? `需要子命令：${SUPPORTED_COMMANDS.join(' / ')}` : '只支持一个子命令')
         io.error(USAGE)
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
-    const command = positionals[0]
-    if (command !== 'list' && command !== 'show') {
-        io.error('只支持子命令：list 或 show')
+    const command = positionals[0]!
+    const mutationAction = MUTATION_COMMANDS.get(command)
+    if (!READ_ONLY_COMMANDS.has(command) && !mutationAction) {
+        io.error(`只支持子命令：${SUPPORTED_COMMANDS.join(' / ')}`)
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
-    if (values.apply || values.confirm !== undefined) {
-        io.error('只读盘点命令不支持 --apply / --confirm；变更操作将在后续切片提供')
+    if (READ_ONLY_COMMANDS.has(command) && (values.apply || values.confirm !== undefined)) {
+        io.error('只读盘点命令不支持 --apply / --confirm；请使用 disable / enable / revoke-sessions 等变更命令')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (values.database !== undefined && !values.database.trim()) {
@@ -203,13 +256,60 @@ export async function runUserMaintenanceCli(
         io.error('show 需要 --user <用户 ID 或邮箱>')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
+    if (mutationAction && (!values.user || !values.user.trim())) {
+        io.error(`${command} 需要 --user <用户 ID 或邮箱>`)
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
 
+    const now = options.now ?? new Date()
     let session: ReadonlyUserDatabase | null = null
     try {
         const databaseInput = values.database ?? env.DATABASE_URL ?? readDotEnvValue('DATABASE_URL')
         const sourcePath = resolveDatabaseFile(normalizeDatabaseUrl(databaseInput))
+
+        if (mutationAction) {
+            let user: UserInventoryRecord | null = null
+            const readSession = openReadonlyUserDatabase(sourcePath)
+            try {
+                assertUserMutationSchema(readSession.reader)
+                user = findUserInventory(readSession.reader, values.user!, { now })
+            } finally {
+                readSession.close()
+            }
+            if (!user) {
+                io.error('未找到目标用户')
+                return USER_MAINTENANCE_EXIT_CODES.notFound
+            }
+            let confirmation: MutationConfirmation
+            try {
+                confirmation = resolveMutationConfirmation({
+                    apply: values.apply,
+                    dryRun: values['dry-run'],
+                    confirm: values.confirm,
+                    targetId: user.id,
+                    targetEmail: user.email,
+                })
+            } catch (error) {
+                io.error(errorMessage(error))
+                return USER_MAINTENANCE_EXIT_CODES.usage
+            }
+            if (confirmation.mode === 'dry-run') {
+                outputMutation(planUserMutation(user, mutationAction), Boolean(values.json), io)
+                return USER_MAINTENANCE_EXIT_CODES.ok
+            }
+            const result = applyUserMutation(sourcePath, mutationAction, user.id, {
+                confirm: values.confirm!,
+                now,
+            })
+            if (!result) {
+                io.error('未找到目标用户')
+                return USER_MAINTENANCE_EXIT_CODES.notFound
+            }
+            outputMutation(result, Boolean(values.json), io)
+            return USER_MAINTENANCE_EXIT_CODES.ok
+        }
+
         session = openReadonlyUserDatabase(sourcePath)
-        const now = options.now ?? new Date()
         if (command === 'list') {
             const users = listUserInventory(session.reader, { now })
             if (values.json) {
@@ -234,7 +334,8 @@ export async function runUserMaintenanceCli(
         }
         return USER_MAINTENANCE_EXIT_CODES.ok
     } catch (error) {
-        io.error(`用户盘点失败：${errorMessage(error)}`)
+        const prefix = mutationAction ? '用户维护失败' : '用户盘点失败'
+        io.error(`${prefix}：${errorMessage(error)}`)
         return USER_MAINTENANCE_EXIT_CODES.dataSource
     } finally {
         session?.close()
