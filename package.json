@@ -34,7 +34,7 @@
     "user:revoke-sessions": "tsx scripts/user-maintenance.ts revoke-sessions",
     "user:delete": "tsx scripts/user-maintenance.ts delete",
     "user:reset-password": "tsx scripts/user-maintenance.ts reset-password",
-    "check": "pnpm ai:check && pnpm audit:docs:check && pnpm docs:links:check && pnpm deploy:check && pnpm i18n:check && pnpm api:errors:check && pnpm plan:check && pnpm lint:check && pnpm lint:css:check && pnpm lint:md:check && pnpm typecheck && pnpm test:unit && pnpm build && pnpm test:smoke && pnpm test:integration",
+    "check": "pnpm ai:check && pnpm audit:docs:check && pnpm docs:links:check && pnpm deploy:check && pnpm i18n:check && pnpm api:errors:check && pnpm plan:check && pnpm e2e:drift:check && pnpm lint:check && pnpm lint:css:check && pnpm lint:md:check && pnpm typecheck && pnpm test:unit && pnpm build && pnpm test:smoke && pnpm test:integration",
     "commit": "cz",
     "prepare": "husky",
     "release": "semantic-release",
@@ -52,6 +52,7 @@
     "migrate:mstodo": "tsx scripts/migrate-mstodo.ts",
     "api:errors:check": "node --experimental-strip-types scripts/check-api-errors.mjs",
     "plan:check": "node scripts/check-plan-progress.mjs",
+    "e2e:drift:check": "node scripts/check-e2e-workflow-drift.mjs",
     "test:e2e:smoke": "playwright test tests/e2e/login.spec.ts tests/e2e/lists.spec.ts tests/e2e/tasks.spec.ts --config playwright.e2e.config.ts --project=chromium",
     "migrate:mstodo:apply": "tsx scripts/apply-mstodo-import.ts",
     "fixtures:boundary": "tsx scripts/generate-boundary-fixture.ts"

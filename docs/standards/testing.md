@@ -52,7 +52,8 @@ pnpm build && pnpm test:smoke && pnpm test:integration
 pnpm test:e2e:smoke
 ```
 
-- `quality` job 承担 `ai:check` / `audit:docs:check` / `docs:links:check` / `deploy:check` / `i18n:check` / `api:errors:check` / lint / stylelint / markdownlint / typecheck。
+- `quality` job 承担 `ai:check` / `audit:docs:check` / `docs:links:check` / `deploy:check` / `i18n:check` / `api:errors:check` / `plan:check` / `e2e:drift:check` / lint / stylelint / markdownlint / typecheck。
+- E2E 工作流一致性：`pnpm e2e:drift:check` 校验 Playwright job 的 chromium 安装、CJK 字体、`pnpm exec` + `--project=` 过滤与 `E2E_PERF_P95_BUDGET_MS` 预算 env 是否漂移；负例 fixture 必须失败。
 - 完整 e2e、视觉基线与多浏览器矩阵由 `e2e.yml` 承担（push master + 夜间矩阵），跳过项与 artifacts 约定见 [E2E 与视觉的 CI 归属](./e2e-known-skips.md)；慢检查与覆盖率由周回归承担。
 
 周回归（`.github/workflows/regression-weekly.yml`，周五 20:00 Asia/Shanghai + 手动）：

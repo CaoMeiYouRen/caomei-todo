@@ -36,6 +36,7 @@ jobs:
       - run: pnpm run i18n:check
       - run: pnpm run api:errors:check
       - run: pnpm run plan:check
+      - run: pnpm run e2e:drift:check
       - run: pnpm run lint:check
       - run: pnpm run lint:css:check
       - run: pnpm run lint:md:check
@@ -101,6 +102,8 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Install CJK fonts (smoke UI layout parity)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - run: pnpm run test:e2e:smoke
       - name: Upload e2e traces
         if: failure()
@@ -127,6 +130,8 @@ jobs:
           cache: "pnpm"
       - run: pnpm i --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Install CJK fonts (sharing UI layout parity)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - run: pnpm test:e2e:sharing
       - name: Upload screenshots
         if: always()

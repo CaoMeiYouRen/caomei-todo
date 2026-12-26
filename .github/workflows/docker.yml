@@ -67,8 +67,11 @@ jobs:
       - run: pnpm run deploy:check
       - run: pnpm run i18n:check
       - run: pnpm run plan:check
+      - run: pnpm run e2e:drift:check
       - run: pnpm run lint:md:check
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Install CJK fonts (smoke UI layout parity)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - run: pnpm run test:e2e:smoke
 
   # ── 原生多架构构建 ──────────────────────────────────────────
