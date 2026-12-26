@@ -16,3 +16,15 @@ export async function waitForHydration(page: Page): Promise<void> {
         return nuxtWindow.useNuxtApp?.().isHydrating === false
     }, undefined, { timeout: 15_000 })
 }
+
+/**
+ * 导航到页面并等待 hydration 完成。
+ *
+ * 仅用于满足判据的用例：完整文档加载 + 首个动作依赖客户端监听 / onMounted 状态，
+ * 且没有同步屏障（例如 `waitForLoadState('networkidle')` 或已有元素就绪断言）保证监听已挂载。
+ * 详见 `docs/standards/e2e-known-skips.md` §5 的有限迁移清单与复现命令。
+ */
+export async function gotoHydrated(page: Page, url: string): Promise<void> {
+    await page.goto(url)
+    await waitForHydration(page)
+}

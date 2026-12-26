@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { waitForHydration } from './hydration'
+import { gotoHydrated, waitForHydration } from './hydration'
 
 /**
  * 种子数据：一个当天 10:00–11:00 的任务，返回 id 供清理。
@@ -22,15 +22,13 @@ test('日历事件点击与键盘跳转到详情', async ({ page }) => {
     const keyword = `E2E日历${suffix}`
     const { listId, taskId } = await seedCalendarTask(page, suffix, keyword)
     try {
-        await page.goto('/calendar')
-        await waitForHydration(page)
+        await gotoHydrated(page, '/calendar')
         const event = page.locator('.calendar-event').filter({ hasText: keyword })
         await expect(event).toBeVisible()
         await event.click()
         await page.waitForURL(new RegExp(`/tasks/${taskId}`), { timeout: 15_000 })
 
-        await page.goto('/calendar')
-        await waitForHydration(page)
+        await gotoHydrated(page, '/calendar')
         const keyboardEvent = page.locator('.calendar-event').filter({ hasText: keyword })
         await keyboardEvent.focus()
         await page.keyboard.press('Enter')
@@ -43,7 +41,7 @@ test('日历事件点击与键盘跳转到详情', async ({ page }) => {
 
 test('日历月网格与 320 宽度无溢出', async ({ page }) => {
     // 从周视图切到月视图：验证视图切换与 42 格网格。
-    await page.goto('/calendar?view=week')
+    await gotoHydrated(page, '/calendar?view=week')
     await expect(page.locator('.week-day')).toHaveCount(7)
     await page.getByRole('button', { name: '月', exact: true }).click()
     await expect(page.locator('.month-day')).toHaveCount(42)
@@ -64,6 +62,7 @@ test('周开始偏好影响周标题与月网格', async ({ page }) => {
         await expect(page.locator('.calendar-toolbar__heading h1')).toHaveText('12月6日 – 12月12日')
 
         await page.reload()
+        await waitForHydration(page)
         await expect(page.locator('.week-day__weekday').first()).toHaveText('周日')
 
         await page.getByRole('button', { name: '月', exact: true }).click()

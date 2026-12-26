@@ -1,6 +1,6 @@
 # E2E 与视觉的 CI 归属与已知跳过清单
 
-> 版本：v1.2 │ 日期：2026-12-11
+> 版本：v1.3 │ 日期：2026-12-26
 > 分层口径见 [测试规范](./testing.md)；本文只登记 e2e / 视觉在 CI 的归属与当前已知跳过项。
 
 ## 1. CI 归属
@@ -56,6 +56,22 @@
 ## 5. SSR hydration 与交互时机
 
 - `page.goto()` 返回时 DOM 已可查询，但 Vue 事件监听要等 hydration 完成才挂载；此时点击 / 回车会被静默丢弃，表现为「元素可见但不响应」。
-- `tests/e2e/hydration.ts` 的 `waitForHydration(page)` 通过 `window.useNuxtApp().isHydrating === false` 等待就绪；goto 后立刻交互的用例应在导航后调用它。
+- `tests/e2e/hydration.ts` 的 `waitForHydration(page)` 通过 `window.useNuxtApp().isHydrating === false` 等待就绪；`gotoHydrated(page, url)` 封装 `goto` + hydration 等待，默认用于满足判据的导航。
+- **迁移判据（三条同时满足才用 `gotoHydrated`）**：
+  1. 完整文档加载（或整页刷新）后才会进行首次交互；
+  2. 首个动作依赖客户端事件监听 / `onMounted` 状态（例如点击、回车、快捷键、下拉、日历切换）；
+  3. 没有同步屏障（`waitForLoadState('networkidle')`、已有可见元素阻塞断言等）保证监听已挂载。
+- **当前有限迁移清单（K2.2）**：
+  - `tests/e2e/tasks.spec.ts`：列表页加载后立即在“新任务标题”输入并回车；移动分支仅做可见断言，保留普通 `goto`。
+  - `tests/e2e/quick-add.spec.ts`：列表页首次输入 / 高亮退格、刷新后输入；刷新分支保留显式 `waitForHydration`。
+  - `tests/e2e/calendar.spec.ts`：日历事件点击 / 键盘跳转、首次切月视图；偏好测试的首次交互在 `reload()` 后，保留普通 `goto` + reload 后 `waitForHydration`。
+  - `tests/e2e/recurrence.spec.ts`：列表页加载后立即打开任务详情。
+  - `tests/e2e/a11y.spec.ts`：列表页加载后立即键盘新建 / 完成任务。
+  - `tests/e2e/login.spec.ts` 保留普通 `goto` + `waitForLoadState('networkidle')` 同步屏障，不纳入迁移。
+  - 迁移位置可用 `grep -rn "gotoHydrated(" tests/e2e --include='*.spec.ts'` 复算；其余 `goto` 不盲改（仅做可见文本断言或已有 `waitForLoadState` / `waitForHydration` 屏障的保持原样）。
+- **可复现断言**：`tests/e2e/hydration-helper.spec.ts` 延迟 `**/_nuxt/**` 资源制造「SSR DOM 可见但 hydration 未完成」窗口——裸 `goto` 同条件下在列表页快速添加不创建任务（失败），`gotoHydrated` 等待 `isHydrating === false` 后输入回车创建成功（通过）。定向运行：
+  ```bash
+  pnpm exec playwright test tests/e2e/hydration-helper.spec.ts tests/e2e/quick-add.spec.ts tests/e2e/calendar.spec.ts tests/e2e/recurrence.spec.ts tests/e2e/a11y.spec.ts tests/e2e/tasks.spec.ts --config playwright.e2e.config.ts --project=chromium
+  ```
 - 该信号覆盖根与布局两层 Suspense 解析后的初始子树；`ClientOnly` 内容晚一个 tick，依赖其交互时需另等元素就绪（当前项目未使用 `ClientOnly`）。
 - 典型症状：`waitForURL` 超时且 trace 显示页面仍停在原路由，或点击后详情面板不出现；先在导航后补 hydration 等待，再怀疑业务逻辑。

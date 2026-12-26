@@ -1,0 +1,47 @@
+import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated } from './hydration'
+
+/**
+ * 延迟 Nuxt 客户端资源，制造 SSR DOM 已可见但 hydration 尚未完成的窗口。
+ */
+async function delayNuxtAssets(page: Page, delayMs = 1200): Promise<void> {
+    await page.route('**/_nuxt/**', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs))
+        await route.continue()
+    })
+}
+
+test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 快速添加失效、gotoHydrated 后成功', async ({ context, page }) => {
+    test.setTimeout(120_000)
+    const suffix = Date.now().toString(36)
+    const list = await (await page.request.post('/api/lists', {
+        data: { name: `hydration helper ${suffix}` },
+    })).json() as { id: string }
+    try {
+        const rawPage = await context.newPage()
+        await delayNuxtAssets(rawPage)
+        await rawPage.goto(`/lists/${list.id}`, { waitUntil: 'commit' })
+        const rawInput = rawPage.getByLabel('新任务标题')
+        await rawInput.fill('未等待 hydration')
+        await rawInput.press('Enter')
+        await rawPage.waitForTimeout(400)
+        const rawTasks = await (await page.request.get(`/api/lists/${list.id}/tasks`)).json() as unknown[]
+        expect(rawTasks, '未等待 hydration 的裸 goto 不应提前创建任务').toHaveLength(0)
+        await rawPage.close()
+
+        const hydratedPage = await context.newPage()
+        await delayNuxtAssets(hydratedPage)
+        await gotoHydrated(hydratedPage, `/lists/${list.id}`)
+        const hydrated = await hydratedPage.evaluate(() => {
+            const nuxtWindow = window as unknown as { useNuxtApp?: () => { isHydrating?: boolean } }
+            return nuxtWindow.useNuxtApp?.().isHydrating === false
+        })
+        expect(hydrated).toBe(true)
+        const hydratedInput = hydratedPage.getByLabel('新任务标题')
+        await hydratedInput.fill('已等待 hydration')
+        await hydratedInput.press('Enter')
+        await expect(hydratedPage.locator('.task-item').filter({ hasText: '已等待 hydration' })).toBeVisible()
+    } finally {
+        await page.request.delete(`/api/lists/${list.id}`).catch(() => undefined)
+    }
+})

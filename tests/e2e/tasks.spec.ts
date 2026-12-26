@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface TaskResponse {
     id: string
@@ -19,7 +20,7 @@ test('任务与步骤 CRUD、完成与到期', async ({ page }) => {
         })).json() as { id: string }
         listId = list.id
 
-        await page.goto(`/lists/${listId}`)
+        await gotoHydrated(page, `/lists/${listId}`)
         const input = page.getByLabel('新任务标题')
         await input.fill('E2E 任务 A')
         await input.press('Enter')
