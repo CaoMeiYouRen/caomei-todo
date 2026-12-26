@@ -5,12 +5,15 @@ import { parseArgs } from 'node:util'
 import {
     USER_MAINTENANCE_EXIT_CODES,
     applyUserMutation,
+    applyUserPasswordReset,
     assertUserMutationSchema,
+    assertUserPasswordResetSchema,
     findUserInventory,
     listUserInventory,
     openReadonlyUserDatabase,
     planUserMutation,
     resolveMutationConfirmation,
+    validateNewPassword,
     type MutationConfirmation,
     type ReadonlyUserDatabase,
     type UserInventoryRecord,
@@ -25,6 +28,7 @@ export interface UserMaintenanceCliIo {
 
 export interface UserMaintenanceCliOptions {
     now?: Date
+    readStdin?: () => Promise<string>
 }
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,12 +38,16 @@ const MUTATION_COMMANDS = new Map<string, UserMutationAction>([
     ['disable', 'disable'],
     ['enable', 'enable'],
     ['revoke-sessions', 'revoke-sessions'],
+    ['delete', 'delete'],
+    ['reset-password', 'reset-password'],
 ])
-const SUPPORTED_COMMANDS = ['list', 'show', 'disable', 'enable', 'revoke-sessions']
+const SUPPORTED_COMMANDS = ['list', 'show', 'disable', 'enable', 'revoke-sessions', 'delete', 'reset-password']
 const ACTION_LABELS: Record<UserMutationAction, string> = {
     disable: '禁用用户',
     enable: '启用用户',
     'revoke-sessions': '撤销会话',
+    delete: '软删除用户（禁用并撤销会话，保留数据）',
+    'reset-password': '重置密码',
 }
 
 const USAGE = `维护者 CLI（实例账号盘点与维护）
@@ -50,24 +58,28 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
   pnpm user:disable --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:enable --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:revoke-sessions --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm user:delete --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm user:reset-password --user <用户 ID 或邮箱> [--dry-run] [--password-stdin --apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm exec tsx scripts/user-maintenance.ts <${SUPPORTED_COMMANDS.join('|')}> [选项]
 
 选项：
-  --user <id|email>   目标用户的 ID 或邮箱（show / 变更命令必填）
-  --database <path>   SQLite 文件或 sqlite:// URL；默认 DATABASE_URL / .env / sqlite://./data/caomei-todo.sqlite
-  --json              输出 JSON（仅白名单元数据与变更计数）
-  --dry-run           显式声明只读预览（变更命令默认 dry-run，不写库）
-  --apply             变更操作显式写入；必须同时提供匹配目标的 --confirm
-  --confirm <值>      变更操作二次确认（必须匹配目标用户 ID 或邮箱）；未提供 --apply 时拒绝
-  -h, --help          显示本帮助
+  --user <id|email>     目标用户的 ID 或邮箱（show / 变更命令必填）
+  --database <path>     SQLite 文件或 sqlite:// URL；默认 DATABASE_URL / .env / sqlite://./data/caomei-todo.sqlite
+  --json                输出 JSON（仅白名单元数据与变更计数）
+  --dry-run             显式声明只读预览（变更命令默认 dry-run，不写库）
+  --apply               变更操作显式写入；必须同时提供匹配目标的 --confirm
+  --confirm <值>        变更操作二次确认（必须匹配目标用户 ID 或邮箱）；未提供 --apply 时拒绝
+  --password-stdin      仅 reset-password --apply：从标准输入读取新密码（不通过命令行参数）
+  --purge / --anonymize 未授权预留：本轮拒绝；物理清理 / 匿名化需单独授权、先备份并明确保留策略
+  -h, --help            显示本帮助
 
 退出码：
   0 成功；1 参数 / 命令 / 确认拒绝；2 数据源错误；3 目标用户不存在
 
 安全边界：
-  - list / show 严格只读；disable / enable / revoke-sessions 默认 dry-run，仅 --apply + --confirm 写入。
-  - 不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文。
-  - 不修改任务 / 附件数据；禁用 / 启用 / 撤销会话不删除任务、附件或用户记录。`
+  - list / show 严格只读；disable / enable / revoke-sessions / delete / reset-password 默认 dry-run，仅 --apply + --confirm 写入。
+  - 不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文；新密码仅从标准输入读取且不写入日志。
+  - 不修改任务 / 附件数据；delete 为软删除（禁用并撤销会话，保留用户与任务 / 附件数据，可经 enable 恢复）；不物理删除用户 / 任务 / 附件。`
 
 function readDotEnvValue(key: string): string | undefined {
     const envPath = join(PROJECT_ROOT, '.env')
@@ -158,7 +170,16 @@ function formatMutationResult(result: UserMutationResult): string {
         `禁用状态：${result.before.disabled ? '已禁用' : '正常'} → ${result.after.disabled ? '已禁用' : '正常'}`,
         `会话：活跃 ${result.before.sessions.active} / 总计 ${result.before.sessions.total} → 活跃 ${result.after.sessions.active} / 总计 ${result.after.sessions.total}`,
     ]
+    if (result.action === 'reset-password') {
+        lines.push(result.applied ? '密码：已重置（新密码不会显示）' : '密码：将重置（--apply 时通过 --password-stdin 读取）')
+    }
+    if (result.action === 'delete') {
+        lines.push('数据保留：软删除只禁用账号并撤销会话，不删除用户 / 任务 / 附件数据（可经 enable 恢复）')
+    }
     if (result.applied) {
+        if (result.credentialAccount) {
+            lines.push(`凭据账户：${result.credentialAccount === 'created' ? '新建' : '更新'}`)
+        }
         lines.push(`已撤销会话：${result.sessionsRevoked} 个`)
     } else if (result.sessionsToRevoke > 0) {
         lines.push(`将撤销会话：${result.sessionsToRevoke} 个`)
@@ -185,6 +206,20 @@ function outputMutation(result: UserMutationResult, json: boolean, io: UserMaint
     }
 }
 
+async function readPasswordFromStdin(readStdin?: () => Promise<string>): Promise<string> {
+    let text = ''
+    if (readStdin) {
+        text = await readStdin()
+    } else {
+        const chunks: Buffer[] = []
+        for await (const chunk of process.stdin) {
+            chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
+        }
+        text = Buffer.concat(chunks).toString('utf8')
+    }
+    return text.split(/\r?\n/, 1)[0] ?? ''
+}
+
 /**
  * 维护者 CLI 入口；只读盘点与安全变更命令，返回稳定退出码，便于单测与脚本编排。
  */
@@ -202,6 +237,9 @@ export async function runUserMaintenanceCli(
         'dry-run'?: boolean
         apply?: boolean
         confirm?: string
+        'password-stdin'?: boolean
+        purge?: boolean
+        anonymize?: boolean
     }
     let positionals: string[]
     try {
@@ -215,6 +253,9 @@ export async function runUserMaintenanceCli(
                 'dry-run': { type: 'boolean' },
                 apply: { type: 'boolean' },
                 confirm: { type: 'string' },
+                'password-stdin': { type: 'boolean' },
+                purge: { type: 'boolean' },
+                anonymize: { type: 'boolean' },
             },
             allowPositionals: true,
         })
@@ -238,6 +279,22 @@ export async function runUserMaintenanceCli(
     const mutationAction = MUTATION_COMMANDS.get(command)
     if (!READ_ONLY_COMMANDS.has(command) && !mutationAction) {
         io.error(`只支持子命令：${SUPPORTED_COMMANDS.join(' / ')}`)
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values.purge || values.anonymize) {
+        io.error('物理清理 / 匿名化未授权：本轮不实现，需先备份并取得单独授权与明确保留策略')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values['password-stdin'] && mutationAction !== 'reset-password') {
+        io.error('--password-stdin 仅支持 reset-password')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (mutationAction === 'reset-password' && values['password-stdin'] && !values.apply) {
+        io.error('--password-stdin 仅用于 reset-password --apply')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (mutationAction === 'reset-password' && values.apply && !values['password-stdin']) {
+        io.error('reset-password --apply 需要 --password-stdin 从标准输入读取新密码')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (READ_ONLY_COMMANDS.has(command) && (values.apply || values.confirm !== undefined)) {
@@ -271,7 +328,11 @@ export async function runUserMaintenanceCli(
             let user: UserInventoryRecord | null = null
             const readSession = openReadonlyUserDatabase(sourcePath)
             try {
-                assertUserMutationSchema(readSession.reader)
+                if (mutationAction === 'reset-password') {
+                    assertUserPasswordResetSchema(readSession.reader)
+                } else {
+                    assertUserMutationSchema(readSession.reader)
+                }
                 user = findUserInventory(readSession.reader, values.user!, { now })
             } finally {
                 readSession.close()
@@ -295,6 +356,35 @@ export async function runUserMaintenanceCli(
             }
             if (confirmation.mode === 'dry-run') {
                 outputMutation(planUserMutation(user, mutationAction), Boolean(values.json), io)
+                return USER_MAINTENANCE_EXIT_CODES.ok
+            }
+            if (mutationAction === 'reset-password') {
+                let newPassword = ''
+                try {
+                    newPassword = await readPasswordFromStdin(options.readStdin)
+                } catch (error) {
+                    io.error(`无法读取新密码：${errorMessage(error)}`)
+                    return USER_MAINTENANCE_EXIT_CODES.usage
+                }
+                if (!newPassword) {
+                    io.error('标准输入未提供新密码')
+                    return USER_MAINTENANCE_EXIT_CODES.usage
+                }
+                try {
+                    validateNewPassword(newPassword)
+                } catch (error) {
+                    io.error(errorMessage(error))
+                    return USER_MAINTENANCE_EXIT_CODES.usage
+                }
+                const result = await applyUserPasswordReset(sourcePath, user.id, newPassword, {
+                    confirm: values.confirm!,
+                    now,
+                })
+                if (!result) {
+                    io.error('未找到目标用户')
+                    return USER_MAINTENANCE_EXIT_CODES.notFound
+                }
+                outputMutation(result, Boolean(values.json), io)
                 return USER_MAINTENANCE_EXIT_CODES.ok
             }
             const result = applyUserMutation(sourcePath, mutationAction, user.id, {

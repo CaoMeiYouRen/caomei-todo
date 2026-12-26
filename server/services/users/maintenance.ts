@@ -2,7 +2,9 @@ import { chmodSync, closeSync, copyFileSync, existsSync, mkdtempSync, openSync, 
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import Database from 'better-sqlite3'
-import { isDisabledFlag } from '../../utils/auth-config'
+import { hashPassword } from 'better-auth/crypto'
+import { AUTH_PASSWORD_MAX_LENGTH, AUTH_PASSWORD_MIN_LENGTH, isDisabledFlag } from '../../utils/auth-config'
+import { uuidv7 } from '../../utils/id'
 
 /**
  * 维护者 CLI 退出码契约：与 scripts/user-maintenance.ts 文档保持一致。
@@ -60,7 +62,7 @@ export type MutationConfirmation =
     | { mode: 'dry-run' }
     | { mode: 'apply', confirmedBy: 'id' | 'email' }
 
-export type UserMutationAction = 'disable' | 'enable' | 'revoke-sessions'
+export type UserMutationAction = 'disable' | 'enable' | 'revoke-sessions' | 'delete' | 'reset-password'
 
 export interface UserMutationTarget {
     id: string
@@ -83,6 +85,7 @@ export interface UserMutationResult {
     sessionsToRevoke: number
     sessionsRevoked: number
     confirmedBy?: 'id' | 'email'
+    credentialAccount?: 'updated' | 'created'
 }
 
 export interface UserMutationApplyOptions {
@@ -109,6 +112,7 @@ interface UserInventoryRow {
 
 const REQUIRED_USER_COLUMNS = ['id', 'email', 'name', 'emailVerified', 'createdAt', 'updatedAt']
 const REQUIRED_SESSION_COLUMNS = ['userId', 'expiresAt']
+const REQUIRED_ACCOUNT_COLUMNS = ['id', 'accountId', 'providerId', 'userId', 'password', 'createdAt', 'updatedAt']
 
 function asText(value: unknown): string {
     if (typeof value === 'string') {
@@ -227,7 +231,7 @@ export function openReadonlyUserDatabase(sourcePath: string): ReadonlyUserDataba
     }
 }
 
-function readTableColumns(reader: UserInventoryReader, table: 'user' | 'session'): Set<string> {
+function readTableColumns(reader: UserInventoryReader, table: 'user' | 'session' | 'account'): Set<string> {
     const rows = reader.all<{ name?: unknown }>(`PRAGMA table_info("${table}")`)
     return new Set(rows.map((row) => asText(row.name)).filter(Boolean))
 }
@@ -337,8 +341,25 @@ export function assertUserMutationSchema(reader: UserInventoryReader): void {
     }
 }
 
+/**
+ * 重置密码额外要求 better-auth account 表与必要列存在。
+ */
+export function assertUserPasswordResetSchema(reader: UserInventoryReader): void {
+    assertUserMutationSchema(reader)
+    const accountColumns = readTableColumns(reader, 'account')
+    if (accountColumns.size === 0 || REQUIRED_ACCOUNT_COLUMNS.some((column) => !accountColumns.has(column))) {
+        throw new Error('数据库缺少必要的 better-auth account 表或列')
+    }
+}
+
+export function validateNewPassword(password: string): void {
+    if (password.length < AUTH_PASSWORD_MIN_LENGTH || password.length > AUTH_PASSWORD_MAX_LENGTH) {
+        throw new Error(`新密码长度需要为 ${AUTH_PASSWORD_MIN_LENGTH}–${AUTH_PASSWORD_MAX_LENGTH} 个字符`)
+    }
+}
+
 function resolveMutationTransition(user: UserInventoryRecord, action: UserMutationAction): UserMutationTransition {
-    if (action === 'disable') {
+    if (action === 'disable' || action === 'delete') {
         return { nextDisabled: true, revokeSessions: true }
     }
     if (action === 'enable') {
@@ -359,13 +380,14 @@ export function planUserMutation(user: UserInventoryRecord, action: UserMutation
         sessions: revokeSessions ? { active: 0, total: 0 } : { ...before.sessions },
     }
     const sessionsToRevoke = revokeSessions ? before.sessions.total : 0
+    const stateChanged = before.disabled !== after.disabled || before.sessions.total !== after.sessions.total
     return {
         action,
         applied: false,
         target: targetOf(user),
         before,
         after,
-        changed: before.disabled !== after.disabled || before.sessions.total !== after.sessions.total,
+        changed: action === 'reset-password' ? true : stateChanged,
         sessionsToRevoke,
         sessionsRevoked: 0,
     }
@@ -409,6 +431,9 @@ export function applyUserMutation(
     userId: string,
     options: UserMutationApplyOptions,
 ): UserMutationResult | null {
+    if (action === 'reset-password') {
+        throw new Error('重置密码必须通过 applyUserPasswordReset 执行')
+    }
     const now = options.now ?? new Date()
     const database = openWritableConnection(sourcePath)
     try {
@@ -454,6 +479,83 @@ export function applyUserMutation(
                 sessionsToRevoke: revokeSessions ? before.sessions.total : 0,
                 sessionsRevoked,
                 confirmedBy: confirmation.confirmedBy,
+            }
+        })
+        return transaction.immediate()
+    } finally {
+        database.close()
+    }
+}
+
+/**
+ * 重置密码：校验长度与确认后在立即写事务内更新 / 新建 credential account、更新 updatedAt、删除全部 session；
+ * 任一失败整体回滚，不记录或输出明文密码。
+ */
+export async function applyUserPasswordReset(
+    sourcePath: string,
+    userId: string,
+    newPassword: string,
+    options: UserMutationApplyOptions,
+): Promise<UserMutationResult | null> {
+    validateNewPassword(newPassword)
+    const passwordHash = await hashPassword(newPassword)
+    const now = options.now ?? new Date()
+    const database = openWritableConnection(sourcePath)
+    try {
+        const reader = createDatabaseReader(database)
+        assertUserPasswordResetSchema(reader)
+        const transaction = database.transaction((): UserMutationResult | null => {
+            const user = findUserInventory(reader, userId, { now })
+            if (!user || user.id !== userId) {
+                return null
+            }
+            const confirmation = resolveMutationConfirmation({
+                apply: true,
+                confirm: options.confirm,
+                targetId: user.id,
+                targetEmail: user.email,
+            })
+            if (confirmation.mode !== 'apply') {
+                throw new Error('变更操作需要显式确认')
+            }
+            const before = stateOf(user)
+            const timestamp = now.toISOString()
+            const existing = database.prepare(
+                'SELECT "id" AS id FROM "account" WHERE "userId" = ? AND "providerId" = ? AND "accountId" = ?',
+            ).all(user.id, 'credential', user.id) as Array<{ id?: string }>
+            if (existing.length > 1) {
+                throw new Error('存在多个 credential 账户，请先人工清理后再重置密码')
+            }
+            let credentialAccount: 'updated' | 'created'
+            if (existing[0]?.id) {
+                database.prepare('UPDATE "account" SET "password" = ?, "updatedAt" = ? WHERE "id" = ?')
+                    .run(passwordHash, timestamp, existing[0].id)
+                credentialAccount = 'updated'
+            } else {
+                database.prepare(
+                    `INSERT INTO "account" ("id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt")
+                     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                ).run(uuidv7(now.getTime()), user.id, 'credential', user.id, passwordHash, timestamp, timestamp)
+                credentialAccount = 'created'
+            }
+            database.prepare('UPDATE "user" SET "updatedAt" = ? WHERE "id" = ?').run(timestamp, user.id)
+            const deleted = database.prepare('DELETE FROM "session" WHERE "userId" = ?').run(user.id)
+            const updated = findUserInventory(reader, user.id, { now })
+            if (!updated) {
+                throw new Error('更新后无法读取目标用户')
+            }
+            const after = stateOf(updated)
+            return {
+                action: 'reset-password',
+                applied: true,
+                target: targetOf(user),
+                before,
+                after,
+                changed: true,
+                sessionsToRevoke: before.sessions.total,
+                sessionsRevoked: Number(deleted.changes),
+                confirmedBy: confirmation.confirmedBy,
+                credentialAccount,
             }
         })
         return transaction.immediate()

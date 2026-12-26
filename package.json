@@ -32,6 +32,8 @@
     "user:disable": "tsx scripts/user-maintenance.ts disable",
     "user:enable": "tsx scripts/user-maintenance.ts enable",
     "user:revoke-sessions": "tsx scripts/user-maintenance.ts revoke-sessions",
+    "user:delete": "tsx scripts/user-maintenance.ts delete",
+    "user:reset-password": "tsx scripts/user-maintenance.ts reset-password",
     "check": "pnpm ai:check && pnpm audit:docs:check && pnpm docs:links:check && pnpm deploy:check && pnpm i18n:check && pnpm api:errors:check && pnpm plan:check && pnpm lint:check && pnpm lint:css:check && pnpm lint:md:check && pnpm typecheck && pnpm test:unit && pnpm build && pnpm test:smoke && pnpm test:integration",
     "commit": "cz",
     "prepare": "husky",
