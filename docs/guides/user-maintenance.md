@@ -1,7 +1,7 @@
 # 实例维护者 CLI 指南
 
 > 日期：2026-12-26 │ 范围：M10.1.1（K1.1）只读盘点与安全确认契约 + M10.1.2（K1.2）禁用 / 启用与撤销会话 + M10.1.3（K1.3）重置密码与删除 / 匿名化边界。
-> 相关：[部署指南 §1.4](./deployment.md#14-创建首用户) · [规划规范 §9](../standards/planning.md#9-本项目当前映射) · [安全规范](../standards/security.md) · [K1.1 安全审计摘要](../audits/2026-12-25-security-user-maintenance-cli.md) · [K1.2 安全审计摘要](../audits/2026-12-26-security-user-maintenance-disable.md) · [K1.3 安全审计摘要](../audits/2026-12-26-security-user-maintenance-password-delete.md) · [M10 待办](../plan/todo.md)
+> 相关：[部署指南 §1.4](./deployment.md#14-创建首用户) · [规划规范 §9](../standards/planning.md#9-本项目当前映射) · [安全规范](../standards/security.md) · [K1.1 安全审计摘要](../audits/2026-12-25-security-user-maintenance-cli.md) · [K1.2 安全审计摘要](../audits/2026-12-26-security-user-maintenance-disable.md) · [K1.3 安全审计摘要](../audits/2026-12-26-security-user-maintenance-password-delete.md) · [M10 归档](../plan/archive/todo-archive-phases-m10.md)
 
 ## 1. 定位与安全边界
 
