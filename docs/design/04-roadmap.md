@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.16 │ 日期：2026-12-26 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.17 │ 日期：2026-12-26 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -47,7 +47,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 **范围**
 
-- Nuxt 4 + TypeScript strict + caomei-ui `^1.8.0` Nuxt 模块 + Pinia + Zod。
+- Nuxt 4 + TypeScript strict + caomei-ui `^1.9.1` Nuxt 模块 + Pinia + Zod。
 - 主题基线：亮 / 暗 / 跟随系统、`data-density="touch"`、安全区 token、主题预设或品牌 token。
 - TypeORM + SQLite（WAL）初始化；一期不接 Postgres / MySQL，`DATABASE_URL` 只接受 `sqlite://`。
 - 本地账号：首用户创建命令、登录、退出、会话；关闭公开注册。
@@ -187,7 +187,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 **退出条件检查（E2）**
 
-- 剩余组合缺口（日历事件视图、分组虚拟列表 + 拖拽、ActionSheet 多档高度）已在应用层重复实现 3 次以上，且上游 1 个月无响应，评估转向。
+- 剩余组合缺口（日历事件视图、分组虚拟列表 + 拖拽）已在应用层重复实现 3 次以上，且上游 1 个月无响应，评估转向。
 
 ## 7. M4 互操作与打磨
 

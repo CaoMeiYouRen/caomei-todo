@@ -11,7 +11,7 @@
   <a href="https://github.com/CaoMeiYouRen/caomei-todo/actions?query=workflow%3ATest" target="_blank">
     <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/CaoMeiYouRen/caomei-todo/test.yml?branch=master" />
   </a>
-  <img src="https://img.shields.io/badge/node-%3E%3D22-blue.svg" />
+  <img src="https://img.shields.io/badge/node-%5E22.13.0%20%7C%7C%20%3E%3D24-blue.svg" />
   <img src="https://img.shields.io/badge/status-M10%20archived-blue.svg" />
   <a href="https://github.com/CaoMeiYouRen/caomei-todo/graphs/commit-activity" target="_blank">
     <img alt="Maintenance" src="https://img.shields.io/badge/Maintained%3F-yes-green.svg" />
@@ -29,7 +29,7 @@
 
 已经落地：
 
-- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.8.0` + Pinia + Zod。
+- Nuxt 4 + Vue 3 + TypeScript strict 项目骨架，`caomei-ui 1.9.1` + Pinia + Zod。
 - 本地账号：better-auth 邮箱密码登录 / 注册 / 会话、首用户 CLI、全局路由守卫。
 - SQLite / TypeORM：WAL、migration、`/api/health`、`VACUUM INTO` 备份脚本。
 - PWA：manifest、图标、Service Worker、断网回退 `/offline`。
@@ -73,7 +73,7 @@
 
 | 层 | 选型 |
 | --- | --- |
-| 前端 | Nuxt 4 + Vue 3 + TypeScript strict + caomei-ui `^1.6.0` |
+| 前端 | Nuxt 4 + Vue 3 + TypeScript strict + caomei-ui `^1.9.1` |
 | 状态 | Pinia |
 | 样式 | SCSS + BEM + CSS 变量（不使用 Tailwind / UnoCSS） |
 | 后端 | Nitro Server Routes |
@@ -88,7 +88,7 @@
 
 ### 环境要求
 
-- Node.js **>= 22**（版本以 `.nvmrc` 为准）
+- Node.js **^22.13.0 || >=24**（推荐 24 LTS，版本以 `.nvmrc` 为准；受 caomei-ui 1.9.1 engines 约束）
 - pnpm 11（版本以 `package.json` 的 `packageManager` 为准）
 - 可选：Docker / Docker Compose
 
@@ -196,7 +196,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | [决策记录](docs/design/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
 | [里程碑](docs/design/04-roadmap.md) | M0–M10 的范围、依赖、验收与停止点 |
 | [迁移调研](docs/design/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
-| [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 能力、升级注意、剩余缺口 |
+| [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 基线 → 1.9.1 复核、升级注意、剩余缺口 |
 | [To Do 对标](docs/design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
 | [UI 设计审计](docs/design/08-ui-design-audit.md) | 设计阶段 blocker / warning、证据与修复闭环 |
 | [部署指南](docs/guides/deployment.md) | Docker Compose、环境变量、反向代理、备份、升级与排障 |

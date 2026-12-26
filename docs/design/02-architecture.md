@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.15 │ 日期：2026-12-19 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.16 │ 日期：2026-12-26 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -49,7 +49,7 @@
 | 层 | 选型 | 说明 |
 | --- | --- | --- |
 | 前端框架 | Nuxt 4 + Vue 3 + TypeScript（strict） | 与现有项目一致 |
-| 组件库 | caomei-ui `^1.8.0`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.8.0 继承 1.7.0 的移动组件、手势、虚拟列表、安全区、触摸密度与主题能力，并新增默认浮层堆栈与中性焦点表达，见 [评估](06-caomei-ui-reevaluation.md) |
+| 组件库 | caomei-ui `^1.9.1`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.9.0 继承 1.8.0 的默认浮层堆栈、中性焦点与移动组件能力，新增 Dialog `maximizable`、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标并修复 MultiSelect 宽度上限；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示，见 [评估](06-caomei-ui-reevaluation.md) |
 | 样式 | SCSS + BEM，CSS 变量；caomei-ui token | 不使用 Tailwind / UnoCSS；列表主题用列表级变量，不改全局语义色 |
 | 状态 | Pinia | 视图状态；持久数据以 IndexedDB 为准 |
 | PWA | `@vite-pwa/nuxt` | manifest `display: standalone` |
@@ -845,10 +845,12 @@ packages/
 > 2026-12-12 已升级到 1.7.0：新增 PageHeader / NotificationPanel / LanguageSwitcher、`Image` 预览缩放与旋转工具条、模态实例级 `zIndex` 等；本项目本轮只采用实例级 `zIndex` 修复抽屉内弹窗层级，其余能力待评估。
 >
 > 2026-12-19 已升级到 1.8.0：`Dialog` / `Drawer` / `ConfirmDialog` 默认按打开顺序自动分层，锚定浮层从所属层派生、`Toast` / `Image` 置顶；文本控件默认中性焦点；`InputNumber` 步进按钮宽度动态收缩；`Picker` 默认可见行数改为有界自动（3–7 行）。本项目移除 5 处手动 `z-index` 补丁与字段焦点 token 覆盖，采用默认浮层堆栈与中性焦点，其余能力待评估。
+>
+> 2026-12-26 已升级到 1.9.1：1.9.0 新增 Dialog 最大化 / 还原、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标并修复 MultiSelect 宽度上限；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示；无破坏性 API。本项目无应用层代码适配，视觉基线 5/5 无变化；见 [UI 审计](../audits/2026-12-26-ui-caomei-ui-1.9.1.md)。
 
 | 需求 | 1.6.0 现状 | 本项目处置 |
 | --- | --- | --- |
-| ActionSheet（任务操作） | `CaomeiActionSheet`，底部面板 + 安全区 + 内部滚动 | 直接用；多档高度用 Drawer 自定义 |
+| ActionSheet（任务操作） | `CaomeiActionSheet`，底部面板 + 安全区 + 内部滚动；1.8.0 起支持 `size` / `height` 多档高度 | 直接用；多档高度用 `size` / `height`，特殊形态可用 Drawer 自定义 |
 | 底部导航 Tabbar | `CaomeiTabbar` / `TabbarItem`，badge、fixed、安全区 | 直接用 |
 | Cell / CellGroup / List | 已有；行高、截断、触摸密度 | 设置页、列表页直接用 |
 | Picker / 滚轮日期 | `CaomeiPicker` + `TimePicker` wheel | 直接用；行高与 `--caomei-picker-item-height` 一致 |
@@ -864,10 +866,10 @@ packages/
 | 触摸密度 | `data-density="touch"` 36 / 44 / 52px | 只挂在移动壳或触摸密集区 |
 | 空态 / 通知条 | `CaomeiEmpty` / `CaomeiNoticeBar` | 空列表、离线、同步提示用 |
 | 日历事件视图 | **无**（Calendar 只做日期选择） | M4 按官方配方在应用层实现只读事件视图 |
-| 全屏 Dialog | 使用方职责 | 移动端用页面或 Drawer |
+| 全屏 Dialog | 1.9.0 起提供 `Dialog maximizable`（最大化 / 还原、安全区、暂停 `breakpoints`） | 当前无全屏场景；需要时直接使用 `maximizable`，移动端仍优先页面或 Drawer，B10 保留 Backlog |
 | 列表背景图 | 不是组件能力 | 应用层用列表头 / 背景层 CSS；先纯色，图片 P1 |
 
-**上游策略**：继续"能组合就不新增"。当前真实缺口只剩"日历事件视图""分组虚拟列表 + 拖拽"与"ActionSheet 多档高度"；若在 3 个页面重复实现且上游 1 个月无响应，再按 ADR-014 的复核条件提 issue，不在应用层复制组件。
+**上游策略**：继续"能组合就不新增"。当前真实缺口只剩"日历事件视图"与"虚拟列表 + 拖拽组合"（分组虚拟列表与 ActionSheet 多档高度于 1.8.0 补齐，全屏 Dialog 于 1.9.0 补齐）；若在 3 个页面重复实现且上游 1 个月无响应，再按 ADR-014 的复核条件提 issue，不在应用层复制组件。
 
 ### 11.6 To Do 视觉基线
 

@@ -13,7 +13,7 @@
 
 要求：
 
-- Node.js >= 22（以 `.nvmrc` 为准）
+- Node.js `^22.13.0 || >=24`（推荐 24 LTS，以 `.nvmrc` 为准；受 caomei-ui 1.9.1 engines 约束）
 - pnpm 11（以 `package.json` 的 `packageManager` 为准）
 
 ```bash

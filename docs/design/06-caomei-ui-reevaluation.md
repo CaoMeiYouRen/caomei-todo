@@ -1,6 +1,6 @@
-# caomei-ui 重新评估（1.6.0）
+# caomei-ui 重新评估（1.6.0 基线，1.9.1 复核）
 
-> 版本：v1.1 │ 日期：2026-12-06 │ 关联：[技术架构](02-architecture.md) · [决策记录](03-decisions.md) · [里程碑](04-roadmap.md) · [Microsoft To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.2 │ 日期：2026-12-26 │ 关联：[技术架构](02-architecture.md) · [决策记录](03-decisions.md) · [里程碑](04-roadmap.md) · [Microsoft To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文只回答一件事：caomei-ui 当前能力是否还支撑"应用层移动壳 + 上游优先"的原判断。结论以仓库、npm 与组件文档实测为准。
 
 ## 1. 结论先行
@@ -8,19 +8,20 @@
 1. **1.6.0 补齐了移动手势与列表组件**：新增 11 个组件（`Collapsible`、`Combobox`、`DragSort`、`SwipeAction`、`PullRefresh`、`InfiniteScroll`、`SearchBar`、`List`、`NoticeBar`、`VirtualList`、`PinchZoom`）。本项目此前判定的 P0 组件缺口（拖拽排序 / 滑动操作 / 下拉刷新 / 上拉加载）已全部关闭。
 2. **通用虚拟列表已交付**：`CaomeiVirtualList` 可承接上千条任务；但分组头、拖拽组合与动态行高需要应用层约束，不能直接当作"开箱即用的任务列表"。
 3. **版本事实需要修正**：上一版把 `SwipeAction` / `DragSort` / `SearchBar` / `List` / `NoticeBar` / `PullRefresh` / `InfiniteScroll` / `VirtualList` 记为 `1.5.0` 已交付，实际这些组件在 `1.5.0` 并不存在，而是 `1.6.0`（2026-12-05）才发布；上一版应是把 1.6.0 开发期的能力提前计入了。结论现在成立，但版本归属必须改正。
-4. **继续只用一个组件库**：依赖面收敛为 `caomei-ui ^1.6.0`；不引入 PrimeVue / Vant，也不在应用层复制一套私有组件库。
-5. **剩余缺口从"组件缺失"转为"组合契约"**：日历事件视图、全屏 Dialog、ActionSheet 多档高度、分组虚拟列表 + 拖拽、跨容器拖拽取证、列表背景图仍属应用层或待验证项。
+4. **继续只用一个组件库**：依赖面收敛为 `caomei-ui ^1.9.1`；不引入 PrimeVue / Vant，也不在应用层复制一套私有组件库。
+5. **剩余缺口从"组件缺失"转为"组合契约"**：日历事件视图、跨容器拖拽取证与真机手感仍属应用层或待验证项；分组虚拟列表、ActionSheet 多档高度与全屏 Dialog 已分别于 1.8.0 / 1.9.0 补齐。
 6. **风险从"缺组件"转为"升级基线"**：`Chart` / `RichTextEditor` 的 peer 改为运行期内核注入，`Button` 行高与 8 处边框对比度变化会影响视觉基线；升级必须按小版本读 release notes 并重采基线。
+7. **1.9.1 复核（2026-12-26）**：1.7.0–1.9.1 无破坏性 API；1.9.0 新增 Dialog `maximizable`、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标并修复 MultiSelect 宽度上限；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示，Node engines 收紧为 `^22.13.0 || >=24`。本项目升级到 `^1.9.1`，复核无应用层代码适配，完整视觉基线 5/5 无变化；见 [1.9.1 UI 审计](../audits/2026-12-26-ui-caomei-ui-1.9.1.md)。
 
 ## 2. 版本与事实核对
 
 | 项 | 事实 | 来源 |
 | --- | --- | --- |
-| 最新版本 | `1.6.0` | `package.json`、Git tag `v1.6.0`、`npm view caomei-ui version` |
-| 发布时间 | `1.6.0`：2026-12-05；`1.5.0`：2026-11-29；`1.4.0`：2026-11-21 | `CHANGELOG.md`、npm `time` |
-| 组件数量 | `1.6.0` 公开组件 102 个；`1.5.0` 为 91 个，本版新增 11 个 | `src/components/`、release notes |
+| 最新版本 | `1.9.1`（本项目依赖 `^1.9.1`） | `package.json`、Git tag `v1.9.1`、`npm view caomei-ui version` |
+| 发布时间 | `1.9.1`：2026-12-26；`1.9.0`：2026-12-20；`1.8.0`：2026-12-19；`1.7.0`：2026-12-12；`1.6.0`：2026-12-05；`1.5.0`：2026-11-29；`1.4.0`：2026-11-21 | `CHANGELOG.md`、npm `time` |
+| 组件数量 | `1.6.0` 基线 102 个；`1.7.0` 新增 `PageHeader` / `NotificationPanel` / `LanguageSwitcher` 3 个管理端骨架组件；`1.8.0`–`1.9.1` 无新增组件（以能力增强为主） | `src/components/`、release notes |
 | Vue peer | `^3.5.22` | `package.json` |
-| Node engines | `>=22` | `package.json` |
+| Node engines | `^22.13.0 \|\| >=24`（1.9.1 收紧；`1.8.0` 为 `>=22`） | `package.json` |
 | Nuxt 模块 | `caomei-ui/nuxt`，要求 Nuxt 4；`@nuxt/kit` 为可选 peer | 快速上手 / 架构设计 |
 | 可选 peer | `echarts`、`vue-echarts`、`md-editor-v3`（`1.6.0` 起浏览器构建需显式注入 `kernel`） | `peerDependenciesMeta`、1.6.0 升级指南 |
 | 语言 | `zh-CN` / `en-US` 预注册 + 15 个 locale 子路径，共 17 种语言（`1.5.0` 为 10 种） | `package.json` exports、1.6.0 发布说明 |
@@ -90,6 +91,15 @@
 - 1.6.0 提供移动端性能探针（首屏 / 500 行追加与布局 / 动画帧 / 整库 gzip），预算见 caomei-ui 仓库；这是夹具级基线，不是生产 RUM。
 - 真机验收仍未执行：iOS `dvh` 真实收缩、软键盘顶起、触摸惯性、OTP 自动填充、触摸拖拽与捏合手感均无设备证据。本项目不得把"模拟通过"写成"真机通过"。
 
+### 3.8 1.9.x 升级相关变化（2026-12-26 复核）
+
+- **Dialog `maximizable`**：1.9.0 新增可选 `maximizable` / `maximizeLabel` / `restoreLabel` 与 `maximize` / `unmaximize` 事件；最大化铺满视口、叠加 `--caomei-safe-area-*` 并暂停 `breakpoints`，关闭或关闭 prop 恢复默认尺寸；头部新增 `.caomei-dialog__actions` 包裹层（默认 `false` 时外观不变）。本项目无全屏场景，现有样式与测试不依赖头部直接子选择器。
+- **Select / AutoComplete `required`**：默认 `false`，原有 `aria-required` 输出不变；`FormItem` 插槽可直接绑定 `required`。本项目未使用 `CaomeiFormItem`，`Select` 用法无需调整。
+- **MultiSelect 宽度上限**：1.9.0 移除 `--caomei-multi-select-max-width` 的根 / 触摸密度派生声明，祖先覆盖 `--caomei-select-max-width` 可直接带动 MultiSelect。本仓未使用 `CaomeiMultiSelect`，也未写过双变量覆盖；`components/task-detail-view.vue` 的 `.quick-repeat { --caomei-select-max-width: none; }` 针对单个 `Select`，1.9.1 下仍有效并保留。
+- **`--caomei-z-global`**：1.9.0 新增 `--caomei-z-global: 2000` 预留档位，供应用级常驻浮层位于自动模态堆栈之上。本仓无应用级常驻浮层需求，未改动既有 `skip-link` 层级。
+- **DataTable / Rating / Button reduced-motion**：1.9.0 新增 `tableStyle` 与 Rating 半星 24px 指针目标，1.9.1 修复 DataTable 分页回写并将 reduced-motion 下 Button 加载指示改为静态虚线环；本仓未使用 DataTable / Rating，Button reduced-motion 由既有 `a11y.spec.ts` 回归。
+- **运行环境**：1.9.1 `engines.node` 为 `^22.13.0 || >=24`；项目 `package.json`、README、CONTRIBUTING 与部署文档已同步，当前 `.nvmrc` 为 `26.13.1`。
+
 ## 4. 对原架构结论的修正
 
 | 原说法 | 现状 | 处置 |
@@ -103,18 +113,18 @@
 | 安全区没有 token | 已有四个安全区 token 与工具类 | 应用层直接消费 |
 | 移动端触摸目标只能应用层补 | 24×24 已覆盖 P0/P1/P2；44px 主操作仍由应用层决定 | 主操作按钮用 `size="lg"` 或 `data-density="touch"` |
 
-**E2 退出条件同步调整**：原条件是"移动端刚需组件必须大量在应用层自建，且上游不接受"。现在应改为"剩余组合缺口（日历事件视图、分组虚拟列表 + 拖拽、多档底部面板）在 3 个页面重复实现，且上游 1 个月无响应"。
+**E2 退出条件同步调整**：原条件是"移动端刚需组件必须大量在应用层自建，且上游不接受"。现在应改为"剩余组合缺口（日历事件视图、分组虚拟列表 + 拖拽）在 3 个页面重复实现，且上游 1 个月无响应"。
 
 ## 5. 剩余缺口与处置
 
 | 缺口 | 现状 | 处置 |
 | --- | --- | --- |
 | 日历事件视图 | `Calendar` 是日期选择，不是事件渲染；官方只给移动端配方 | M4 按官方配方在应用层实现"日期 → 事件"只读视图，不改造 `Calendar` 语义 |
-| 分组虚拟列表 | `VirtualList` 只做平面窗口化；没有分组头 / 粘性分组 | 一期用 `InfiniteScroll` + 分页；1000 条基准后再评估 `VirtualList` + 应用层分组头 |
+| 分组虚拟列表 | 1.8.0 起 `VirtualList` 支持 `groups` / `groupHeaderHeight` / `stickyGroupHeaders` 与 `#group-header` 插槽 | 一期仍用 `InfiniteScroll` + 分页；1000 条基准后再评估 `VirtualList` 分组与粘性组头 |
 | 虚拟列表 + 拖拽 | `DragSort` 与 `VirtualList` 无组合保证 | 两者不要同时接管同一列表；排序模式改用普通 `DragSort`，或关闭虚拟化 |
 | 跨容器拖拽 | `DragSort` 支持 `group`，但跨容器 E2E 未取证 | 用于"任务移入其他列表"前先自测；失败则退回菜单操作 |
-| 底部面板多档高度 | `ActionSheet` 固定 `min(90dvh, 420px)` | 需要多档时用 `Drawer` 自定义，不 fork ActionSheet |
-| 全屏 Dialog | 仍是使用方职责 | 移动端用页面或 Drawer，不用全屏 Dialog |
+| 底部面板多档高度 | 1.8.0 起 `ActionSheet` 支持 `size` / `height` 多档高度 | 需要特殊形态时仍可用 `Drawer` 自定义，不 fork ActionSheet |
+| 全屏 Dialog | 1.9.0 起 `Dialog` 提供 `maximizable`（最大化 / 还原、安全区、暂停 `breakpoints`） | 当前无全屏场景；需要时直接使用 `maximizable`，移动端仍优先页面或 Drawer，B10 保留 Backlog |
 | 列表背景图 | 不是组件能力 | 应用层用列表头 / 背景层 CSS 实现；先做纯色，图片 P1 |
 | Combobox 面板省略号 | 矩阵登记"省略号未实现" | 列表名 / 成员名在应用层截断并给全文；必要时提上游 |
 | 真机手感 | 触摸拖拽 / 捏合 / `dvh` / 键盘避让均无真机证据 | M1 起在 Windows / Android 真机各跑一次；结果写回验收记录 |
@@ -149,8 +159,8 @@ export default defineNuxtConfig({
 
 ### 6.3 升级纪律
 
-- 依赖写 `^1.6.0`，只在 1.x 内升级。
-- 每次升级先读 release notes 的"消费方可见变化"，重点看 `Button` / `Form` / `DatePicker` / `TimePicker` / `VirtualList` / `Chart` / `RichTextEditor`。
+- 依赖写 `^1.9.1`，只在 1.x 内升级。
+- 每次升级先读 release notes 的"消费方可见变化"与升级指南（1.9.0 起关注 `Select` / `AutoComplete` `required`、`Dialog` `maximizable`、MultiSelect 宽度变量与 `--caomei-z-global`），重点看 `Button` / `Form` / `DatePicker` / `TimePicker` / `VirtualList` / `Chart` / `RichTextEditor`。
 - M0 就建立任务行、任务详情、列表头、移动壳四张视觉基线；升级后跑对比。
 - 不为规避小版本变化而复制组件；确需覆盖时在项目 `styles/` 内集中写，并记录原因。
 
@@ -183,9 +193,12 @@ export default defineNuxtConfig({
 
 ## 8. 来源
 
-- 仓库：`/root/projects/caomei-ui`，`package.json`、Git tag `v1.6.0`、`CHANGELOG.md`
+- 仓库：`/root/projects/caomei-ui`，`package.json`、Git tags `v1.6.0` / `v1.9.1`、`CHANGELOG.md`
 - [1.6.0 发布说明](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/release-notes/1.6.0.md)
 - [1.6.0 升级指南](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/release-notes/1.6.0-upgrade.md)
+- [1.9.0 升级指南](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/release-notes/1.9.0-upgrade.md)
+- [1.9.1 发布说明](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/release-notes/1.9.1.md)
+- [1.9.1 UI 审计](../audits/2026-12-26-ui-caomei-ui-1.9.1.md)
 - [移动端与响应式](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/guide/mobile.md)
 - [移动端就绪矩阵](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/guide/mobile-readiness.md)
 - [主题与样式](https://github.com/CaoMeiYouRen/caomei-ui/blob/master/docs/design/theming.md)
@@ -197,3 +210,4 @@ export default defineNuxtConfig({
 | --- | --- | --- |
 | 2026-12-04 | v1.0 | 初版：按 1.5.0 重新评估移动能力、主题与剩余缺口 |
 | 2026-12-06 | v1.1 | 按 1.6.0 重评：新增 11 组件、虚拟列表、17 语言；修正 1.5.0 能力面被提前计入的事实；剩余缺口改为组合契约 |
+| 2026-12-26 | v1.2 | 按 1.9.1 复核：依赖面更新为 `^1.9.1`；补充 1.9.x 的 Dialog `maximizable`、Select `required`、MultiSelect 宽度修复、`--caomei-z-global`、DataTable / Rating 与 engines 收紧；同步 1.8.0 已交付的分组虚拟列表与 ActionSheet 多档高度 |

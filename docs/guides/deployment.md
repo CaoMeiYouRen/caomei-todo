@@ -404,7 +404,7 @@ docker compose start server cron
 
 已有 Node.js 运行时、不想用 Docker 时可用这种方式；默认仍推荐 Docker。
 
-1. Node.js ≥22、pnpm 11，执行 `pnpm install --frozen-lockfile && pnpm build`。
+1. Node.js `^22.13.0 || >=24`（推荐 24 LTS）、pnpm 11，执行 `pnpm install --frozen-lockfile && pnpm build`。
 2. 设置 `NODE_ENV=production` 和环境变量，至少包括 `APP_URL`、`SESSION_SECRET`、`CRON_SECRET`、`DATABASE_URL=sqlite:///绝对路径/caomei-todo.sqlite`；`ATTACHMENTS_DIR` / `ARTIFACTS_DIR` / `LIST_BACKGROUNDS_DIR` / `MARKDOWN_MIRROR_PATH` 也使用绝对路径。
 3. 前台验证：`node .output/server/index.mjs`。
 4. 用 systemd / pm2 托管并设置自动重启；用宿主机 cron / systemd timer 每分钟调用一次 `/api/internal/tick`。
