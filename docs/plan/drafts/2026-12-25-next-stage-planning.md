@@ -1,9 +1,9 @@
 # 下一阶段候选规划评估草案（2026-12-25）
 
-> 版本：v0.2 │ 日期：2026-12-25 │ 状态：**已决策并登记：用户 2026-12-25 收件箱决策卡（`dig_9712b09b` / `dec_453ed19a`）选择组合 A（K1 + K2 核心，B26 后置），已按规划规范登记为 [M10](../todo.md) 并更新 [阶段索引](../roadmap.md) / [Backlog](../backlog.md)；K3–K7 仍未授权、不启动。**
-> 依据：[规划规范](../../standards/planning.md)、[M9 验收](../../audits/2026-12-25-m9-acceptance.md)、[M9 归档](../archive/todo-archive-phases-m9.md)、[Backlog](../backlog.md)、[阶段索引](../roadmap.md)、[真实环境 runbook](../../guides/real-environment-runbook.md)、[多库可移植性审计](../../audits/2026-12-19-arch-multi-db.md)、[Postgres 演练方案](../../design/15-postgres-rehearsal.md)。
+> 版本：v0.3 │ 日期：2026-12-26 │ 状态：**M10 已验收归档（6 / 6，2026-12-26）；K3–K7 仍为未授权候选**
+> 依据：[规划规范](../../standards/planning.md)、[M10 验收](../../audits/2026-12-26-m10-acceptance.md)、[M10 归档](../archive/todo-archive-phases-m10.md)、[M9 验收](../../audits/2026-12-25-m9-acceptance.md)、[M9 归档](../archive/todo-archive-phases-m9.md)、[Backlog](../backlog.md)、[阶段索引](../roadmap.md)、[真实环境 runbook](../../guides/real-environment-runbook.md)、[多库可移植性审计](../../audits/2026-12-19-arch-multi-db.md)、[Postgres 演练方案](../../design/15-postgres-rehearsal.md)。
 > 口径：本文保留 M9 归档后的下一阶段候选评估与决策记录；文中的 **K1–K7 是草案代号，已登记切片映射到 M10.1 / M10.2（K3–K7 仍非正式阶段）。**
-> 决策结果（2026-12-25）：N1 选择组合 A（K1.1–K1.3 + K2.1–K2.3；B26 后置）；N2 按草案推荐默认登记 6 个原子切片、容量 4–10 人日（计划 9 人日）；N3 未提供外部设备 / 凭据（K3 / K4 留 Backlog）；N4 保持 SQLite 单实例；N5 暂缓 K5；N6 不额外启动依赖升级与无触发候选。M9 已闭环条目（M9.1.1–M9.1.5、M9.2.1–M9.2.3、M9.3.1–M9.3.2）不得重开；既有裁定 N4 / N5（旧稿 D4 / D5）：SQLite 单实例默认与环境类留 Backlog 不变，待用户另案拍板。
+> 决策结果（2026-12-25）：N1 选择组合 A（K1.1–K1.3 + K2.1–K2.3；B26 后置）；N2 按草案推荐默认登记 6 个原子切片、容量 4–10 人日（计划 9 人日）；N3 未提供外部设备 / 凭据（K3 / K4 留 Backlog）；N4 保持 SQLite 单实例；N5 暂缓 K5；N6 不额外启动依赖升级与无触发候选。M9 已闭环条目（M9.1.1–M9.1.5、M9.2.1–M9.2.3、M9.3.1–M9.3.2）不得重开；既有裁定 N4 / N5（旧稿 D4 / D5）：SQLite 单实例默认与环境类留 Backlog 不变，待用户另案拍板。**M10 组合 A 已于 2026-12-26 验收归档（6 / 6，见 [M10 验收](../../audits/2026-12-26-m10-acceptance.md)），K1.3 匿名化 / 物理清理未授权、仍未实现；K3–K7 仍未授权。**
 > 事实快照：2026-12-25（HEAD `ef9fb55`，`origin/master` 同步；闭门文档提交 / 发布状态见 §1）。未读取或打印 `migration/` 真实数据 / 样本 / token，本草案为纯文档评估。
 
 ## 0. 摘要
@@ -19,7 +19,7 @@
 | 事实 | 当前值 / 证据 |
 | --- | --- |
 | 仓库状态 | `git rev-parse HEAD` = `ef9fb55`（`docs(plan): 归档 M9 并同步阶段与候选记录`）；`git status -sb` 干净；`origin/master` 同 `ef9fb55`。此前功能提交 `76e872c`（`fix(tasks): 避免快速添加与同步刷新并发产生重复任务`）。 |
-| 当前阶段 | 评估时事实快照：`docs/plan/todo.md` 明示当前无进行中阶段；登记后当前阶段为 M10（组合 A，见 §0 决策结果与 [当前阶段待办](../todo.md) 与 [阶段索引](../roadmap.md)）；M9 正文已归档到 `docs/plan/archive/todo-archive-phases-m9.md`；M9 验收见 `docs/audits/2026-12-25-m9-acceptance.md`。 |
+| 当前阶段 | 评估时事实快照：`docs/plan/todo.md` 明示当前无进行中阶段；登记后当前阶段为 M10（组合 A，见 §0 决策结果与 [M10 归档](../archive/todo-archive-phases-m10.md)）；M10 已于 2026-12-26 验收归档（6 / 6），当前无进行中阶段；M9 正文已归档到 `docs/plan/archive/todo-archive-phases-m9.md`，M9 验收见 `docs/audits/2026-12-25-m9-acceptance.md`。 |
 | M9 结果 / 残余 | M9 10 / 10；M9.1.5 / C1-R.4 由用户 2026-12-25 本机确认完成可用（仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节，未编造脱敏计数）。残余：SSE 单实例内存事件总线、`change_log` 90 天自动清理未实现、真机 / iOS 安全区 / 真实软键盘 / 触摸惯性未验收、附件内容默认不下载；见 [M9 验收](../../audits/2026-12-25-m9-acceptance.md) §4。 |
 | CI 快照 | 最新文档提交 `ef9fb55`：run `51786963124` Test success、run `51786962276` CodeQL success；功能提交 `76e872c`：run `51722642984` Test、`51722642983` E2E、`51722643085` Publish Docker Image、`51722641946` CodeQL 均 success；周回归 run `51782376323` success（`gh run list`，2026-12-25）。 |
 | 发布 / 告警 | `git ls-remote --tags origin` 无标签、`gh release list` 无 release；`gh api .../dependabot/alerts?state=open` 与 `.../code-scanning/alerts?state=open` 在检查时均返回空；未自动发布 / 发包。 |
@@ -217,11 +217,11 @@ sed -n '1,90p' docs/plan/backlog.md
 - 启动前检查：`git status` 干净、文档门禁 / `pnpm check` 通过、用户明确范围 / 容量；若选择 K3/K4/K5/K6，须先确认对应外部条件与安全 / 架构顾问，未到位不得开工或伪造证据。
 - 不把 M9 已归档内容重新包装成新候选；不修改 M8 / M9 归档正文；不将 B13 / B25 / 环境类候选悄悄上收或删除；不修改真实数据 / token / `migration/`；不自动发布 / 发包。
 - M9 技术残余（SSE 单实例内存总线、`change_log` 90 天自动清理、附件内容默认不下载）记录在 [M9 验收](../../audits/2026-12-25-m9-acceptance.md) §4，不新增 Backlog 行、不伪装成新候选；如后续处理，SSE 多实例与日志清理归 K6 或另案评估，附件下载须单独授权且默认不做。
-- 评估轮按任务边界未修改 `docs/plan/todo.md`（当前无进行中阶段保持）；2026-12-25 用户选择组合 A 后，登记轮已按 [规划规范](../../standards/planning.md) 同步 [todo](../todo.md) / [roadmap](../roadmap.md) / [backlog](../backlog.md) 与 [路线图 §14](../../design/04-roadmap.md#14-m10-实例维护者-cli-与测试基建)。
+- 评估轮按任务边界未修改 `docs/plan/todo.md`（当时无进行中阶段保持）；2026-12-25 用户选择组合 A 后，登记轮已按 [规划规范](../../standards/planning.md) 同步 todo / roadmap / backlog 与 [路线图 §14](../../design/04-roadmap.md#14-m10-实例维护者-cli-与测试基建)；M10 已于 2026-12-26 验收归档（6 / 6，见 [M10 验收](../../audits/2026-12-26-m10-acceptance.md) 与 [M10 归档](../archive/todo-archive-phases-m10.md)），K3–K7 仍为未授权候选。
 
 ## 8. 证据与参考
 
-- M9 收口：[M9 验收](../../audits/2026-12-25-m9-acceptance.md)、[M9 归档](../archive/todo-archive-phases-m9.md)、[M9 规划依据（已归档）](./2026-12-24-next-stage-planning.md)。
+- [M10 验收](../../audits/2026-12-26-m10-acceptance.md)、[M10 归档](../archive/todo-archive-phases-m10.md)、[M9 收口](../../audits/2026-12-25-m9-acceptance.md) · [M9 归档](../archive/todo-archive-phases-m9.md) · [M9 规划依据（已归档）](./2026-12-24-next-stage-planning.md)。
 - 规划与候选：[规划规范](../../standards/planning.md)、[Backlog](../backlog.md)、[阶段索引](../roadmap.md)、[待办归档](../todo-archive.md)、[M8 归档](../archive/todo-archive-phases-m8.md)。
 - 外部环境 / 架构：[真实环境 runbook](../../guides/real-environment-runbook.md)、[验收证据模板](../../guides/acceptance-evidence-template.md)、[多库可移植性审计](../../audits/2026-12-19-arch-multi-db.md)、[Postgres 演练方案](../../design/15-postgres-rehearsal.md)、[E1 复评结论](../../design/14-e1-review.md)。
 - 代码 / 工具基线：`package.json` scripts（`user:create`、`db:backup`、`db:restore`、`reminder:soak`、`test:e2e`、`test:visual`、`check`、`fixtures:boundary`）；`scripts/create-user.ts`、`scripts/backup-database.mjs`、`scripts/restore-database.mjs`、`scripts/reminder-soak.mjs`。

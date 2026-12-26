@@ -1,6 +1,6 @@
 # 规划规范
 
-> 版本：v2.8 │ 日期：2026-12-25
+> 版本：v2.9 │ 日期：2026-12-26
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
@@ -35,7 +35,7 @@
    - 已确认的安全漏洞 / 依赖 CVE；
    - 破坏构建、发布或下游兼容的 blocker；
    - 直接影响可用性的生产故障 / 已确认回归。
-6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M10 里程碑为准（M10 组合 A 已登记进行中；K3–K7 与环境类候选未授权）；未登记的功能默认不做。
+6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M10 里程碑为准（M10 已于 2026-12-26 验收归档，当前无进行中阶段；K3–K7 与环境类候选未授权；下阶段需另行授权登记）；未登记的功能默认不做。
 7. **合规核验**：`code-reviewer` 在 Review Gate 检查准入与载体同步；违规即 Reject。
 
 ## 4. Backlog 双轴优先级
@@ -110,9 +110,9 @@
 ## 9. 本项目当前映射
 
 - M0–M10 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前进行中阶段：**M10 实例维护者 CLI 与测试基建**（组合 A：K1 + K2 核心；用户 2026-12-25 决策卡 `dig_9712b09b` / `dec_453ed19a` 授权；B26 后置；K3–K7 未授权），见 `docs/plan/todo.md` 与 `docs/design/04-roadmap.md` §14。
+- 当前无进行中阶段；M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6；K1.3 匿名化 / 物理清理仍未授权，`--purge` / `--anonymize` 明确拒绝），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`。
 - M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10），见 `docs/audits/2026-12-25-m9-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m9.md`。
-- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；下一阶段规划草案 `docs/plan/drafts/2026-12-25-next-stage-planning.md`（组合 A 已登记为 M10；K3–K7 仍为未授权候选，不自动启动）。
+- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；下一阶段规划草案 `docs/plan/drafts/2026-12-25-next-stage-planning.md`（M10 已验收归档；K3–K7 仍为未授权候选，不自动启动）。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`；M0–M9 正文见 `docs/plan/archive/`。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0–M10 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。

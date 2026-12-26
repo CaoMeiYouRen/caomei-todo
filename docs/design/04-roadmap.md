@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.15 │ 日期：2026-12-25 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.16 │ 日期：2026-12-26 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -25,7 +25,7 @@ M0 脚手架 ──► M1 核心 CRUD + 离线 ──► M2 提醒 ──► M3 
 | M9 | 导入落地与多端体验收尾 | 8–16 天 | 真实数据导入本地边界、同步 / 离线回归、容量取舍 |
 | M10 | 实例维护者 CLI 与测试基建 | 4–10 天 | 维护者 CLI 安全边界、测试基建漂移与容量取舍 |
 
-M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（已归档 10 / 10，见 §13）；M10 处理实例维护者 CLI 与测试基建（组合 A，进行中，见 §14）。一期只交付 SQLite。
+M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（已归档 10 / 10，见 §13）；M10 处理实例维护者 CLI 与测试基建（已归档 6 / 6，见 §14）。一期只交付 SQLite。
 
 ## 2. 通用完成定义（DoD）
 
@@ -448,7 +448,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 14. M10 实例维护者 CLI 与测试基建
 
-> 状态：进行中（6 / 6 原子条目已完成，待收口归档；2026-12-25 授权启动；组合 A：K1 + K2 核心；B26 后置；K3–K7 未授权；K1.3 匿名化 / 物理清理仍需用户单独授权）。当前正文见 [M10 待办](../plan/todo.md)，规划依据见 [2026-12-25 下一阶段规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)，M9 归档见 [M9 归档](../plan/archive/todo-archive-phases-m9.md)。
+> 状态：已归档（6 / 6，2026-12-26 验收归档；2026-12-25 授权启动；组合 A：K1 + K2 核心；B26 后置；K3–K7 未授权；K1.3 匿名化 / 物理清理仍未授权，`--purge` / `--anonymize` 明确拒绝）。当前正文见 [M10 归档](../plan/archive/todo-archive-phases-m10.md)，验收见 [M10 验收](../audits/2026-12-26-m10-acceptance.md)，规划依据见 [2026-12-25 下一阶段规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)，M9 归档见 [M9 归档](../plan/archive/todo-archive-phases-m9.md)。
 **目标**：在无 SMTP / 无管理后台前提下补齐实例维护者 CLI 的只读盘点、账号状态操作与安全确认边界；同时收敛 E2E 工作流漂移、hydration 等待与 en-US 长文案回归测试基建，全部在仓库内以合成 fixture 完成。
 
 **范围**：K1（B38）M10.1.1 只读盘点与安全确认契约、M10.1.2 禁用 / 启用与撤销会话、M10.1.3 重置密码与删除 / 匿名化边界；K2 核心 M10.2.1 B36 工作流漂移机检、M10.2.2 B37 hydration 等待推广（限额）、M10.2.3 B13 en-US 长文案回归。
