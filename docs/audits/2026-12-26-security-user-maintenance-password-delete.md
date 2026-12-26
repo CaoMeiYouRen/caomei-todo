@@ -6,7 +6,7 @@
 
 ## 1. 结论
 
-- **结论：Pass（本地密码重置与软删除边界安全审计，audit-depth=deep；security-guardian 第 1 轮 Pass，0 blocker / 0 warning / 3 suggest，S1–S3 已修复或登记残余；独立 Review Gate 记录见 §6）。**
+- **结论：Pass（本地密码重置与软删除边界安全审计，audit-depth=deep；security-guardian 第 1 / 2 轮均 Pass（0 blocker / 0 warning），S1–S3 已闭环；独立 code-reviewer Review Gate 第 2 轮 Pass；记录见 §6）。**
 - audit-depth：`deep`。覆盖新密码输入与日志边界、better-auth 密码哈希兼容、credential account 更新 / 新建、旧会话失效、事务回滚、确认契约与 dry-run、软删除数据可恢复、任务 / 附件数据不变、`--purge` / `--anonymize` 拒绝、备份 / 回滚说明与依赖 / 网络边界。
 - 实现要点：
   - `server/services/users/maintenance.ts`：`validateNewPassword` 强制 8–128 字符（与 better-auth 配置共用常量）；`applyUserPasswordReset` 使用 `better-auth/crypto` 的 `hashPassword`（与登录验证同一算法），在 `BEGIN IMMEDIATE` 事务内按目标 ID 重查并再次校验 raw `confirm`，更新已有 `providerId=credential` 的 `account.password` 或新建缺失的 credential account，更新 `user.updatedAt`，删除目标全部 `session`，失败整体回滚；不返回 / 不输出密码或哈希；`assertUserPasswordResetSchema` 在 dry-run / apply 均检查 `user/session/account` 必要列 fail-closed；发现多个 credential account 时 fail-closed 提示人工清理。
@@ -49,16 +49,16 @@
 | `server/services/users/maintenance.ts` / CLI 软删除 | 默认不物理删除任务 / 附件 / 用户；可恢复；物理清理不越权 | `delete` = disable + revoke，保留用户 / 任务 / 附件；`--purge` / `--anonymize` 拒绝；`enable` 恢复 | `user-maintenance.spec.ts` delete 用例；指南 §4.1 | 待用户单独授权后再设计物理清理（先备份 + 保留策略） | verified（物理清理未授权） |
 | `server/services/users/maintenance.ts` / CLI 安全建议 S1–S3 | 重复 credential account / account schema 预检 / 文档措辞与统计一致 | S1 改为多条 credential account 时 fail-closed；S2 `assertUserPasswordResetSchema` 用于 dry-run/apply 并补缺 account 表测试；S3 指南停机含恢复措辞与行数对齐 | `user-maintenance.spec.ts` 重复账户 / 缺 account 测试；指南 §4 / 审计摘要同步 | 保持；审计摘要已登记残余 | fixed / verified |
 | `docs/guides/user-maintenance.md` 文档 | 重置密码命令、软删除语义、备份 / 回滚、物理清理前置条件准确 | 指南 §1–§5 与 §4.1 已同步；部署 / 架构 / 计划同步 | 文档核对；门禁检查 | 保持；K1.3 完成后随进度回填 | verified |
-| 独立审查 | security-guardian 专项与 Review Gate Pass | security-guardian 第 1 轮 Pass（0 blocker / 0 warning / 3 suggest，S1–S3 已修复 / 登记）；code-reviewer 记录待回填 | `artifacts/security/2026-12-26-user-maintenance-password-delete/security-review.md`；`artifacts/review-gate/2026-12-26-m10-k1-3.md` | 完成 Review Gate 后回填记录路径 | 进行中 |
+| 独立审查 | security-guardian 专项与 Review Gate Pass | security-guardian 第 1 / 2 轮均 Pass（0 blocker / 0 warning，S1–S3 闭环）；code-reviewer 第 2 轮 Pass（RG-B1 / RG-W1 / RG-S2 关闭；RG-S1 为测试文件 max-lines warning 保留 follow-up） | `artifacts/security/2026-12-26-user-maintenance-password-delete/security-review.md`；`artifacts/review-gate/2026-12-26-m10-k1-3.md` | 保持；后续切片继续按同一边界审计 | fixed / verified |
 
 ## 4. 关键实测值
 
 - 定向单元测试：`pnpm exec vitest run tests/unit/scripts/user-maintenance.spec.ts tests/unit/auth/auth-disabled.spec.ts` → 2 文件 / 25 测试通过（K1.3 新增 5 个用例，含重复 credential account / 缺 account 表）。
 - 集成层定向：`pnpm build` 后 `pnpm exec vitest run --config vitest.integration.config.ts tests/integration/user-maintenance-auth.spec.ts` → 1 文件 / 4 测试通过。
-- 全量质量门：`pnpm check` 通过（105 文件 / 642 单测、integration 3 文件 / 13 测试；build / smoke / lint / css / md / typecheck / plan / docs / audit / ai 全绿；eslint 0 error / 2 warnings 为测试文件 max-lines 告警；日志 `/tmp/opencode/m10-k13-check-final.log`，证据 `artifacts/security/2026-12-26-user-maintenance-password-delete/controls.txt`）。
+- 全量质量门：`pnpm check` 通过（105 文件 / 642 单测、integration 3 文件 / 13 测试；build / smoke / lint / css / md / typecheck / plan / docs / audit / ai 全绿；eslint 0 error / 2 warnings 为测试文件 max-lines 告警；日志 `/tmp/opencode/m10-k13-check-r2.log`，证据 `artifacts/security/2026-12-26-user-maintenance-password-delete/controls.txt`）。
 - 规划 / 文档门禁：`pnpm plan:check`、`pnpm docs:links:check`、`pnpm audit:docs:check`、`pnpm lint:md:check` 通过。
 - 源码扫描：无网络请求 / 真实数据读取；`package.json` 仅新增 `user:delete` / `user:reset-password` 脚本，无新增依赖。
-- 独立审查：security-guardian 第 1 轮 Pass（0 blocker / 0 warning / 3 suggest，S1–S3 修复）；code-reviewer Review Gate 记录待回填。
+- 独立审查：security-guardian 第 1 / 2 轮均 Pass（0 blocker / 0 warning，S1–S3 闭环）；code-reviewer Review Gate 第 1 轮 Reject（RG-B1 文档行）→ 第 2 轮 Pass（0 blocker）；记录见 §6。
 
 ## 5. 未覆盖边界与残余风险
 
@@ -74,5 +74,5 @@
 - 原始证据：`artifacts/security/2026-12-26-user-maintenance-password-delete/`（`tests.txt`、`controls.txt`、`help.txt`、`security-review.md`）。
 - 代码：`server/services/users/maintenance.ts`、`scripts/user-maintenance.ts`、`package.json`。
 - 测试：`tests/unit/scripts/user-maintenance.spec.ts`、`tests/integration/user-maintenance-auth.spec.ts`。
-- 文档：`docs/guides/user-maintenance.md`、`docs/guides/deployment.md`、`docs/design/02-architecture.md`、`docs/plan/todo.md`（审查中）、`docs/plan/roadmap.md`（Pass 后回填）。
-- 审查记录：`artifacts/review-gate/2026-12-26-m10-k1-3.md`（code-reviewer 逐轮记录）；`artifacts/security/2026-12-26-user-maintenance-password-delete/security-review.md`（security-guardian 第 1 轮 Pass + 修复闭环记录）。
+- 文档：`docs/guides/user-maintenance.md`、`docs/guides/deployment.md`、`docs/design/02-architecture.md`、`docs/plan/todo.md`（K1.3 已完成，3 / 6）、`docs/plan/roadmap.md`（3 / 6）。
+- 审查记录：`artifacts/review-gate/2026-12-26-m10-k1-3.md`（code-reviewer 第 1 轮 Reject → 第 2 轮 Pass）；`artifacts/security/2026-12-26-user-maintenance-password-delete/security-review.md`（security-guardian 第 1 轮 Pass + 第 2 轮修复闭环 Pass）。
