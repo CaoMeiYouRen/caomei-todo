@@ -107,7 +107,7 @@
 
 | 表 | 作用 |
 | --- | --- |
-| `user` | `id` / `name` / `email` / `emailVerified` / `image` / `createdAt` / `updatedAt` |
+| `user` | `id` / `name` / `email` / `emailVerified` / `image` / `createdAt` / `updatedAt` / `disabled`（server-owned，`additionalFields`） |
 | `session` | `id` / `token` / `expiresAt` / `ipAddress` / `userAgent` / `userId` |
 | `account` | 邮箱密码（`providerId=credential`）与二期 OAuth 绑定、密码哈希 |
 | `verification` | 邮箱验证与重置 token |
@@ -115,6 +115,7 @@
 - schema 由 `better-auth/db/migration` 在启动期应用；不要手写迁移或复用旧 `users` / `sessions`。
 - 登录 / 注册 / 退出 / 会话读取统一走 `/api/auth/*`；客户端用 `better-auth/vue`。
 - 首用户可用 `pnpm user:create` 创建；`ALLOW_REGISTRATION=false` 时仅首用户可注册，后续注册关闭。
+- 实例维护者 CLI 提供用户只读盘点、禁用 / 启用与撤销会话（`pnpm user:list` / `user:show` / `user:disable` / `user:enable` / `user:revoke-sessions`），默认 dry-run + 显式 `--apply --confirm`，不读取密码哈希 / token / 任务正文；禁用用户的会话创建在 `session.create.before` 被拒绝，`session.create.after` 复查禁用状态并删除命中会话 + 抛错以收窄登录 / 禁用并发窗口，既有会话由事务删除；`requireUser` 复用 `isDisabledFlag` 对禁用用户一律 401。详见 [维护者 CLI 指南](../guides/user-maintenance.md)。
 - 头像存 `user.image`，文件落 `AVATARS_DIR`（默认在附件目录的 `avatars/` 下，随附件备份）；上传只接受 JPEG / PNG / WebP，默认上限 5MB（`AVATAR_MAX_SIZE_MB` 可配为 1–20），服务端按文件头嗅探并剥离元数据。
 - 登录限流由 better-auth `rateLimit` 处理；会话 cookie 为 HttpOnly / SameSite，HTTPS 下 Secure。
 - 二期 caomei-auth OIDC 通过 `account` 表绑定，`user.id` 保持稳定，不重建用户。

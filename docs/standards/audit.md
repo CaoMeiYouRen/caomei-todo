@@ -33,4 +33,5 @@
 - blocker 必须修复；warning 必须修复或登记例外（原因、载体、复查条件）。
 - `fixed` 只表示代码已改；`verified` 必须有受影响矩阵的 before / after 证据。
 - 审计摘要必须写：结论、深度、覆盖矩阵、finding 状态、关键实测值、未覆盖边界、证据路径。
+- Review Gate 必查项：审计摘要中的规划进度数字（如 `todo M10.x（x / N）`）与证据计数须与 `docs/plan/todo.md` 及实际测试输出对账，由 `scripts/check-audit-docs.mjs` 校验并保留负例测试。
 - 发布前审计未通过时，不触发 Release。

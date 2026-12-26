@@ -72,6 +72,24 @@ describe('审计摘要格式校验', () => {
         }
     })
 
+    it('审计摘要 todo 进度声明与 todo.md 不一致时被拦截', async () => {
+        const root = await mkdtemp(join(tmpdir(), 'audit-docs-progress-'))
+        try {
+            await mkdir(join(root, 'docs/audits'), { recursive: true })
+            await mkdir(join(root, 'docs/plan'), { recursive: true })
+            await writeFile(join(root, 'docs/plan/todo.md'), '**M10 示例：进行中（1 / 6）。**\n')
+            const claimed = validDoc.replace('## 5. 证据路径', '- todo M10.1.2（2 / 6）\n\n## 5. 证据路径')
+            await writeFile(join(root, 'docs/audits/2026-12-26-security-sample.md'), claimed)
+            const { errors } = runAuditDocsCheck(root)
+            expect(errors.some((error) => error.includes('进度声明'))).toBe(true)
+
+            await writeFile(join(root, 'docs/audits/2026-12-26-security-sample.md'), claimed.replace('2 / 6', '1 / 6'))
+            expect(runAuditDocsCheck(root).errors).toEqual([])
+        } finally {
+            await rm(root, { recursive: true, force: true })
+        }
+    })
+
     it('仓库内安全与 UI 摘要全部通过', () => {
         const { errors, checked } = runAuditDocsCheck(process.cwd())
         expect(errors).toEqual([])
