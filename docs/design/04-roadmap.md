@@ -448,7 +448,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 14. M10 实例维护者 CLI 与测试基建
 
-> 状态：进行中（2026-12-25 授权启动；组合 A：K1 + K2 核心；B26 后置；K3–K7 未授权）。当前正文见 [M10 待办](../plan/todo.md)，规划依据见 [2026-12-25 下一阶段规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)，M9 归档见 [M9 归档](../plan/archive/todo-archive-phases-m9.md)。
+> 状态：进行中（6 / 6 原子条目已完成，待收口归档；2026-12-25 授权启动；组合 A：K1 + K2 核心；B26 后置；K3–K7 未授权；K1.3 匿名化 / 物理清理仍需用户单独授权）。当前正文见 [M10 待办](../plan/todo.md)，规划依据见 [2026-12-25 下一阶段规划草案](../plan/drafts/2026-12-25-next-stage-planning.md)，M9 归档见 [M9 归档](../plan/archive/todo-archive-phases-m9.md)。
 **目标**：在无 SMTP / 无管理后台前提下补齐实例维护者 CLI 的只读盘点、账号状态操作与安全确认边界；同时收敛 E2E 工作流漂移、hydration 等待与 en-US 长文案回归测试基建，全部在仓库内以合成 fixture 完成。
 
 **范围**：K1（B38）M10.1.1 只读盘点与安全确认契约、M10.1.2 禁用 / 启用与撤销会话、M10.1.3 重置密码与删除 / 匿名化边界；K2 核心 M10.2.1 B36 工作流漂移机检、M10.2.2 B37 hydration 等待推广（限额）、M10.2.3 B13 en-US 长文案回归。
