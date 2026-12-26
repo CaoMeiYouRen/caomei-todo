@@ -64,7 +64,7 @@
     "@vite-pwa/nuxt": "^2.0.5",
     "better-auth": "^1.7.29",
     "better-sqlite3": "^13.2.0",
-    "caomei-ui": "^1.8.0",
+    "caomei-ui": "^1.9.1",
     "dayjs": "^1.11.23",
     "dexie": "^4.4.7",
     "h3": "^1.15.11",
@@ -129,7 +129,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": "^22.13.0 || >=24"
   },
   "homepage": "https://github.com/CaoMeiYouRen/caomei-todo#readme",
   "repository": {
