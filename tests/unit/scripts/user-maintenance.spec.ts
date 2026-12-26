@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
+import { verifyPassword } from 'better-auth/crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
     USER_MAINTENANCE_EXIT_CODES,
@@ -148,6 +149,17 @@ function readSessionOwners(path: string): string[] {
     try {
         return db.prepare('SELECT "userId" AS userId FROM "session" ORDER BY "id"').all()
             .map((row) => String((row as { userId: string }).userId))
+    } finally {
+        db.close()
+    }
+}
+
+function readCredentialPasswords(path: string): Array<{ userId: string, password: string }> {
+    const db = new Database(path, { readonly: true })
+    try {
+        return db.prepare(
+            'SELECT "userId" AS userId, "password" AS password FROM "account" WHERE "providerId" = ? ORDER BY "userId"',
+        ).all('credential') as Array<{ userId: string, password: string }>
     } finally {
         db.close()
     }
@@ -963,5 +975,333 @@ describe('维护者 CLI 禁用 / 启用与撤销会话', () => {
         expect(await runUserMaintenanceCli(['list', '--apply', '--database', databasePath], capture.io))
             .toBe(USER_MAINTENANCE_EXIT_CODES.usage)
         expect(capture.errors.join('\n')).toContain('只读盘点命令不支持 --apply / --confirm')
+    })
+
+    it('reset-password 默认 dry-run 不写库；缺 --password-stdin / 确认 / 短密码拒绝且不读密码', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+        const beforeState = fileState(databasePath)
+        const beforePasswords = readCredentialPasswords(databasePath)
+
+        const dryRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'alpha@example.com', '--database', databasePath, '--json'],
+            dryRun.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(dryRun.logs.join('\n'))).toEqual({
+            mutation: {
+                action: 'reset-password',
+                applied: false,
+                target: { id: 'u-1', email: 'alpha@example.com', name: 'Alpha User' },
+                before: { disabled: false, sessions: { active: 1, total: 2 } },
+                after: { disabled: false, sessions: { active: 0, total: 0 } },
+                changed: true,
+                sessionsToRevoke: 2,
+                sessionsRevoked: 0,
+            },
+        })
+        expect(fileState(databasePath)).toEqual(beforeState)
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const noPasswordFlag = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            noPasswordFlag.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(noPasswordFlag.errors.join('\n')).toContain('需要 --password-stdin')
+
+        const dryRunWithStdinFlag = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--database', databasePath],
+            dryRunWithStdinFlag.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(dryRunWithStdinFlag.errors.join('\n')).toContain('仅用于 reset-password --apply')
+
+        const noConfirm = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--apply', '--database', databasePath],
+            noConfirm.io,
+            {},
+            {
+                now: NOW,
+                readStdin: async () => {
+                    throw new Error('不应读取密码')
+                },
+            },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(noConfirm.errors.join('\n')).toContain('需要显式 --apply 与 --confirm')
+        expect(noConfirm.errors.join('\n')).not.toContain('不应读取密码')
+
+        const wrongConfirm = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--apply', '--confirm', 'wrong-target', '--database', databasePath],
+            wrongConfirm.io,
+            {},
+            { now: NOW, readStdin: async () => 'New-Password-1234' },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(wrongConfirm.errors.join('\n')).toContain('必须与目标用户 ID 或邮箱一致')
+        expect(wrongConfirm.errors.join('\n')).not.toContain('wrong-target')
+
+        const shortPassword = 'short'
+        const weak = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            weak.io,
+            {},
+            { now: NOW, readStdin: async () => shortPassword },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(weak.errors.join('\n')).toContain('新密码长度需要为')
+        expect(weak.allOutput()).not.toContain(shortPassword)
+
+        const wrongCommand = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', 'u-1', '--password-stdin', '--database', databasePath],
+            wrongCommand.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(wrongCommand.errors.join('\n')).toContain('--password-stdin 仅支持 reset-password')
+
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+        expect(readCredentialPasswords(databasePath)).toEqual(beforePasswords)
+    })
+
+    it('reset-password 更新密码哈希并撤销会话；无凭据账户时新建；重复重置可用新密码', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+        const newPassword = 'New-Password-1234'
+        const secondPassword = 'Second-Password-5678'
+
+        const applied = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'alpha@example.com', '--password-stdin', '--apply', '--confirm', 'ALPHA@EXAMPLE.COM', '--database', databasePath, '--json'],
+            applied.io,
+            {},
+            { now: NOW, readStdin: async () => `${newPassword}\n` },
+        )).toBe(0)
+        const body = JSON.parse(applied.logs.join('\n')).mutation
+        expect(body).toMatchObject({
+            action: 'reset-password',
+            applied: true,
+            before: { disabled: false, sessions: { active: 1, total: 2 } },
+            after: { disabled: false, sessions: { active: 0, total: 0 } },
+            changed: true,
+            sessionsToRevoke: 2,
+            sessionsRevoked: 2,
+            confirmedBy: 'email',
+            credentialAccount: 'updated',
+        })
+        expect(readSessionOwners(databasePath)).toEqual(['u-2'])
+        const passwords = readCredentialPasswords(databasePath)
+        expect(passwords).toHaveLength(1)
+        expect(passwords[0]!.userId).toBe('u-1')
+        expect(passwords[0]!.password).not.toBe(SENSITIVE.passwordHash)
+        expect(await verifyPassword({ hash: passwords[0]!.password, password: newPassword })).toBe(true)
+        expect(await verifyPassword({ hash: passwords[0]!.password, password: 'password-1234' })).toBe(false)
+        const afterCounts = tableCounts(databasePath)
+        expect(afterCounts).toEqual({ ...beforeCounts, session: 1 })
+        expect(afterCounts.tasks).toBe(1)
+        expect(afterCounts.attachments).toBe(1)
+        expect(applied.allOutput()).not.toContain(newPassword)
+        for (const value of Object.values(SENSITIVE)) {
+            expect(applied.allOutput()).not.toContain(value)
+        }
+
+        const repeated = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--apply', '--confirm', 'u-1', '--database', databasePath, '--json'],
+            repeated.io,
+            {},
+            { now: NOW, readStdin: async () => secondPassword },
+        )).toBe(0)
+        expect(JSON.parse(repeated.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            changed: true,
+            sessionsToRevoke: 0,
+            sessionsRevoked: 0,
+            credentialAccount: 'updated',
+        })
+        const updated = readCredentialPasswords(databasePath)[0]!.password
+        expect(await verifyPassword({ hash: updated, password: secondPassword })).toBe(true)
+        expect(await verifyPassword({ hash: updated, password: newPassword })).toBe(false)
+
+        const createdPassword = 'Created-Password-9'
+        const created = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'gamma@example.com', '--password-stdin', '--apply', '--confirm', 'u-3', '--database', databasePath, '--json'],
+            created.io,
+            {},
+            { now: NOW, readStdin: async () => createdPassword },
+        )).toBe(0)
+        expect(JSON.parse(created.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            credentialAccount: 'created',
+            confirmedBy: 'id',
+        })
+        const accounts = readCredentialPasswords(databasePath)
+        expect(accounts.map((row) => row.userId)).toEqual(['u-1', 'u-3'])
+        const createdHash = accounts.find((row) => row.userId === 'u-3')!.password
+        expect(await verifyPassword({ hash: createdHash, password: createdPassword })).toBe(true)
+        expect(tableCounts(databasePath).tasks).toBe(1)
+        expect(tableCounts(databasePath).attachments).toBe(1)
+        expect(created.allOutput()).not.toContain(createdPassword)
+    }, 20_000)
+
+    it('reset-password 目标不存在 / 事务失败回滚 / 物理清理与匿名化预留拒绝', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+        const beforePasswords = readCredentialPasswords(databasePath)
+        const beforeUsers = readUserRows(databasePath)
+
+        const missing = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'missing@example.com', '--password-stdin', '--apply', '--confirm', 'missing@example.com', '--database', databasePath],
+            missing.io,
+            {},
+            {
+                now: NOW,
+                readStdin: async () => {
+                    throw new Error('不应读取密码')
+                },
+            },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.notFound)
+        expect(missing.errors.join('\n')).toContain('未找到目标用户')
+        expect(missing.allOutput()).not.toContain('missing@example.com')
+
+        for (const flag of ['--purge', '--anonymize']) {
+            const rejected = captureIo()
+            expect(await runUserMaintenanceCli(
+                ['delete', '--user', 'u-1', '--apply', '--confirm', 'u-1', flag, '--database', databasePath],
+                rejected.io,
+                {},
+                { now: NOW },
+            )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+            expect(rejected.errors.join('\n')).toContain('未授权')
+            expect(tableCounts(databasePath)).toEqual(beforeCounts)
+            expect(readUserRows(databasePath)).toEqual(beforeUsers)
+        }
+
+        const triggerDb = new Database(databasePath)
+        triggerDb.exec(`CREATE TRIGGER fail_reset_delete BEFORE DELETE ON "session"
+            BEGIN SELECT RAISE(ABORT, 'synthetic delete failure'); END;`)
+        triggerDb.close()
+        const rollbackPassword = 'Rollback-Password-123'
+        const rollback = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            rollback.io,
+            {},
+            { now: NOW, readStdin: async () => rollbackPassword },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(rollback.errors.join('\n')).toContain('用户维护失败')
+        expect(readCredentialPasswords(databasePath)).toEqual(beforePasswords)
+        expect(readSessionOwners(databasePath)).toEqual(['u-1', 'u-1', 'u-2'])
+        expect(readUserRows(databasePath).find((row) => row.id === 'u-1')?.disabled).toBe(0)
+        expect(rollback.allOutput()).not.toContain(rollbackPassword)
+        for (const value of Object.values(SENSITIVE)) {
+            expect(rollback.allOutput()).not.toContain(value)
+        }
+    }, 20_000)
+
+    it('reset-password 拒绝重复 credential account 与缺少 account 表的旧库', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.prepare(
+            `INSERT INTO "account" ("id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt")
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        ).run('account-dup', 'u-1', 'credential', 'u-1', 'duplicate-hash', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')
+        db.close()
+        const beforePasswords = readCredentialPasswords(databasePath)
+        const beforeCounts = tableCounts(databasePath)
+        const duplicate = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--password-stdin', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            duplicate.io,
+            {},
+            { now: NOW, readStdin: async () => 'Duplicate-Password-123' },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(duplicate.errors.join('\n')).toContain('多个 credential 账户')
+        expect(readCredentialPasswords(databasePath)).toEqual(beforePasswords)
+        expect(tableCounts(databasePath)).toEqual(beforeCounts)
+
+        const noAccountPath = join(root, 'no-account.sqlite')
+        const noAccountDb = seedDatabase(noAccountPath, { disabledColumn: true })
+        noAccountDb.exec('DROP TABLE "account"')
+        noAccountDb.close()
+        const noAccount = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['reset-password', '--user', 'u-1', '--database', noAccountPath],
+            noAccount.io,
+            {},
+            { now: NOW },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(noAccount.errors.join('\n')).toContain('缺少必要的 better-auth account 表或列')
+    }, 20_000)
+
+    it('delete 为软删除：禁用并撤销会话但保留用户 / 任务 / 附件数据，可经 enable 恢复', async () => {
+        const db = seedDatabase(databasePath, { disabledColumn: true })
+        db.close()
+        const beforeCounts = tableCounts(databasePath)
+        const beforeState = fileState(databasePath)
+
+        const dryRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', 'u-1', '--database', databasePath, '--json'],
+            dryRun.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(dryRun.logs.join('\n')).mutation).toMatchObject({
+            action: 'delete',
+            applied: false,
+            before: { disabled: false, sessions: { active: 1, total: 2 } },
+            after: { disabled: true, sessions: { active: 0, total: 0 } },
+            changed: true,
+            sessionsToRevoke: 2,
+            sessionsRevoked: 0,
+        })
+        expect(fileState(databasePath)).toEqual(beforeState)
+
+        const applied = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath, '--json'],
+            applied.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(JSON.parse(applied.logs.join('\n')).mutation).toMatchObject({
+            applied: true,
+            action: 'delete',
+            changed: true,
+            sessionsRevoked: 2,
+            after: { disabled: true, sessions: { active: 0, total: 0 } },
+        })
+        expect(readUserRows(databasePath).map((row) => row.id)).toEqual(['u-1', 'u-2', 'u-3'])
+        expect(readUserRows(databasePath).find((row) => row.id === 'u-1')?.disabled).toBe(1)
+        expect(readSessionOwners(databasePath)).toEqual(['u-2'])
+        const afterCounts = tableCounts(databasePath)
+        expect(afterCounts).toEqual({ ...beforeCounts, session: 1 })
+        expect(afterCounts.user).toBe(3)
+        expect(afterCounts.tasks).toBe(1)
+        expect(afterCounts.attachments).toBe(1)
+
+        const restore = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['enable', '--user', 'u-1', '--apply', '--confirm', 'u-1', '--database', databasePath],
+            restore.io,
+            {},
+            { now: NOW },
+        )).toBe(0)
+        expect(readUserRows(databasePath).find((row) => row.id === 'u-1')?.disabled).toBe(0)
+        expect(tableCounts(databasePath).tasks).toBe(1)
+        expect(tableCounts(databasePath).attachments).toBe(1)
     })
 })

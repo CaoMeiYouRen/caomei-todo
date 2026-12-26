@@ -52,13 +52,13 @@ async function signIn(candidatePassword = password): Promise<Response> {
     })
 }
 
-async function runCli(args: string[]) {
+async function runCli(args: string[], options: { readStdin?: () => Promise<string> } = {}) {
     const capture = captureIo()
     const code = await runUserMaintenanceCli(
         ['--database', databasePath, ...args],
         capture.io,
         {},
-        { now: new Date() },
+        { now: new Date(), ...options },
     )
     return { ...capture, code }
 }
@@ -169,6 +169,32 @@ describe('维护者 CLI 与真实 better-auth 会话联动', () => {
             restore.prepare('UPDATE "user" SET "disabled" = 0 WHERE "email" = ?').run(email)
             restore.close()
         }
+        expect((await request('/api/lists')).status).toBe(200)
+    })
+
+    it('重置密码后旧会话与旧密码失效，新密码可登录且不泄露密码', async () => {
+        const newPassword = 'new-password-5678'
+        const reset = await runCli(
+            ['reset-password', '--user', email, '--password-stdin', '--apply', '--confirm', email, '--json'],
+            { readStdin: async () => newPassword },
+        )
+        expect(reset.code).toBe(0)
+        expect(reset.errors).toEqual([])
+        expect(JSON.parse(reset.logs.join('\n')).mutation).toMatchObject({
+            action: 'reset-password',
+            applied: true,
+            changed: true,
+            confirmedBy: 'email',
+            credentialAccount: 'updated',
+        })
+        expect(reset.allOutput()).not.toContain(newPassword)
+        expect(reset.allOutput()).not.toContain(password)
+
+        expect((await request('/api/lists')).status).toBe(401)
+        expect((await signIn(password)).ok).toBe(false)
+        const login = await signIn(newPassword)
+        expect(login.ok).toBe(true)
+        cookie = readCookies(login)
         expect((await request('/api/lists')).status).toBe(200)
     })
 })
