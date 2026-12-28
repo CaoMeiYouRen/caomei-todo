@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 test.skip(({ browserName }) => browserName === 'webkit', 'Headless WebKit 设置页长表单与网络请求不稳定；Chromium / Firefox / mobile-chromium 已覆盖')
 
@@ -29,7 +30,7 @@ test('设置页使用 FileUpload 选择导入文件', async ({ page }) => {
 })
 
 test('设置页切换主题', async ({ page }) => {
-    await page.goto('/settings')
+    await gotoHydrated(page, '/settings')
     await page.getByLabel('主题').click()
     await page.locator('[role="listbox"]:visible').getByRole('option', { name: '深色' }).click()
     await expect(page.locator('html')).toHaveClass(/dark/)
@@ -40,9 +41,8 @@ test('设置页切换主题', async ({ page }) => {
 
 test('外部通道配置、测试提醒与投递记录', async ({ page, browserName }) => {
     test.skip(browserName === 'webkit', 'Headless WebKit 长页面表单交互不稳定；Chromium / Firefox / mobile-chromium 已覆盖')
-    await page.goto('/settings')
     await clearChannels(page)
-    await page.reload()
+    await gotoHydrated(page, '/settings')
     await expect(page.getByRole('heading', { name: '外部通道' })).toBeVisible()
 
     const form = page.locator('.notify-form')

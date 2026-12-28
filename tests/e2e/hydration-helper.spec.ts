@@ -11,6 +11,36 @@ async function delayNuxtAssets(page: Page, delayMs = 1200): Promise<void> {
     })
 }
 
+test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 点击详情失效、gotoHydrated 后打开详情', async ({ context, page }) => {
+    test.setTimeout(120_000)
+    const suffix = Date.now().toString(36)
+    const list = await (await page.request.post('/api/lists', {
+        data: { name: `hydration detail ${suffix}` },
+    })).json() as { id: string }
+    const task = await (await page.request.post(`/api/lists/${list.id}/tasks`, {
+        data: { title: `hydration 详情任务 ${suffix}` },
+    })).json() as { id: string }
+    try {
+        const rawPage = await context.newPage()
+        await delayNuxtAssets(rawPage)
+        await rawPage.goto(`/lists/${list.id}`, { waitUntil: 'commit' })
+        await rawPage.locator('.task-item__main').filter({ hasText: `hydration 详情任务 ${suffix}` }).click()
+        await rawPage.waitForTimeout(400)
+        await expect(rawPage.locator('.task-detail'), '未等待 hydration 的裸 goto 不应打开详情').toHaveCount(0)
+        await rawPage.close()
+
+        const hydratedPage = await context.newPage()
+        await delayNuxtAssets(hydratedPage)
+        await gotoHydrated(hydratedPage, `/lists/${list.id}`)
+        await hydratedPage.locator('.task-item__main').filter({ hasText: `hydration 详情任务 ${suffix}` }).click()
+        await expect(hydratedPage.locator('.task-detail')).toBeVisible({ timeout: 15_000 })
+        await hydratedPage.close()
+    } finally {
+        await page.request.delete(`/api/tasks/${task.id}`).catch(() => undefined)
+        await page.request.delete(`/api/lists/${list.id}`).catch(() => undefined)
+    }
+})
+
 test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 快速添加失效、gotoHydrated 后成功', async ({ context, page }) => {
     test.setTimeout(120_000)
     const suffix = Date.now().toString(36)

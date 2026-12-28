@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 const PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nWQAAAAASUVORK5CYII=',
@@ -40,7 +41,7 @@ test('个人中心可更新名称、上传与移除头像', async ({ page }) => 
         await expect(page.getByText('头像已移除。')).toBeVisible()
         await expect(page.locator('.profile-avatar img')).toHaveCount(0)
     } finally {
-        await page.goto('/profile')
+        await gotoHydrated(page, '/profile')
         const currentName = await page.getByLabel('显示名称').inputValue()
         if (currentName !== originalName) {
             await page.getByLabel('显示名称').fill(originalName)

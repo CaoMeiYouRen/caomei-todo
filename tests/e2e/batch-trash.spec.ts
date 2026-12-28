@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 test('批量完成、删除、恢复与移动', async ({ page }) => {
     if ((page.viewportSize()?.width ?? 0) < 1024) {
@@ -28,7 +29,7 @@ test('批量完成、删除、恢复与移动', async ({ page }) => {
             taskIds.push(task.id)
         }
 
-        await page.goto(`/lists/${listAId}`)
+        await gotoHydrated(page, `/lists/${listAId}`)
         await page.getByRole('button', { name: '选择' }).click()
         await expect(page.locator('.batch-bar')).toBeVisible()
         await page.locator('.task-item').first().locator('.task-item__select').click()
@@ -56,7 +57,7 @@ test('批量完成、删除、恢复与移动', async ({ page }) => {
             data: { title: '待移动任务' },
         })).json() as { id: string }
         taskIds.push(moved.id)
-        await page.goto(`/lists/${listAId}`)
+        await gotoHydrated(page, `/lists/${listAId}`)
         await page.getByRole('button', { name: '选择' }).click()
         await page.locator('.task-item').filter({ hasText: '待移动任务' }).locator('.task-item__select').click()
         await page.locator('.batch-bar').getByRole('button', { name: '移动' }).click()

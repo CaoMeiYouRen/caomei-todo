@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 test('任务标签添加、筛选与移除', async ({ page }) => {
     if ((page.viewportSize()?.width ?? 0) < 1024) {
@@ -25,7 +26,7 @@ test('任务标签添加、筛选与移除', async ({ page }) => {
             taskIds.push(task.id)
         }
 
-        await page.goto(`/lists/${listId}`)
+        await gotoHydrated(page, `/lists/${listId}`)
         await page.locator('.task-item__main').filter({ hasText: '带标签任务' }).click()
         await expect(page.locator('.task-detail')).toBeVisible()
 

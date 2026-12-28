@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface CreatedTask {
     id: string
@@ -15,7 +16,7 @@ test.describe('常规偏好', () => {
     test('设置页读写后刷新保持', async ({ page }) => {
         await resetPreferences(page)
         try {
-            await page.goto('/settings')
+            await gotoHydrated(page, '/settings')
             const addToTop = page.getByRole('switch', { name: '新任务添加到顶部' })
             await expect(addToTop).toHaveAttribute('aria-checked', 'true')
             await Promise.all([
@@ -49,7 +50,7 @@ test.describe('常规偏好', () => {
         const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
         const page = await context.newPage()
         try {
-            await page.goto('/settings')
+            await gotoHydrated(page, '/settings')
             await page.getByLabel('邮箱').fill(process.env.E2E_EMAIL ?? 'admin@example.com')
             await page.getByLabel('密码').fill(process.env.E2E_PASSWORD ?? 'admin-test-password')
             await page.getByRole('button', { name: '登录' }).click()
@@ -100,7 +101,7 @@ test.describe('常规偏好', () => {
             })).json() as CreatedTask
             expect(older.id).toBeTruthy()
 
-            await page.goto(`/lists/${listId}`)
+            await gotoHydrated(page, `/lists/${listId}`)
             const input = page.getByLabel('新任务标题')
             await input.fill(`新任务 ${suffix}`)
             await input.press('Enter')
@@ -138,7 +139,7 @@ test.describe('常规偏好', () => {
                 taskIds.push(task.id)
             }
 
-            await page.goto(`/lists/${listId}`)
+            await gotoHydrated(page, `/lists/${listId}`)
             await expect(page.locator('.task-item__title')).toHaveText([`B ${suffix}`, `A ${suffix}`])
 
             const input = page.getByLabel('新任务标题')

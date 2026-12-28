@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 test('移动壳触摸目标与拖拽边界', async ({ page }) => {
     const suffix = Date.now().toString(36)
@@ -15,7 +16,7 @@ test('移动壳触摸目标与拖拽边界', async ({ page }) => {
         taskId = task.id
 
         await page.setViewportSize({ width: 390, height: 844 })
-        await page.goto(`/lists/${listId}`)
+        await gotoHydrated(page, `/lists/${listId}`)
         const row = page.locator('.task-item').filter({ hasText: suffix })
         await expect(row).toBeVisible()
 
