@@ -1,6 +1,6 @@
 # 规划规范
 
-> 版本：v2.9 │ 日期：2026-12-26
+> 版本：v2.10 │ 日期：2026-12-29
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
@@ -110,7 +110,7 @@
 ## 9. 本项目当前映射
 
 - M0–M10 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前无进行中阶段；M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6；K1.3 匿名化 / 物理清理仍未授权，`--purge` / `--anonymize` 明确拒绝），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`。
+- 当前无进行中阶段；M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6；M10.1 3 / 3 + M10.2 3 / 3），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`。2026-12-29 用户明确授权追加的两项临时待办（不占阶段编号、不重开 M10）已完成：K1.3 匿名化 / 物理清理（`54a71ca`、`6628bfa`；`docs/audits/2026-12-29-security-user-maintenance-cleanup.md`）与 gotoHydrated 迁移（`6f97874`、`555a2fb`、`d99fab1`；`docs/standards/e2e-known-skips.md` §5）；B26 与 K3–K7 仍未授权。
 - M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10），见 `docs/audits/2026-12-25-m9-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m9.md`。
 - 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；下一阶段规划草案 `docs/plan/drafts/2026-12-25-next-stage-planning.md`（M10 已验收归档；K3–K7 仍为未授权候选，不自动启动）。
 - 未授权候选：`docs/plan/backlog.md`。

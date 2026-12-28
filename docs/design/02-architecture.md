@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.16 │ 日期：2026-12-26 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.17 │ 日期：2026-12-29 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -115,7 +115,7 @@
 - schema 由 `better-auth/db/migration` 在启动期应用；不要手写迁移或复用旧 `users` / `sessions`。
 - 登录 / 注册 / 退出 / 会话读取统一走 `/api/auth/*`；客户端用 `better-auth/vue`。
 - 首用户可用 `pnpm user:create` 创建；`ALLOW_REGISTRATION=false` 时仅首用户可注册，后续注册关闭。
-- 实例维护者 CLI 提供用户只读盘点、禁用 / 启用、撤销会话、重置密码与软删除边界（`pnpm user:list` / `user:show` / `user:disable` / `user:enable` / `user:revoke-sessions` / `user:delete` / `user:reset-password`），默认 dry-run + 显式 `--apply --confirm`，不读取密码哈希 / token / 任务正文；禁用用户的会话创建在 `session.create.before` 被拒绝，`session.create.after` 复查禁用状态并删除命中会话 + 抛错以收窄登录 / 禁用并发窗口，既有会话由事务删除；`requireUser` 复用 `isDisabledFlag` 对禁用用户一律 401；`reset-password` 仅从标准输入读新密码并用 better-auth `hashPassword` 更新 / 新建 credential account + 撤销全部会话；`delete` 为软删除（禁用 + 撤销会话，保留用户 / 任务 / 附件数据），不实现匿名化或物理清理。详见 [维护者 CLI 指南](../guides/user-maintenance.md)。
+- 实例维护者 CLI 提供用户只读盘点、禁用 / 启用、撤销会话、重置密码、软删除与（2026-12-29 授权）匿名化 / 物理清理（`pnpm user:list` / `user:show` / `user:disable` / `user:enable` / `user:revoke-sessions` / `user:delete` / `user:reset-password`），默认 dry-run + 显式 `--apply --confirm`，不读取密码哈希 / token / 任务正文；禁用用户的会话创建在 `session.create.before` 被拒绝，`session.create.after` 复查禁用状态并删除命中会话 + 抛错以收窄登录 / 禁用并发窗口，既有会话由事务删除；`requireUser` 复用 `isDisabledFlag` 对禁用用户一律 401；`reset-password` 仅从标准输入读新密码并用 better-auth `hashPassword` 更新 / 新建 credential account + 撤销全部会话；`delete` 默认软删除（禁用 + 撤销会话，保留用户 / 任务 / 附件数据）。`delete --anonymize` 仅对已禁用用户执行并保留业务数据、移除身份 / 凭据 / 通知触达数据与头像；`delete --purge` 仅对已禁用用户执行，事务内物理清理自有数据、auth 行与跨用户引用，提交后按明确路径删除附件 / 背景 / 头像文件；两者 `--apply` 必须 `--backup <path>` 并用 `backupDatabase` 先备份，写审计日志。详见 [维护者 CLI 指南](../guides/user-maintenance.md) 与 [ADR-039](03-decisions.md)。
 - 头像存 `user.image`，文件落 `AVATARS_DIR`（默认在附件目录的 `avatars/` 下，随附件备份）；上传只接受 JPEG / PNG / WebP，默认上限 5MB（`AVATAR_MAX_SIZE_MB` 可配为 1–20），服务端按文件头嗅探并剥离元数据。
 - 登录限流由 better-auth `rateLimit` 处理；会话 cookie 为 HttpOnly / SameSite，HTTPS 下 Secure。
 - 二期 caomei-auth OIDC 通过 `account` 表绑定，`user.id` 保持稳定，不重建用户。

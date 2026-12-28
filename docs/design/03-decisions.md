@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v3.5 │ 日期：2026-12-26 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
+> 版本：v3.6 │ 日期：2026-12-29 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -45,6 +45,7 @@
 | ADR-036 | 列表背景：预设随包、自定义入卷、单列表一张 | 已采纳 |
 | ADR-037 | 个人中心：头像入附件卷，邮箱能力依赖邮件服务 | 已采纳 |
 | ADR-038 | E1 复评结论：继续自研（排除转向 Vikunja + CalDAV） | 已采纳（用户裁定） |
+| ADR-039 | 维护者 CLI 用户清理两阶段：软删除 → 显式备份 / 确认的匿名化或物理清理 | 已采纳（用户 2026-12-29 授权） |
 
 ## 2. ADR 详情
 
@@ -315,6 +316,13 @@
 - **后果**：M7.3.1 关闭；M7.4 可启动多库可移植预研，但不切换默认 SQLite；Vikunja 仍留在参考实现与许可清单中仅作对照；不迁移数据，不扩展本次范围。
 - **复核点**：用户主动要求重新评估；或出现 E3 / E4 等退出条件信号时，按立项文件 §3.2 的对应条件处理（降级 / 冻结）；若需要重新开启 E1 评估，另立评估并取得用户确认。
 
+### ADR-039 维护者 CLI 用户清理两阶段（匿名化 / 物理清理）
+
+- **背景**：K1.3 在 M10 仅交付重置密码与软删除边界（`delete` = 禁用 + 撤销会话 + 保留数据）；用户 2026-12-29 单独授权实现匿名化与物理清理，需要在不破坏「删除一律软删除 + 可恢复」默认红线的前提下提供可审计实例清理能力。
+- **决策**：清理是两阶段流程：必须先 `user:delete` 软删除，再对 disabled 用户执行 `delete --anonymize` 或 `delete --purge`（互斥）。两者默认 dry-run，`--apply` 必须匹配目标 `--confirm` 且必须显式 `--backup <path>`；写入前用 `backupDatabase`（`VACUUM INTO`）创建备份集，事务失败整体回滚并保留备份；写入 `audit_log`（`user_anonymize` / `user_purge`，仅计数），`audit_log` 历史保留。匿名化删除 session / account / verification / 通知通道 / 推送订阅 / 测试日志、改写 user 身份与头像并保留任务 / 列表 / 附件 / 成员 / 偏好；已匿名化账号禁止 `enable` / `reset-password`。物理清理删除用户自有列表 / 任务 / 附件索引 / 提醒 / 标签 / agent 等与 auth 行，保留其他用户列表 / 任务，仅清理成员 / 邀请 / 共享通知 / 任务指派引用并脱敏或删除 `change_log`；事务提交后按数据库收集的明确路径逐个 `unlink` 附件 / 背景 / 头像文件（失败计数、保留备份可恢复）。不直接调用 better-auth 物理删除用户（避免 `ON DELETE CASCADE` 不可控级联），不裸删 SQLite / WAL 文件。
+- **后果**：默认 `delete` 语义不变；新增 `--anonymize` / `--purge` 与 `--backup` 必需参数；CLI 输出与 JSON 只含计数与文件计数；`audit_log` 保留并新增系统审计条目；`change_log` 对其他用户自有列表保留同步历史、仅将 actor 置 NULL；清理文件在提交后清理，极端崩溃场景的附件 / 背景孤儿可由既有维护 tick 对账清理，头像需按备份人工核对。
+- **复核点**：引入多实例共享写、对象存储或需要保留期 / 多档匿名化策略时重新评估；若未来提供管理后台，复用同一服务层与确认 / 备份约束。
+
 ## 3. 事实修正
 
 > 原始四份材料中的过时或冲突信息，以本表为准。置信度标注用于区分"已核实"与"工程判断"。
@@ -418,3 +426,4 @@
 | 2026-12-19 | v3.3 | 新增事实修正 #37：记录迁移实现与架构 §5.7 可移植性清单的偏差；M7.4.1 审计登记多库阻断与工作量 |
 | 2026-12-19 | v3.4 | caomei-ui 升级到 1.8.0；移除手动弹窗层级补丁与字段焦点覆盖，采用默认浮层堆栈与中性焦点；完整视觉基线复核并重采 InputNumber 变更 |
 | 2026-12-26 | v3.5 | caomei-ui 升级到 1.9.1；新增事实修正 #39（Dialog `maximizable`、`required`、`--caomei-z-global`、DataTable `tableStyle`、MultiSelect 宽度修复、Node engines 收紧）；复核无应用层适配，视觉基线 5/5 通过 |
+| 2026-12-29 | v3.6 | 新增 ADR-039：维护者 CLI 用户清理两阶段（软删除 → 备份 / 确认的匿名化或物理清理）；同步 e2e hydration 迁移范围 |
