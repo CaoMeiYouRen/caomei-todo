@@ -1155,7 +1155,7 @@ describe('维护者 CLI 禁用 / 启用与撤销会话', () => {
         expect(created.allOutput()).not.toContain(createdPassword)
     }, 20_000)
 
-    it('reset-password 目标不存在 / 事务失败回滚 / 物理清理与匿名化预留拒绝', async () => {
+    it('reset-password 目标不存在 / 事务失败回滚 / 匿名化与物理清理缺少备份拒绝', async () => {
         const db = seedDatabase(databasePath, { disabledColumn: true })
         db.close()
         const beforeCounts = tableCounts(databasePath)
@@ -1185,7 +1185,7 @@ describe('维护者 CLI 禁用 / 启用与撤销会话', () => {
                 {},
                 { now: NOW },
             )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
-            expect(rejected.errors.join('\n')).toContain('未授权')
+            expect(rejected.errors.join('\n')).toContain(flag === '--purge' ? '未授权' : '--backup')
             expect(tableCounts(databasePath)).toEqual(beforeCounts)
             expect(readUserRows(databasePath)).toEqual(beforeUsers)
         }

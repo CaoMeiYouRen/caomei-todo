@@ -34,7 +34,7 @@ export interface UserInventoryRecord {
     sessions: UserSessionSummary
 }
 
-export type UserInventorySqlParam = string | number | null
+export type UserInventorySqlParam = string | number | null | Record<string, string | number | null>
 
 export interface UserInventoryReader {
     all<T>(sql: string, params?: UserInventorySqlParam[]): T[]
@@ -61,6 +61,19 @@ export interface MutationConfirmationInput {
 export type MutationConfirmation =
     | { mode: 'dry-run' }
     | { mode: 'apply', confirmedBy: 'id' | 'email' }
+
+export const ANONYMIZED_USER_NAME = '已匿名化用户'
+
+/**
+ * 匿名化账号使用保留的 .invalid 域名 + 用户 ID，确保不可登录且可按用户精确识别。
+ */
+export function anonymizedEmailFor(userId: string): string {
+    return `anonymized-${userId}@deleted.invalid`
+}
+
+export function isAnonymizedAccount(user: Pick<UserInventoryRecord, 'id' | 'email'>): boolean {
+    return user.email === anonymizedEmailFor(user.id)
+}
 
 export type UserMutationAction = 'disable' | 'enable' | 'revoke-sessions' | 'delete' | 'reset-password'
 
@@ -363,6 +376,9 @@ function resolveMutationTransition(user: UserInventoryRecord, action: UserMutati
         return { nextDisabled: true, revokeSessions: true }
     }
     if (action === 'enable') {
+        if (isAnonymizedAccount(user)) {
+            throw new Error('已匿名化账号不可启用；如需清理请使用 delete --purge')
+        }
         // 启用已禁用账号时清掉可能残留的旧会话；对已启用账号保持幂等，不误踢在线会话。
         return { nextDisabled: false, revokeSessions: user.disabled }
     }
@@ -373,6 +389,9 @@ function resolveMutationTransition(user: UserInventoryRecord, action: UserMutati
  * 生成 dry-run 计划：不写数据库，仅描述前后状态与待撤销会话数。
  */
 export function planUserMutation(user: UserInventoryRecord, action: UserMutationAction): UserMutationResult {
+    if (action === 'reset-password' && isAnonymizedAccount(user)) {
+        throw new Error('已匿名化账号不可重置密码')
+    }
     const { nextDisabled, revokeSessions } = resolveMutationTransition(user, action)
     const before = stateOf(user)
     const after: UserMutationState = {
@@ -393,12 +412,12 @@ export function planUserMutation(user: UserInventoryRecord, action: UserMutation
     }
 }
 
-function createDatabaseReader(database: InstanceType<typeof Database>): UserInventoryReader {
+export function createDatabaseReader(database: InstanceType<typeof Database>): UserInventoryReader {
     const queryAll = <T>(sql: string, params: UserInventorySqlParam[] = []): T[] => database.prepare(sql).all(...params) as T[]
     return { all: queryAll }
 }
 
-function openWritableConnection(sourcePath: string): InstanceType<typeof Database> {
+export function openWritableConnection(sourcePath: string): InstanceType<typeof Database> {
     if (!sourcePath || sourcePath === ':memory:') {
         throw new Error('维护者 CLI 需要文件型 SQLite 数据库，不支持 :memory:')
     }
@@ -508,6 +527,9 @@ export async function applyUserPasswordReset(
             const user = findUserInventory(reader, userId, { now })
             if (!user || user.id !== userId) {
                 return null
+            }
+            if (isAnonymizedAccount(user)) {
+                throw new Error('已匿名化账号不可重置密码')
             }
             const confirmation = resolveMutationConfirmation({
                 apply: true,

@@ -1,7 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { backupDatabase } from '../scripts/backup-database.mjs'
+import {
+    applyUserAnonymization,
+    planUserAnonymization,
+    type UserAnonymizationResult,
+} from '../server/services/users/anonymize'
+import { assertUserCleanupSchema } from '../server/services/users/cleanup'
 import {
     USER_MAINTENANCE_EXIT_CODES,
     applyUserMutation,
@@ -9,6 +16,7 @@ import {
     assertUserMutationSchema,
     assertUserPasswordResetSchema,
     findUserInventory,
+    isAnonymizedAccount,
     listUserInventory,
     openReadonlyUserDatabase,
     planUserMutation,
@@ -29,6 +37,10 @@ export interface UserMaintenanceCliIo {
 export interface UserMaintenanceCliOptions {
     now?: Date
     readStdin?: () => Promise<string>
+    backupRoot?: string
+    attachmentsDir?: string
+    backgroundsDir?: string
+    avatarsDir?: string
 }
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -59,6 +71,7 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
   pnpm user:enable --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:revoke-sessions --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:delete --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm user:delete --user <用户 ID 或邮箱> --anonymize [--backup <path>] [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:reset-password --user <用户 ID 或邮箱> [--dry-run] [--password-stdin --apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm exec tsx scripts/user-maintenance.ts <${SUPPORTED_COMMANDS.join('|')}> [选项]
 
@@ -67,10 +80,11 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
   --database <path>     SQLite 文件或 sqlite:// URL；默认 DATABASE_URL / .env / sqlite://./data/caomei-todo.sqlite
   --json                输出 JSON（仅白名单元数据与变更计数）
   --dry-run             显式声明只读预览（变更命令默认 dry-run，不写库）
-  --apply               变更操作显式写入；必须同时提供匹配目标的 --confirm
+  --apply               变更操作显式写入；必须同时提供匹配目标的 --confirm；匿名化 / 物理清理还必须提供 --backup
   --confirm <值>        变更操作二次确认（必须匹配目标用户 ID 或邮箱）；未提供 --apply 时拒绝
   --password-stdin      仅 reset-password --apply：从标准输入读取新密码（不通过命令行参数）
-  --purge / --anonymize 未授权预留：本轮拒绝；物理清理 / 匿名化需单独授权、先备份并明确保留策略
+  --anonymize           仅 delete：在目标已禁用后匿名化账号（改写身份字段并删除凭据 / 会话 / 通知通道，保留任务与附件）
+  --backup <path>       仅 delete --anonymize --apply：写入前备份集目标（必须不存在）
   -h, --help            显示本帮助
 
 退出码：
@@ -79,7 +93,7 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
 安全边界：
   - list / show 严格只读；disable / enable / revoke-sessions / delete / reset-password 默认 dry-run，仅 --apply + --confirm 写入。
   - 不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文；新密码仅从标准输入读取且不写入日志。
-  - 不修改任务 / 附件数据；delete 为软删除（禁用并撤销会话，保留用户与任务 / 附件数据，可经 enable 恢复）；不物理删除用户 / 任务 / 附件。`
+  - delete 默认软删除（禁用并撤销会话，保留用户与任务 / 附件数据，可经 enable 恢复）；--anonymize 需在软删除后执行并保留任务 / 附件，事务失败整体回滚。`
 
 function readDotEnvValue(key: string): string | undefined {
     const envPath = join(PROJECT_ROOT, '.env')
@@ -198,12 +212,69 @@ function errorMessage(error: unknown): string {
     return message.length > 300 ? `${message.slice(0, 297)}...` : message
 }
 
+function formatCleanupResult(result: UserAnonymizationResult): string {
+    const mode = result.applied ? 'apply' : 'dry-run（不写库）'
+    const lines = [
+        `[${mode}] 匿名化用户：${sanitizeText(result.target.id)}（${sanitizeText(result.target.email)}）`,
+        `禁用状态：${result.before.disabled ? '已禁用' : '正常'}；匿名化邮箱：${sanitizeText(result.anonymizedEmail)}`,
+        `删除：会话 ${result.counts.sessions}；凭据账户 ${result.counts.accounts}；验证记录 ${result.counts.verifications}；通知通道 ${result.counts.channels}；推送订阅 ${result.counts.pushSubscriptions}；测试日志 ${result.counts.reminderTestLogs}`,
+        '数据保留：任务 / 列表 / 附件保持不动；仅移除账号身份与可登录凭据',
+        `文件：计划 ${result.files.planned}，删除 ${result.files.deleted}，缺失 ${result.files.missing}，失败 ${result.files.failed}，跳过 ${result.files.skipped}`,
+        `是否发生变化：${result.changed ? '是' : '否'}`,
+    ]
+    if (!result.applied) {
+        lines.push('确认方式：--apply --confirm <用户 ID 或邮箱> --backup <path>')
+    } else if (result.confirmedBy) {
+        lines.push(`确认方式：${result.confirmedBy === 'id' ? '用户 ID' : '邮箱'}`)
+    }
+    return lines.join('\n')
+}
+
 function outputMutation(result: UserMutationResult, json: boolean, io: UserMaintenanceCliIo): void {
     if (json) {
         io.log(JSON.stringify({ mutation: result }, null, 2))
     } else {
         io.log(formatMutationResult(result))
     }
+}
+
+function outputCleanup(result: UserAnonymizationResult, json: boolean, io: UserMaintenanceCliIo): void {
+    if (json) {
+        io.log(JSON.stringify({ cleanup: result }, null, 2))
+    } else {
+        io.log(formatCleanupResult(result))
+    }
+}
+
+function tightenBackupPermissions(backupPath: string): void {
+    const targets: Array<[string, number]> = [
+        [backupPath, 0o600], [`${backupPath}.manifest.json`, 0o600], [`${backupPath}.attachments`, 0o700], [`${backupPath}.backgrounds`, 0o700],
+    ]
+    for (const [path, mode] of targets) {
+        if (!existsSync(path)) {
+            continue
+        }
+        try {
+            chmodSync(path, mode)
+        } catch {
+            // 权限收紧失败不阻断已完成的备份 / 清理；输出会继续由人工核对备份集。
+        }
+    }
+}
+
+function validateCleanupBackupTarget(sourcePath: string, raw: string): string {
+    const source = resolve(sourcePath)
+    const target = resolve(raw)
+    if (source === target) {
+        throw new Error('备份目标不能等于源数据库')
+    }
+    if (/-wal$|-shm$|-journal$/.test(target)) {
+        throw new Error('备份目标不能是 SQLite WAL / SHM / journal 文件')
+    }
+    if ([target, `${target}.manifest.json`, `${target}.attachments`, `${target}.backgrounds`].some((path) => existsSync(path))) {
+        throw new Error(`备份目标已存在：${target}`)
+    }
+    return target
 }
 
 async function readPasswordFromStdin(readStdin?: () => Promise<string>): Promise<string> {
@@ -240,6 +311,7 @@ export async function runUserMaintenanceCli(
         'password-stdin'?: boolean
         purge?: boolean
         anonymize?: boolean
+        backup?: string
     }
     let positionals: string[]
     try {
@@ -256,6 +328,7 @@ export async function runUserMaintenanceCli(
                 'password-stdin': { type: 'boolean' },
                 purge: { type: 'boolean' },
                 anonymize: { type: 'boolean' },
+                backup: { type: 'string' },
             },
             allowPositionals: true,
         })
@@ -281,8 +354,25 @@ export async function runUserMaintenanceCli(
         io.error(`只支持子命令：${SUPPORTED_COMMANDS.join(' / ')}`)
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
-    if (values.purge || values.anonymize) {
-        io.error('物理清理 / 匿名化未授权：本轮不实现，需先备份并取得单独授权与明确保留策略')
+    if (values.purge) {
+        io.error('物理清理未授权：待后续切片实现')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    const cleanupAction = values.anonymize ? 'anonymize' : null
+    if (cleanupAction && command !== 'delete') {
+        io.error('--anonymize 仅支持 delete')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values.backup !== undefined && !cleanupAction) {
+        io.error('--backup 仅用于 delete --anonymize')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (values.backup !== undefined && !values.backup.trim()) {
+        io.error('--backup 不能为空')
+        return USER_MAINTENANCE_EXIT_CODES.usage
+    }
+    if (cleanupAction && values.apply && !values.backup?.trim()) {
+        io.error('匿名化 --apply 需要显式 --backup <path> 备份目标')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (values['password-stdin'] && mutationAction !== 'reset-password') {
@@ -333,6 +423,9 @@ export async function runUserMaintenanceCli(
                 } else {
                     assertUserMutationSchema(readSession.reader)
                 }
+                if (cleanupAction) {
+                    assertUserCleanupSchema(readSession.reader)
+                }
                 user = findUserInventory(readSession.reader, values.user!, { now })
             } finally {
                 readSession.close()
@@ -340,6 +433,14 @@ export async function runUserMaintenanceCli(
             if (!user) {
                 io.error('未找到目标用户')
                 return USER_MAINTENANCE_EXIT_CODES.notFound
+            }
+            if ((mutationAction === 'enable' || mutationAction === 'reset-password') && isAnonymizedAccount(user)) {
+                io.error('已匿名化账号不可启用或重置密码')
+                return USER_MAINTENANCE_EXIT_CODES.usage
+            }
+            if (cleanupAction && !user.disabled) {
+                io.error('目标用户尚未禁用；请先执行 user:delete --apply --confirm <用户 ID 或邮箱> 软删除')
+                return USER_MAINTENANCE_EXIT_CODES.usage
             }
             let confirmation: MutationConfirmation
             try {
@@ -353,6 +454,64 @@ export async function runUserMaintenanceCli(
             } catch (error) {
                 io.error(errorMessage(error))
                 return USER_MAINTENANCE_EXIT_CODES.usage
+            }
+            if (cleanupAction) {
+                let backupPath = ''
+                if (values.backup !== undefined) {
+                    try {
+                        backupPath = validateCleanupBackupTarget(sourcePath, values.backup)
+                    } catch (error) {
+                        io.error(errorMessage(error))
+                        return USER_MAINTENANCE_EXIT_CODES.usage
+                    }
+                }
+                const cleanupOptions = {
+                    now,
+                    attachmentsDir: options.attachmentsDir,
+                    backgroundsDir: options.backgroundsDir,
+                    avatarsDir: options.avatarsDir,
+                }
+                if (confirmation.mode === 'dry-run') {
+                    const planSession = openReadonlyUserDatabase(sourcePath)
+                    try {
+                        const plan = planUserAnonymization(planSession.reader, user, cleanupOptions)
+                        outputCleanup(plan, Boolean(values.json), io)
+                    } finally {
+                        planSession.close()
+                    }
+                    return USER_MAINTENANCE_EXIT_CODES.ok
+                }
+                try {
+                    backupDatabase({
+                        source: sourcePath,
+                        target: backupPath,
+                        root: options.backupRoot ?? PROJECT_ROOT,
+                        now,
+                        ...(options.attachmentsDir ? { attachmentsDir: options.attachmentsDir } : {}),
+                        ...(options.backgroundsDir ? { backgroundsDir: options.backgroundsDir } : {}),
+                    })
+                    tightenBackupPermissions(backupPath)
+                } catch (error) {
+                    io.error(`备份失败：${errorMessage(error)}`)
+                    return USER_MAINTENANCE_EXIT_CODES.dataSource
+                }
+                let result: UserAnonymizationResult | null
+                try {
+                    result = await applyUserAnonymization(sourcePath, user.id, { confirm: values.confirm!, ...cleanupOptions })
+                } catch (error) {
+                    io.error(`用户维护失败（事务已回滚，备份保留：${backupPath}）：${errorMessage(error)}`)
+                    return USER_MAINTENANCE_EXIT_CODES.dataSource
+                }
+                if (!result) {
+                    io.error('未找到目标用户')
+                    return USER_MAINTENANCE_EXIT_CODES.notFound
+                }
+                outputCleanup(result, Boolean(values.json), io)
+                if (result.files.failed > 0) {
+                    io.error(`有 ${result.files.failed} 个文件未能删除，请按备份核对并手动清理`)
+                    return USER_MAINTENANCE_EXIT_CODES.dataSource
+                }
+                return USER_MAINTENANCE_EXIT_CODES.ok
             }
             if (confirmation.mode === 'dry-run') {
                 outputMutation(planUserMutation(user, mutationAction), Boolean(values.json), io)
