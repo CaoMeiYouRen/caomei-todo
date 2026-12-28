@@ -1,4 +1,5 @@
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface CreatedIds {
     listId: string
@@ -79,7 +80,7 @@ test('待验收任务可确认完成，窄屏无横向溢出', async ({ page }) 
             { width: 1440, height: 900 },
         ]) {
             await page.setViewportSize(viewport)
-            await page.goto('/ai/review')
+            await gotoHydrated(page, '/ai/review')
             await expect(page.getByRole('heading', { name: 'AI 验收' })).toBeVisible()
             await expect(page.getByText(`E2E 调研摘要 ${suffix}`)).toBeVisible()
             await expect(page.getByText('摘要', { exact: true })).toBeVisible()
@@ -104,7 +105,7 @@ test('带原因驳回后任务回到 blocked_on_agent', async ({ page }) => {
     let ids: CreatedIds | null = null
     try {
         ids = await createAwaitingTask(page.request, suffix)
-        await page.goto('/ai/review')
+        await gotoHydrated(page, '/ai/review')
         await expect(page.getByText(`E2E 调研摘要 ${suffix}`)).toBeVisible()
 
         await page.getByRole('button', { name: '驳回' }).click()

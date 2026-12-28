@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface ReminderResponse {
     id: string
@@ -25,7 +26,7 @@ test('任务详情添加、修改与删除提醒', async ({ page }) => {
         })).json() as { id: string }
         taskId = task.id
 
-        await page.goto(`/tasks/${taskId}`)
+        await gotoHydrated(page, `/tasks/${taskId}`)
         await expect(page.locator('.reminder-card')).toBeVisible()
         await expect(page.getByText('还没有提醒')).toBeVisible()
 

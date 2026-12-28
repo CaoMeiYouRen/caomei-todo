@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface TaskItem {
     id: string
@@ -77,7 +78,7 @@ test('SSE 断线自动回退轮询、重连实时可见；cursor 410 自动 snap
         listId = list.id
 
         await page.setViewportSize({ width: 1440, height: 900 })
-        await page.goto(`/lists/${listId}`)
+        await gotoHydrated(page, `/lists/${listId}`)
         await expect(page.locator('.sync-status').first()).toHaveAttribute('data-sse', 'disconnected')
 
         // SSE 不可用时，3 秒轮询补拉远端 API 变更。

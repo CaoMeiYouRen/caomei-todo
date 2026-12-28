@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 function localDateKey(date = new Date()): string {
     const year = date.getFullYear()
@@ -45,13 +46,13 @@ test('智能清单计数、分组与搜索', async ({ page }) => {
         await expect(page.locator('.planned-section__title').filter({ hasText: '今天' })).toBeVisible()
         await expect(page.locator('.task-item').filter({ hasText: keyword })).toHaveCount(1)
 
-        await page.goto('/smart/all')
+        await gotoHydrated(page, '/smart/all')
         await expect(page.locator('.task-item').filter({ hasText: keyword })).toHaveCount(1)
         await expect(page.locator('.completed-toggle')).toBeVisible()
         await page.locator('.completed-toggle').click()
         await expect(page.locator('.task-item').filter({ hasText: keyword })).toHaveCount(2)
 
-        await page.goto('/smart/completed')
+        await gotoHydrated(page, '/smart/completed')
         await expect(page.locator('.task-item').filter({ hasText: keyword })).toHaveCount(1)
 
         if ((page.viewportSize()?.width ?? 0) >= 1024) {

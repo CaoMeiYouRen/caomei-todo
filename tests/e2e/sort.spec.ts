@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface TaskItem {
     id: string
@@ -30,7 +31,7 @@ test('列表排序模式与拖拽持久化', async ({ page }) => {
             taskIds.push(task.id)
         }
 
-        await page.goto(`/lists/${listId}`)
+        await gotoHydrated(page, `/lists/${listId}`)
         await expect(page.locator('.task-item__title')).toHaveText(['任务 A', '任务 B', '任务 C'])
 
         const sortSelect = page.locator('.list-toolbar__sort').filter({ hasText: '排序' }).getByRole('combobox')

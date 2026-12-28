@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface TaskItem {
     id: string
@@ -136,7 +137,7 @@ test('独立详情页直载遵循删除确认偏好', async ({ page }) => {
         })).json() as TaskItem
 
         await setPreferences(page, { confirmDelete: false })
-        await page.goto(`/tasks/${task.id}`)
+        await gotoHydrated(page, `/tasks/${task.id}`)
         await expect(page.locator('.task-detail')).toBeVisible()
         await page.getByRole('button', { name: '删除任务' }).click()
         await expect(page.getByRole('dialog')).toHaveCount(0)

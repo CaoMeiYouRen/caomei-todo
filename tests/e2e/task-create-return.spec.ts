@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated, waitForHydration } from './hydration'
 
 function localDateKey(date = new Date()): string {
     const year = date.getFullYear()
@@ -258,19 +259,20 @@ test('从搜索、我的一天、重要、日历与深链进入详情后返回�
         // 刷新详情后仍按 from 返回来源页（无历史条目时 replace，不产生循环）
         await page.goto(`/tasks/${taskId}?from=${encodeURIComponent(`/search?q=${encodeURIComponent(keyword)}`)}`)
         await page.reload()
+        await waitForHydration(page)
         await expect(page.locator('.task-detail')).toBeVisible({ timeout: 15_000 })
         await page.getByRole('button', { name: '返回', exact: true }).click()
         await expect(page).toHaveURL(new RegExp(`/search\\?q=${encodeURIComponent(keyword)}`))
 
         // 直接深链无 from 回退列表
-        await page.goto(`/tasks/${taskId}`)
+        await gotoHydrated(page, `/tasks/${taskId}`)
         await expect(page.locator('.task-detail')).toBeVisible({ timeout: 15_000 })
         await page.getByRole('button', { name: '返回', exact: true }).click()
         await expect(page).toHaveURL(/\/lists$/)
 
         // 恶意 / 点段绕过来源按非法处理，回退列表而非任务内部或协议相对地址
         for (const maliciousFrom of ['/x/..//tasks/new', '/a/../..//offline', '//evil.example/path']) {
-            await page.goto(`/tasks/${taskId}?from=${encodeURIComponent(maliciousFrom)}`)
+            await gotoHydrated(page, `/tasks/${taskId}?from=${encodeURIComponent(maliciousFrom)}`)
             await expect(page.locator('.task-detail')).toBeVisible({ timeout: 15_000 })
             await page.getByRole('button', { name: '返回', exact: true }).click()
             await expect(page, maliciousFrom).toHaveURL(/\/lists$/)

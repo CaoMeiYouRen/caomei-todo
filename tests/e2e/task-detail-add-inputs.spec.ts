@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { gotoHydrated } from './hydration'
 
 interface InputMetrics {
     width: number
@@ -140,7 +141,7 @@ test('任务详情步骤与标签新增输入框默认可见、聚焦明显且�
         }
 
         await page.setViewportSize({ width: 390, height: 844 })
-        await page.goto(`/tasks/${taskId}`)
+        await gotoHydrated(page, `/tasks/${taskId}`)
         await expect(page.locator('.task-detail')).toBeVisible({ timeout: 15_000 })
         const stepInput = page.getByLabel('新步骤')
         const stepAddButton = page.locator('.step-add').getByRole('button', { name: '添加' })

@@ -1,6 +1,6 @@
 # E2E 与视觉的 CI 归属与已知跳过清单
 
-> 版本：v1.3 │ 日期：2026-12-26
+> 版本：v1.4 │ 日期：2026-12-29
 > 分层口径见 [测试规范](./testing.md)；本文只登记 e2e / 视觉在 CI 的归属与当前已知跳过项。
 
 ## 1. CI 归属
@@ -61,17 +61,26 @@
   1. 完整文档加载（或整页刷新）后才会进行首次交互；
   2. 首个动作依赖客户端事件监听 / `onMounted` 状态（例如点击、回车、快捷键、下拉、日历切换）；
   3. 没有同步屏障（`waitForLoadState('networkidle')`、已有可见元素阻塞断言等）保证监听已挂载。
-- **当前有限迁移清单（K2.2）**：
+- **当前迁移清单（K2.2 + 2026-12-29 追加迁移）**：
   - `tests/e2e/tasks.spec.ts`：列表页加载后立即在“新任务标题”输入并回车；移动分支仅做可见断言，保留普通 `goto`。
   - `tests/e2e/quick-add.spec.ts`：列表页首次输入 / 高亮退格、刷新后输入；刷新分支保留显式 `waitForHydration`。
   - `tests/e2e/calendar.spec.ts`：日历事件点击 / 键盘跳转、首次切月视图；偏好测试的首次交互在 `reload()` 后，保留普通 `goto` + reload 后 `waitForHydration`。
   - `tests/e2e/recurrence.spec.ts`：列表页加载后立即打开任务详情。
   - `tests/e2e/a11y.spec.ts`：列表页加载后立即键盘新建 / 完成任务。
+  - `tests/e2e/tags.spec.ts`：列表页加载后立即点击任务打开详情（2026-12-26 CI 失败复现场景）。
+  - `tests/e2e/batch-trash.spec.ts`：列表页加载后立即点击“选择”进入批量模式（两段导航）。
+  - `tests/e2e/mobile-shell.spec.ts`：列表页加载后点击完成任务。
+  - `tests/e2e/preferences.spec.ts`：设置页首次切换开关、未登录跳转登录页、列表页首次输入与顶部添加。
+  - `tests/e2e/settings.spec.ts`：设置页首次切换主题、清空通道后配置表单。
+  - `tests/e2e/push-emulation.spec.ts`：登录页首次输入、设置页首次点击启用通知。
+  - `tests/e2e/profile.spec.ts`：清理分支重新打开个人中心后恢复名称 / 头像。
+  - `tests/e2e/reminders.spec.ts`、`tests/e2e/sort.spec.ts`、`tests/e2e/smart-lists.spec.ts`、`tests/e2e/ai-review.spec.ts`、`tests/e2e/sync-recovery.spec.ts`、`tests/e2e/task-detail-add-inputs.spec.ts`、`tests/e2e/task-preferences.spec.ts`：首次交互前的导航。
+  - `tests/e2e/task-create-return.spec.ts`：深链详情返回前导航与 `reload()` 后显式 `waitForHydration`。
   - `tests/e2e/login.spec.ts` 保留普通 `goto` + `waitForLoadState('networkidle')` 同步屏障，不纳入迁移。
-  - 迁移位置可用 `grep -rn "gotoHydrated(" tests/e2e --include='*.spec.ts'` 复算；其余 `goto` 不盲改（仅做可见文本断言或已有 `waitForLoadState` / `waitForHydration` 屏障的保持原样）。
-- **可复现断言**：`tests/e2e/hydration-helper.spec.ts` 延迟 `**/_nuxt/**` 资源制造「SSR DOM 可见但 hydration 未完成」窗口——裸 `goto` 同条件下在列表页快速添加不创建任务（失败），`gotoHydrated` 等待 `isHydrating === false` 后输入回车创建成功（通过）。定向运行：
+  - 保留裸 `goto` 的其余场景：仅做只读断言 / 布局计算 / Service Worker 等待、已有 `waitForLoadState('networkidle')` / `waitForHydration` / 客户端状态（如 SSE）屏障，或 `hydration-helper.spec.ts` 的裸 `goto` 负例。迁移位置可用 `grep -rn "gotoHydrated(" tests/e2e --include='*.spec.ts'` 复算。
+- **可复现断言**：`tests/e2e/hydration-helper.spec.ts` 延迟 `**/_nuxt/**` 资源制造「SSR DOM 可见但 hydration 未完成」窗口——裸 `goto` 同条件下在列表页快速添加不创建任务、点击任务不打开详情（失败），`gotoHydrated` 等待 `isHydrating === false` 后输入回车 / 点击详情成功（通过）。定向运行：
   ```bash
-  pnpm exec playwright test tests/e2e/hydration-helper.spec.ts tests/e2e/quick-add.spec.ts tests/e2e/calendar.spec.ts tests/e2e/recurrence.spec.ts tests/e2e/a11y.spec.ts tests/e2e/tasks.spec.ts --config playwright.e2e.config.ts --project=chromium
+  pnpm exec playwright test tests/e2e/hydration-helper.spec.ts tests/e2e/tags.spec.ts tests/e2e/batch-trash.spec.ts tests/e2e/mobile-shell.spec.ts tests/e2e/preferences.spec.ts tests/e2e/settings.spec.ts tests/e2e/profile.spec.ts tests/e2e/reminders.spec.ts tests/e2e/sort.spec.ts tests/e2e/smart-lists.spec.ts tests/e2e/ai-review.spec.ts tests/e2e/sync-recovery.spec.ts tests/e2e/task-create-return.spec.ts tests/e2e/task-detail-add-inputs.spec.ts tests/e2e/task-preferences.spec.ts tests/e2e/quick-add.spec.ts tests/e2e/calendar.spec.ts tests/e2e/recurrence.spec.ts tests/e2e/a11y.spec.ts tests/e2e/tasks.spec.ts --config playwright.e2e.config.ts --project=chromium
   ```
 - 该信号覆盖根与布局两层 Suspense 解析后的初始子树；`ClientOnly` 内容晚一个 tick，依赖其交互时需另等元素就绪（当前项目未使用 `ClientOnly`）。
 - 典型症状：`waitForURL` 超时且 trace 显示页面仍停在原路由，或点击后详情面板不出现；先在导航后补 hydration 等待，再怀疑业务逻辑。
