@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './hydration'
+import { gotoHydrated, waitForHydration } from './hydration'
 
 const PNG = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nWQAAAAASUVORK5CYII=',
@@ -27,6 +27,7 @@ test('个人中心可更新名称、上传与移除头像', async ({ page }) => 
         await page.getByRole('button', { name: '保存' }).click()
         await expect(page.getByText('显示名称已更新。')).toBeVisible()
         await page.reload()
+        await waitForHydration(page)
         await expect(page.getByLabel('显示名称')).toHaveValue(nextName)
 
         await page.locator('.profile-avatar input[type="file"]').setInputFiles({

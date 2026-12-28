@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gotoHydrated } from './hydration'
+import { gotoHydrated, waitForHydration } from './hydration'
 
 interface TaskItem {
     id: string
@@ -224,6 +224,7 @@ test.describe('删除确认', () => {
             const batchB = await create(`批量二 ${suffix}`)
             await setPreferences(page, { confirmDelete: false })
             await page.reload()
+            await waitForHydration(page)
             await page.getByRole('button', { name: '选择' }).click()
             await page.locator('.task-item').filter({ hasText: `批量一 ${suffix}` }).getByRole('button', { name: '选择任务' }).click()
             await page.locator('.batch-bar').getByRole('button', { name: '删除' }).click()

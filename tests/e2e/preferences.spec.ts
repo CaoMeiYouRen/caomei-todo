@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gotoHydrated } from './hydration'
+import { gotoHydrated, waitForHydration } from './hydration'
 
 interface CreatedTask {
     id: string
@@ -149,6 +149,7 @@ test.describe('常规偏好', () => {
 
             await page.request.put('/api/settings/preferences', { data: { addToTop: false } })
             await page.reload()
+            await waitForHydration(page)
             await input.fill(`D ${suffix}`)
             await input.press('Enter')
             await expect(page.locator('.task-item__title')).toHaveText([`C ${suffix}`, `B ${suffix}`, `A ${suffix}`, `D ${suffix}`])

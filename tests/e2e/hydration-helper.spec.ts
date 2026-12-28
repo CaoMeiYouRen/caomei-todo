@@ -1,10 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
 import { gotoHydrated } from './hydration'
 
+const NUXT_ASSET_DELAY_MS = 1200
+const RAW_GOTO_OBSERVATION_MS = 400
+
 /**
  * 延迟 Nuxt 客户端资源，制造 SSR DOM 已可见但 hydration 尚未完成的窗口。
+ * 裸 goto 负例的观察窗必须小于资源延迟，确保点击确实落在 hydration 完成前。
  */
-async function delayNuxtAssets(page: Page, delayMs = 1200): Promise<void> {
+async function delayNuxtAssets(page: Page, delayMs = NUXT_ASSET_DELAY_MS): Promise<void> {
     await page.route('**/_nuxt/**', async (route) => {
         await new Promise((resolve) => setTimeout(resolve, delayMs))
         await route.continue()
@@ -25,7 +29,7 @@ test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 点击详情失
         await delayNuxtAssets(rawPage)
         await rawPage.goto(`/lists/${list.id}`, { waitUntil: 'commit' })
         await rawPage.locator('.task-item__main').filter({ hasText: `hydration 详情任务 ${suffix}` }).click()
-        await rawPage.waitForTimeout(400)
+        await rawPage.waitForTimeout(RAW_GOTO_OBSERVATION_MS)
         await expect(rawPage.locator('.task-detail'), '未等待 hydration 的裸 goto 不应打开详情').toHaveCount(0)
         await rawPage.close()
 
@@ -54,7 +58,7 @@ test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 快速添加失
         const rawInput = rawPage.getByLabel('新任务标题')
         await rawInput.fill('未等待 hydration')
         await rawInput.press('Enter')
-        await rawPage.waitForTimeout(400)
+        await rawPage.waitForTimeout(RAW_GOTO_OBSERVATION_MS)
         const rawTasks = await (await page.request.get(`/api/lists/${list.id}/tasks`)).json() as unknown[]
         expect(rawTasks, '未等待 hydration 的裸 goto 不应提前创建任务').toHaveLength(0)
         await rawPage.close()

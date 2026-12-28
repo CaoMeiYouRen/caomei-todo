@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './hydration'
+import { gotoHydrated, waitForHydration } from './hydration'
 
 interface ReminderResponse {
     id: string
@@ -62,6 +62,7 @@ test('任务详情添加、修改与删除提醒', async ({ page }) => {
             data: { kind: 'ntfy', label: 'E2E ntfy', config: { NTFY_URL: 'https://ntfy.sh', NTFY_TOPIC: `e2e-${suffix}` } },
         })).json() as { id: string }
         await page.reload()
+        await waitForHydration(page)
         await expect(page.locator('.reminder-channels .caomei-checkbox')).toHaveCount(2)
         await expect(page.locator('.reminder-channels')).toContainText('ntfy')
         await page.request.delete(`/api/notification-channels/${channel.id}`)

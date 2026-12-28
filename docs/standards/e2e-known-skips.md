@@ -74,8 +74,15 @@
   - `tests/e2e/settings.spec.ts`：设置页首次切换主题、清空通道后配置表单。
   - `tests/e2e/push-emulation.spec.ts`：登录页首次输入、设置页首次点击启用通知。
   - `tests/e2e/profile.spec.ts`：清理分支重新打开个人中心后恢复名称 / 头像。
-  - `tests/e2e/reminders.spec.ts`、`tests/e2e/sort.spec.ts`、`tests/e2e/smart-lists.spec.ts`、`tests/e2e/ai-review.spec.ts`、`tests/e2e/sync-recovery.spec.ts`、`tests/e2e/task-detail-add-inputs.spec.ts`、`tests/e2e/task-preferences.spec.ts`：首次交互前的导航。
+  - `tests/e2e/reminders.spec.ts`：详情页首次交互与配置通道后 `reload()` 的 hydration 等待。
+  - `tests/e2e/sort.spec.ts`：列表页首次点击排序下拉。
+  - `tests/e2e/smart-lists.spec.ts`：智能清单展开已完成分组与搜索入口点击。
+  - `tests/e2e/ai-review.spec.ts`：AI 验收页视口循环与驳回交互。
+  - `tests/e2e/sync-recovery.spec.ts`：SSE 断线回退轮询场景首次加载。
   - `tests/e2e/task-create-return.spec.ts`：深链详情返回前导航与 `reload()` 后显式 `waitForHydration`。
+  - `tests/e2e/task-detail-add-inputs.spec.ts`：移动端详情输入首次按键。
+  - `tests/e2e/task-preferences.spec.ts`：详情直删与批量选择 `reload()` 后的 hydration 等待。
+  - `tests/e2e/preferences.spec.ts` / `tests/e2e/profile.spec.ts`：`reload()` 后首次输入 / 文件上传前 `waitForHydration`（2026-12-29 G3 补充）。
   - `tests/e2e/login.spec.ts` 保留普通 `goto` + `waitForLoadState('networkidle')` 同步屏障，不纳入迁移。
   - 保留裸 `goto` 的其余场景：仅做只读断言 / 布局计算 / Service Worker 等待、已有 `waitForLoadState('networkidle')` / `waitForHydration` / 客户端状态（如 SSE）屏障，或 `hydration-helper.spec.ts` 的裸 `goto` 负例。迁移位置可用 `grep -rn "gotoHydrated(" tests/e2e --include='*.spec.ts'` 复算。
 - **可复现断言**：`tests/e2e/hydration-helper.spec.ts` 延迟 `**/_nuxt/**` 资源制造「SSR DOM 可见但 hydration 未完成」窗口——裸 `goto` 同条件下在列表页快速添加不创建任务、点击任务不打开详情（失败），`gotoHydrated` 等待 `isHydrating === false` 后输入回车 / 点击详情成功（通过）。定向运行：
