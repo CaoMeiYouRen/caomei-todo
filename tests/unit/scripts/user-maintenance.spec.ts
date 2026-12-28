@@ -1185,7 +1185,7 @@ describe('维护者 CLI 禁用 / 启用与撤销会话', () => {
                 {},
                 { now: NOW },
             )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
-            expect(rejected.errors.join('\n')).toContain(flag === '--purge' ? '未授权' : '--backup')
+            expect(rejected.errors.join('\n')).toContain('--backup')
             expect(tableCounts(databasePath)).toEqual(beforeCounts)
             expect(readUserRows(databasePath)).toEqual(beforeUsers)
         }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +15,7 @@ const OWNER_EMAIL = 'owner@example.com'
 const OTHER_EMAIL = 'other@example.com'
 const ATTACHMENT_KEY = '01900000-0000-7000-8000-0000000000a1.png'
 const BACKGROUND_KEY = '01900000-0000-7000-8000-0000000000b1.png'
+const OWNER_BACKGROUND_KEY = '01900000-0000-7000-8000-0000000000c1.png'
 
 function createSchema(db: Database.Database): void {
     db.exec(`
@@ -69,7 +70,7 @@ function seedDatabase(path: string): Database.Database {
         INSERT INTO "list_groups" VALUES ('g1', '${OWNER_ID}'), ('g2', '${OTHER_ID}');
         INSERT INTO "lists" VALUES
             ('l1', '${OWNER_ID}', 'g1', 'custom:${BACKGROUND_KEY}'),
-            ('l2', '${OWNER_ID}', 'g1', NULL),
+            ('l2', '${OWNER_ID}', 'g1', 'custom:${OWNER_BACKGROUND_KEY}'),
             ('l3', '${OTHER_ID}', 'g2', NULL),
             ('l4', '${OTHER_ID}', NULL, 'custom:${BACKGROUND_KEY}');
         INSERT INTO "list_members" VALUES
@@ -106,7 +107,10 @@ function seedDatabase(path: string): Database.Database {
             ('list', 'l1', 'l1', 'user', '${OTHER_ID}', '2026-12-01T00:00:00.000Z'),
             ('task', 't2', 'l3', 'user', '${OWNER_ID}', '2026-12-01T00:00:00.000Z'),
             ('tag', 'tag1', NULL, 'user', '${OTHER_ID}', '2026-12-01T00:00:00.000Z'),
-            ('list', 'l4', 'l4', 'user', '${OTHER_ID}', '2026-12-01T00:00:00.000Z');
+            ('list', 'l4', 'l4', 'user', '${OTHER_ID}', '2026-12-01T00:00:00.000Z'),
+            ('step', 'st1', NULL, 'user', '${OTHER_ID}', '2026-12-01T00:00:00.000Z'),
+            ('task', 't3', 'l3', 'agent', 'ag1', '2026-12-01T00:00:00.000Z'),
+            ('task', 't2', NULL, 'agent', 'ag1', '2026-12-01T00:00:00.000Z');
         INSERT INTO "audit_log" VALUES ('audit-old', 'system', NULL, 'seed', 'user', '${OTHER_ID}', '2026-12-01T00:00:00.000Z', NULL);
     `)
     return db
@@ -122,6 +126,7 @@ function createDirs(root: string): { attachmentsDir: string, backgroundsDir: str
     writeFileSync(join(attachmentsDir, ATTACHMENT_KEY), 'attachment')
     writeFileSync(join(attachmentsDir, 'other.png'), 'other-attachment')
     writeFileSync(join(backgroundsDir, BACKGROUND_KEY), 'background')
+    writeFileSync(join(backgroundsDir, OWNER_BACKGROUND_KEY), 'owner-background')
     writeFileSync(join(avatarsDir, OWNER_ID), 'avatar')
     writeFileSync(join(avatarsDir, OTHER_ID), 'other-avatar')
     return { attachmentsDir, backgroundsDir, avatarsDir }
@@ -140,6 +145,15 @@ function captureIo() {
 
 function fileHash(path: string): string {
     return createHash('sha256').update(readFileSync(path)).digest('hex')
+}
+
+function count(dbPath: string, sql: string): number {
+    const db = new Database(dbPath, { readonly: true })
+    try {
+        return Number((db.prepare(sql).get() as { count: number }).count)
+    } finally {
+        db.close()
+    }
 }
 
 function readJsonLog(logs: string[]): { cleanup: Record<string, unknown> } {
@@ -277,5 +291,306 @@ describe('维护者 CLI 匿名化与物理清理', () => {
         expect(reset.code).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
         expect(reset.errors.join('\n')).toContain('已匿名化账号不可启用或重置密码')
         expect(reset.errors.join('\n')).not.toContain('不应读取密码')
+    }, 20_000)
+
+    it('物理清理 dry-run / 应用：原子删除自有数据、保留他人数据、清理引用与文件并保留备份', async () => {
+        const db = seedDatabase(databasePath)
+        db.close()
+        const beforeHash = fileHash(databasePath)
+
+        const preview = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--database', databasePath, '--json'],
+            preview.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.ok)
+        expect(preview.errors).toEqual([])
+        expect(readJsonLog(preview.logs).cleanup).toMatchObject({
+            action: 'purge',
+            applied: false,
+            changed: true,
+            counts: {
+                sessions: 2,
+                accounts: 2,
+                verifications: 2,
+                channels: 1,
+                pushSubscriptions: 1,
+                reminderTestLogs: 1,
+                preferences: 1,
+                clientOps: 1,
+                lists: 2,
+                listGroups: 1,
+                listMembers: 4,
+                listInvitesDeleted: 2,
+                listInvitesUsedByCleared: 1,
+                tags: 1,
+                tasks: 2,
+                taskSteps: 1,
+                taskOccurrences: 1,
+                taskTags: 1,
+                attachments: 1,
+                reminders: 1,
+                reminderFires: 1,
+                agents: 1,
+                aiRuns: 1,
+                taskAssignments: 1,
+                taskArtifacts: 1,
+                mcpRequests: 1,
+                shareNotifications: 2,
+                clearedTaskAssignees: 2,
+                changeLogsDeleted: 3,
+                changeLogsScrubbed: 3,
+                users: 1,
+            },
+            files: { planned: 3, deleted: 0 },
+        })
+        expect(fileHash(databasePath)).toBe(beforeHash)
+        expect(existsSync(join(dirs.attachmentsDir, ATTACHMENT_KEY))).toBe(true)
+
+        const backup = join(root, 'purge-backup.sqlite')
+        const applied = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_EMAIL, '--purge', '--apply', '--confirm', OWNER_EMAIL, '--backup', backup, '--database', databasePath, '--json'],
+            applied.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.ok)
+        expect(applied.errors).toEqual([])
+        expect(readJsonLog(applied.logs).cleanup).toMatchObject({
+            action: 'purge',
+            applied: true,
+            confirmedBy: 'email',
+            counts: { users: 1, lists: 2, tasks: 2, attachments: 1, agents: 1 },
+            files: { planned: 3, deleted: 3, missing: 0, failed: 0, skipped: 0 },
+        })
+        expect(existsSync(backup)).toBe(true)
+        expect(existsSync(join(root, 'purge-backup.sqlite.manifest.json'))).toBe(true)
+        expect(existsSync(join(dirs.attachmentsDir, ATTACHMENT_KEY))).toBe(false)
+        expect(existsSync(join(dirs.attachmentsDir, 'other.png'))).toBe(true)
+        expect(existsSync(join(dirs.backgroundsDir, OWNER_BACKGROUND_KEY))).toBe(false)
+        expect(existsSync(join(dirs.backgroundsDir, BACKGROUND_KEY))).toBe(true)
+        expect(existsSync(join(dirs.avatarsDir, OWNER_ID))).toBe(false)
+        expect(existsSync(join(dirs.avatarsDir, OTHER_ID))).toBe(true)
+
+        const after = new Database(databasePath, { readonly: true })
+        try {
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "user" WHERE "id" = ?').get(OWNER_ID) as { count: number }).count).toBe(0)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "user" WHERE "id" = ?').get(OTHER_ID) as { count: number }).count).toBe(1)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "lists" WHERE "id" LIKE ?').get('l%') as { count: number }).count).toBe(2)
+            expect((after.prepare('SELECT "owner_id" AS owner FROM "lists" ORDER BY "id"').all() as Array<{ owner: string }>).map((row) => row.owner)).toEqual([OTHER_ID, OTHER_ID])
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "tasks"').get() as { count: number }).count).toBe(3)
+            const tasks = after.prepare('SELECT "id", "assignee_type", "assignee_id" FROM "tasks" ORDER BY "id"').all() as Array<{ id: string, assignee_type: string | null, assignee_id: string | null }>
+            expect(tasks).toEqual([
+                { id: 't2', assignee_type: null, assignee_id: null },
+                { id: 't3', assignee_type: null, assignee_id: null },
+                { id: 't5', assignee_type: 'user', assignee_id: OTHER_ID },
+            ])
+            expect(after.prepare('SELECT "id", "used_by" FROM "list_invites"').all()).toEqual([{ id: 'i2', used_by: null }, { id: 'i4', used_by: null }])
+            expect(after.prepare('SELECT "list_id", "principal_type", "principal_id" FROM "list_members" WHERE "list_id" = ? ORDER BY "principal_type", "principal_id"').all('l3'))
+                .toEqual([{ list_id: 'l3', principal_type: 'user', principal_id: OTHER_ID }])
+            expect(after.prepare('SELECT "id" FROM "share_notification_events"').all()).toEqual([{ id: 'sn3' }])
+            expect(after.prepare('SELECT "entity", "entity_id", "list_id", "actor_id" FROM "change_log" ORDER BY "seq"').all())
+                .toEqual([
+                    { entity: 'task', entity_id: 't2', list_id: 'l3', actor_id: null },
+                    { entity: 'list', entity_id: 'l4', list_id: 'l4', actor_id: OTHER_ID },
+                    { entity: 'task', entity_id: 't3', list_id: 'l3', actor_id: null },
+                    { entity: 'task', entity_id: 't2', list_id: null, actor_id: null },
+                ])
+            const remainingCounts: Record<string, number> = {}
+            for (const table of ['task_steps', 'task_occurrences', 'task_tags', 'attachments', 'reminders', 'reminder_fires', 'ai_runs', 'task_assignments', 'task_artifacts', 'mcp_requests', 'tags', 'list_groups', 'agents', 'notification_channels', 'push_subscriptions', 'reminder_test_logs', 'client_ops']) {
+                remainingCounts[table] = Number((after.prepare(`SELECT COUNT(*) AS count FROM "${table}"`).get() as { count: number }).count)
+            }
+            expect(remainingCounts).toEqual({
+                task_steps: 0,
+                task_occurrences: 0,
+                task_tags: 1,
+                attachments: 0,
+                reminders: 0,
+                reminder_fires: 0,
+                ai_runs: 0,
+                task_assignments: 0,
+                task_artifacts: 0,
+                mcp_requests: 0,
+                tags: 1,
+                list_groups: 1,
+                agents: 1,
+                notification_channels: 1,
+                push_subscriptions: 1,
+                reminder_test_logs: 0,
+                client_ops: 0,
+            })
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "notification_channels" WHERE "user_id" = ?').get(OWNER_ID) as { count: number }).count).toBe(0)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "notification_channels" WHERE "user_id" = ?').get(OTHER_ID) as { count: number }).count).toBe(1)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "tags" WHERE "owner_id" = ?').get(OWNER_ID) as { count: number }).count).toBe(0)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "tags" WHERE "owner_id" = ?').get(OTHER_ID) as { count: number }).count).toBe(1)
+            const audit = after.prepare('SELECT "action", "actor_type", "meta" FROM "audit_log" WHERE "action" = ?').get('user_purge') as { action: string, actor_type: string, meta: string }
+            expect(audit.action).toBe('user_purge')
+            expect(audit.actor_type).toBe('system')
+            expect(JSON.parse(audit.meta)).toMatchObject({ action: 'user_purge', counts: { users: 1, lists: 2, attachments: 1 } })
+            expect(audit.meta).not.toContain(OWNER_EMAIL)
+        } finally {
+            after.close()
+        }
+        for (const secret of ['hash-1', 'hash-2', 'secret-2']) {
+            expect(applied.allOutput()).not.toContain(secret)
+        }
+
+        const missing = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', join(root, 'missing.sqlite'), '--database', databasePath],
+            missing.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.notFound)
+        expect(missing.errors.join('\n')).toContain('未找到目标用户')
+        expect(existsSync(join(root, 'missing.sqlite'))).toBe(false)
+    }, 20_000)
+
+    it('物理清理事务失败整体回滚并保留备份；备份目标冲突 / 参数互斥拒绝', async () => {
+        const db = seedDatabase(databasePath)
+        db.exec(`CREATE TRIGGER fail_user_delete BEFORE DELETE ON "user"
+            BEGIN SELECT RAISE(ABORT, 'synthetic user delete failure'); END;`)
+        db.close()
+        const beforeHash = fileHash(databasePath)
+        const beforeRows = readdirSync(join(dirs.attachmentsDir)).sort()
+        const backup = join(root, 'rollback-backup.sqlite')
+
+        const rollback = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', backup, '--database', databasePath],
+            rollback.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(rollback.errors.join('\n')).toContain('事务已回滚')
+        expect(rollback.errors.join('\n')).toContain('备份保留')
+        expect(existsSync(backup)).toBe(true)
+        expect(fileHash(databasePath)).toBe(beforeHash)
+        expect(count(databasePath, 'SELECT COUNT(*) AS count FROM "user"')).toBe(2)
+        expect(count(databasePath, 'SELECT COUNT(*) AS count FROM "tasks"')).toBe(5)
+        expect(count(databasePath, 'SELECT COUNT(*) AS count FROM "attachments"')).toBe(1)
+        expect(count(databasePath, `SELECT COUNT(*) AS count FROM "audit_log" WHERE "action" = 'user_purge'`)).toBe(0)
+        expect(readdirSync(join(dirs.attachmentsDir)).sort()).toEqual(beforeRows)
+        expect(existsSync(join(dirs.avatarsDir, OWNER_ID))).toBe(true)
+
+        const conflict = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', backup, '--database', databasePath],
+            conflict.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(conflict.errors.join('\n')).toContain('备份目标已存在')
+
+        const bothFlags = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--anonymize', '--purge', '--database', databasePath],
+            bothFlags.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(bothFlags.errors.join('\n')).toContain('不能同时使用')
+
+        const wrongCommand = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['disable', '--user', OWNER_ID, '--purge', '--database', databasePath],
+            wrongCommand.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(wrongCommand.errors.join('\n')).toContain('仅支持 delete')
+
+        const backupWithoutCleanup = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--backup', join(root, 'unused.sqlite'), '--database', databasePath],
+            backupWithoutCleanup.io,
+            {},
+            cliOptions(),
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.usage)
+        expect(backupWithoutCleanup.errors.join('\n')).toContain('--backup 仅用于')
+
+        writeFileSync(join(root, 'blocked-parent'), 'x')
+        const backupFailed = await runCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', join(root, 'blocked-parent', 'backup.sqlite')],
+        )
+        expect(backupFailed.code).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(backupFailed.errors.join('\n')).toContain('备份失败')
+        expect(fileHash(databasePath)).toBe(beforeHash)
+
+        const missingSchemaPath = join(root, 'missing-schema.sqlite')
+        const missingSchemaDb = seedDatabase(missingSchemaPath)
+        missingSchemaDb.exec('DROP TABLE "audit_log"')
+        missingSchemaDb.close()
+        const missingSchema = await runUserMaintenanceCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--database', missingSchemaPath],
+            captureIo().io,
+            {},
+            cliOptions(),
+        )
+        expect(missingSchema).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+    }, 20_000)
+
+    it('文件清理失败返回退出码 2 并保留备份', async () => {
+        seedDatabase(databasePath).close()
+        const avatarPath = join(dirs.avatarsDir, OWNER_ID)
+        rmSync(avatarPath)
+        mkdirSync(avatarPath)
+        const backup = join(root, 'file-failure-backup.sqlite')
+        const result = await runCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', backup],
+        )
+        expect(result.code).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(result.errors.join('\n')).toContain('文件未能删除')
+        expect(existsSync(backup)).toBe(true)
+        expect(count(databasePath, 'SELECT COUNT(*) AS count FROM "user"')).toBe(1)
+    }, 20_000)
+
+    it('默认媒体目录、空 env 回退与 .env 相对路径按项目根解析', async () => {
+        seedDatabase(databasePath).close()
+        const defaultRoot = join(root, 'project-default')
+        const defaultAttachments = join(defaultRoot, 'data', 'attachments')
+        const defaultBackgrounds = join(defaultRoot, 'data', 'list-backgrounds')
+        mkdirSync(join(defaultAttachments, 'avatars'), { recursive: true })
+        mkdirSync(defaultBackgrounds, { recursive: true })
+        writeFileSync(join(defaultAttachments, ATTACHMENT_KEY), 'attachment')
+        writeFileSync(join(defaultAttachments, 'avatars', OWNER_ID), 'avatar')
+        writeFileSync(join(defaultBackgrounds, OWNER_BACKGROUND_KEY), 'owner-background')
+        writeFileSync(join(defaultBackgrounds, BACKGROUND_KEY), 'shared-background')
+        const defaultRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['--database', databasePath, 'delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', join(defaultRoot, 'backup.sqlite'), '--json'],
+            defaultRun.io,
+            { ATTACHMENTS_DIR: '', LIST_BACKGROUNDS_DIR: '', AVATARS_DIR: '' },
+            { now: NOW, projectRoot: defaultRoot },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.ok)
+        expect(readJsonLog(defaultRun.logs).cleanup).toMatchObject({ files: { planned: 3, deleted: 3, failed: 0 } })
+        expect(existsSync(join(defaultAttachments, ATTACHMENT_KEY))).toBe(false)
+        expect(existsSync(join(defaultAttachments, 'avatars', OWNER_ID))).toBe(false)
+        expect(existsSync(join(defaultBackgrounds, OWNER_BACKGROUND_KEY))).toBe(false)
+        expect(existsSync(join(defaultBackgrounds, BACKGROUND_KEY))).toBe(true)
+
+        const envDbPath = join(root, 'env.sqlite')
+        seedDatabase(envDbPath).close()
+        const envRoot = join(root, 'project-env')
+        const envAttachments = join(envRoot, 'custom-attachments')
+        const envBackgrounds = join(envRoot, 'custom-backgrounds')
+        mkdirSync(join(envAttachments, 'avatars'), { recursive: true })
+        mkdirSync(envBackgrounds, { recursive: true })
+        writeFileSync(join(envRoot, '.env'), 'ATTACHMENTS_DIR=./custom-attachments\nLIST_BACKGROUNDS_DIR=./custom-backgrounds\n')
+        writeFileSync(join(envAttachments, ATTACHMENT_KEY), 'attachment')
+        writeFileSync(join(envAttachments, 'avatars', OWNER_ID), 'avatar')
+        writeFileSync(join(envBackgrounds, OWNER_BACKGROUND_KEY), 'owner-background')
+        const envRun = captureIo()
+        expect(await runUserMaintenanceCli(
+            ['--database', envDbPath, 'delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', join(envRoot, 'backup.sqlite'), '--json'],
+            envRun.io,
+            { ATTACHMENTS_DIR: '', LIST_BACKGROUNDS_DIR: '', AVATARS_DIR: '' },
+            { now: NOW, projectRoot: envRoot },
+        )).toBe(USER_MAINTENANCE_EXIT_CODES.ok)
+        expect(readJsonLog(envRun.logs).cleanup).toMatchObject({ files: { planned: 3, deleted: 3, failed: 0 } })
+        expect(existsSync(join(envAttachments, ATTACHMENT_KEY))).toBe(false)
+        expect(existsSync(join(envBackgrounds, OWNER_BACKGROUND_KEY))).toBe(false)
+        expect(existsSync(join(envRoot, 'backup.sqlite.attachments'))).toBe(true)
     }, 20_000)
 })

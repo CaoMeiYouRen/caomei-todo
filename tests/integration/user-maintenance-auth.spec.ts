@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -52,7 +53,10 @@ async function signIn(candidatePassword = password): Promise<Response> {
     })
 }
 
-async function runCli(args: string[], options: { readStdin?: () => Promise<string> } = {}) {
+async function runCli(
+    args: string[],
+    options: { readStdin?: () => Promise<string>, backupRoot?: string, attachmentsDir?: string, backgroundsDir?: string, avatarsDir?: string } = {},
+) {
     const capture = captureIo()
     const code = await runUserMaintenanceCli(
         ['--database', databasePath, ...args],
@@ -197,4 +201,76 @@ describe('维护者 CLI 与真实 better-auth 会话联动', () => {
         cookie = readCookies(login)
         expect((await request('/api/lists')).status).toBe(200)
     })
+
+    it('禁用后匿名化保留任务并阻止登录，物理清理删除账号与数据', async () => {
+        const lookup = new Database(databasePath, { readonly: true })
+        const owner = lookup.prepare('SELECT "id" AS id FROM "user" WHERE "email" = ?').get(email) as { id: string }
+        lookup.close()
+        expect(owner.id).toBeTruthy()
+
+        const disable = await runCli(['disable', '--user', owner.id, '--apply', '--confirm', owner.id, '--json'])
+        expect(disable.code).toBe(0)
+        expect((await request('/api/lists')).status).toBe(401)
+
+        const anonymizeBackup = join(server.dataDir, 'anonymize-backup.sqlite')
+        const anonymize = await runCli(
+            ['delete', '--user', owner.id, '--anonymize', '--apply', '--confirm', owner.id, '--backup', anonymizeBackup, '--json'],
+            { backupRoot: server.dataDir },
+        )
+        expect(anonymize.code).toBe(0)
+        expect(anonymize.errors).toEqual([])
+        expect(JSON.parse(anonymize.logs.join('\n')).cleanup).toMatchObject({
+            action: 'anonymize',
+            applied: true,
+            changed: true,
+            anonymizedEmail: `anonymized-${owner.id}@deleted.invalid`,
+        })
+        expect(existsSync(anonymizeBackup)).toBe(true)
+        expect((await request('/api/lists')).status).toBe(401)
+        expect((await signIn('new-password-5678')).ok).toBe(false)
+
+        const preserved = new Database(databasePath, { readonly: true })
+        try {
+            expect((preserved.prepare('SELECT "email", "name", "disabled" FROM "user" WHERE "id" = ?').get(owner.id))).toEqual({
+                email: `anonymized-${owner.id}@deleted.invalid`,
+                name: '已匿名化用户',
+                disabled: 1,
+            })
+            expect((preserved.prepare('SELECT COUNT(*) AS count FROM "lists" WHERE "id" = ?').get(listId) as { count: number }).count).toBe(1)
+            expect((preserved.prepare('SELECT COUNT(*) AS count FROM "tasks" WHERE "id" = ?').get(taskId) as { count: number }).count).toBe(1)
+        } finally {
+            preserved.close()
+        }
+
+        const enableAnonymized = await runCli(['enable', '--user', owner.id, '--apply', '--confirm', owner.id])
+        expect(enableAnonymized.code).toBe(1)
+        expect(enableAnonymized.errors.join('\n')).toContain('已匿名化账号不可启用或重置密码')
+
+        const purgeBackup = join(server.dataDir, 'purge-backup.sqlite')
+        const purge = await runCli(
+            ['delete', '--user', owner.id, '--purge', '--apply', '--confirm', owner.id, '--backup', purgeBackup, '--json'],
+            {
+                backupRoot: server.dataDir,
+                attachmentsDir: join(server.dataDir, 'attachments'),
+                backgroundsDir: join(server.dataDir, 'list-backgrounds'),
+                avatarsDir: join(server.dataDir, 'attachments', 'avatars'),
+            },
+        )
+        expect(purge.code).toBe(0)
+        expect(purge.errors).toEqual([])
+        expect(JSON.parse(purge.logs.join('\n')).cleanup).toMatchObject({
+            action: 'purge',
+            applied: true,
+            counts: { users: 1, lists: 1, tasks: 1 },
+        })
+        expect(existsSync(purgeBackup)).toBe(true)
+        const after = new Database(databasePath, { readonly: true })
+        try {
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "user"').get() as { count: number }).count).toBe(0)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "lists"').get() as { count: number }).count).toBe(0)
+            expect((after.prepare('SELECT COUNT(*) AS count FROM "tasks"').get() as { count: number }).count).toBe(0)
+        } finally {
+            after.close()
+        }
+    }, 60_000)
 })

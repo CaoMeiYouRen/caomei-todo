@@ -10,6 +10,11 @@ import {
 } from '../server/services/users/anonymize'
 import { assertUserCleanupSchema } from '../server/services/users/cleanup'
 import {
+    applyUserPurge,
+    planUserPurge,
+    type UserPurgeResult,
+} from '../server/services/users/purge'
+import {
     USER_MAINTENANCE_EXIT_CODES,
     applyUserMutation,
     applyUserPasswordReset,
@@ -37,6 +42,7 @@ export interface UserMaintenanceCliIo {
 export interface UserMaintenanceCliOptions {
     now?: Date
     readStdin?: () => Promise<string>
+    projectRoot?: string
     backupRoot?: string
     attachmentsDir?: string
     backgroundsDir?: string
@@ -72,6 +78,7 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
   pnpm user:revoke-sessions --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:delete --user <用户 ID 或邮箱> [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:delete --user <用户 ID 或邮箱> --anonymize [--backup <path>] [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
+  pnpm user:delete --user <用户 ID 或邮箱> --purge [--backup <path>] [--dry-run] [--apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm user:reset-password --user <用户 ID 或邮箱> [--dry-run] [--password-stdin --apply --confirm <用户 ID 或邮箱>] [--database <path>] [--json]
   pnpm exec tsx scripts/user-maintenance.ts <${SUPPORTED_COMMANDS.join('|')}> [选项]
 
@@ -84,7 +91,8 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
   --confirm <值>        变更操作二次确认（必须匹配目标用户 ID 或邮箱）；未提供 --apply 时拒绝
   --password-stdin      仅 reset-password --apply：从标准输入读取新密码（不通过命令行参数）
   --anonymize           仅 delete：在目标已禁用后匿名化账号（改写身份字段并删除凭据 / 会话 / 通知通道，保留任务与附件）
-  --backup <path>       仅 delete --anonymize --apply：写入前备份集目标（必须不存在）
+  --purge               仅 delete：在目标已禁用后物理清理该用户及其自有数据（不可逆，需先备份）
+  --backup <path>       仅 delete --anonymize / --purge --apply：写入前备份集目标（必须不存在）
   -h, --help            显示本帮助
 
 退出码：
@@ -93,10 +101,11 @@ const USAGE = `维护者 CLI（实例账号盘点与维护）
 安全边界：
   - list / show 严格只读；disable / enable / revoke-sessions / delete / reset-password 默认 dry-run，仅 --apply + --confirm 写入。
   - 不读取 / 输出密码哈希、会话 token、验证值、任务或邮件正文；新密码仅从标准输入读取且不写入日志。
-  - delete 默认软删除（禁用并撤销会话，保留用户与任务 / 附件数据，可经 enable 恢复）；--anonymize 需在软删除后执行并保留任务 / 附件，事务失败整体回滚。`
+  - delete 默认软删除（禁用并撤销会话，保留用户与任务 / 附件数据，可经 enable 恢复）；--anonymize 需在软删除后执行并保留任务 / 附件；--purge 物理清理不可逆，必须先软删除再显式 --apply + --confirm + --backup。
+  - 物理清理会删除该用户自有列表 / 任务 / 附件索引与文件，并清理其他用户列表上的成员、邀请与指派引用；事务失败整体回滚，文件在事务提交后按明确路径删除。`
 
-function readDotEnvValue(key: string): string | undefined {
-    const envPath = join(PROJECT_ROOT, '.env')
+function readDotEnvValue(key: string, root = PROJECT_ROOT): string | undefined {
+    const envPath = join(root, '.env')
     if (!existsSync(envPath)) {
         return undefined
     }
@@ -118,6 +127,16 @@ function readDotEnvValue(key: string): string | undefined {
         }
     } catch {
         // .env 不可读时退回环境变量 / 默认路径。
+    }
+    return undefined
+}
+
+function firstNonEmpty(...values: Array<string | undefined>): string | undefined {
+    for (const value of values) {
+        const trimmed = value?.trim()
+        if (trimmed) {
+            return trimmed
+        }
     }
     return undefined
 }
@@ -212,16 +231,27 @@ function errorMessage(error: unknown): string {
     return message.length > 300 ? `${message.slice(0, 297)}...` : message
 }
 
-function formatCleanupResult(result: UserAnonymizationResult): string {
+function formatCleanupResult(result: UserAnonymizationResult | UserPurgeResult): string {
     const mode = result.applied ? 'apply' : 'dry-run（不写库）'
+    const label = result.action === 'anonymize' ? '匿名化用户' : '物理清理用户'
     const lines = [
-        `[${mode}] 匿名化用户：${sanitizeText(result.target.id)}（${sanitizeText(result.target.email)}）`,
-        `禁用状态：${result.before.disabled ? '已禁用' : '正常'}；匿名化邮箱：${sanitizeText(result.anonymizedEmail)}`,
-        `删除：会话 ${result.counts.sessions}；凭据账户 ${result.counts.accounts}；验证记录 ${result.counts.verifications}；通知通道 ${result.counts.channels}；推送订阅 ${result.counts.pushSubscriptions}；测试日志 ${result.counts.reminderTestLogs}`,
-        '数据保留：任务 / 列表 / 附件保持不动；仅移除账号身份与可登录凭据',
-        `文件：计划 ${result.files.planned}，删除 ${result.files.deleted}，缺失 ${result.files.missing}，失败 ${result.files.failed}，跳过 ${result.files.skipped}`,
-        `是否发生变化：${result.changed ? '是' : '否'}`,
+        `[${mode}] ${label}：${sanitizeText(result.target.id)}（${sanitizeText(result.target.email)}）`,
+        `禁用状态：${result.before.disabled ? '已禁用' : '正常'}（目标须先软删除）`,
     ]
+    if (result.action === 'anonymize') {
+        lines.push(`匿名化邮箱：${sanitizeText(result.anonymizedEmail)}`)
+        lines.push(`删除：会话 ${result.counts.sessions}；凭据账户 ${result.counts.accounts}；验证记录 ${result.counts.verifications}`)
+        lines.push(`删除：通知通道 ${result.counts.channels}；推送订阅 ${result.counts.pushSubscriptions}；测试日志 ${result.counts.reminderTestLogs}`)
+        lines.push('数据保留：任务 / 列表 / 附件保持不动；仅移除账号身份与可登录凭据')
+    } else {
+        const c = result.counts
+        lines.push(`自有数据删除：列表 ${c.lists}；分组 ${c.listGroups}；任务 ${c.tasks}；步骤 ${c.taskSteps}；标签 ${c.tags}；附件 ${c.attachments}；提醒 ${c.reminders}；agent ${c.agents}`)
+        lines.push(`账号数据删除：会话 ${c.sessions}；凭据账户 ${c.accounts}；验证记录 ${c.verifications}；通知通道 ${c.channels}；推送订阅 ${c.pushSubscriptions}；偏好 ${c.preferences}；客户端操作 ${c.clientOps}`)
+        lines.push(`关联清理：成员 ${c.listMembers}；邀请删除 ${c.listInvitesDeleted} / 解除使用 ${c.listInvitesUsedByCleared}；共享通知 ${c.shareNotifications}；他人任务指派清理 ${c.clearedTaskAssignees}`)
+        lines.push(`其他：AI 运行 ${c.aiRuns}；任务指派 ${c.taskAssignments}；产出物 ${c.taskArtifacts}；MCP 请求 ${c.mcpRequests}；变更日志删除 ${c.changeLogsDeleted} / 脱敏 ${c.changeLogsScrubbed}；用户行 ${c.users}`)
+    }
+    lines.push(`文件：计划 ${result.files.planned}，删除 ${result.files.deleted}，缺失 ${result.files.missing}，失败 ${result.files.failed}，跳过 ${result.files.skipped}`)
+    lines.push(`是否发生变化：${result.changed ? '是' : '否'}`)
     if (!result.applied) {
         lines.push('确认方式：--apply --confirm <用户 ID 或邮箱> --backup <path>')
     } else if (result.confirmedBy) {
@@ -238,7 +268,7 @@ function outputMutation(result: UserMutationResult, json: boolean, io: UserMaint
     }
 }
 
-function outputCleanup(result: UserAnonymizationResult, json: boolean, io: UserMaintenanceCliIo): void {
+function outputCleanup(result: UserAnonymizationResult | UserPurgeResult, json: boolean, io: UserMaintenanceCliIo): void {
     if (json) {
         io.log(JSON.stringify({ cleanup: result }, null, 2))
     } else {
@@ -271,7 +301,9 @@ function validateCleanupBackupTarget(sourcePath: string, raw: string): string {
     if (/-wal$|-shm$|-journal$/.test(target)) {
         throw new Error('备份目标不能是 SQLite WAL / SHM / journal 文件')
     }
-    if ([target, `${target}.manifest.json`, `${target}.attachments`, `${target}.backgrounds`].some((path) => existsSync(path))) {
+    const existing = [target, `${target}.manifest.json`, `${target}.attachments`, `${target}.backgrounds`]
+        .filter((path) => existsSync(path))
+    if (existing.length > 0) {
         throw new Error(`备份目标已存在：${target}`)
     }
     return target
@@ -354,17 +386,22 @@ export async function runUserMaintenanceCli(
         io.error(`只支持子命令：${SUPPORTED_COMMANDS.join(' / ')}`)
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
-    if (values.purge) {
-        io.error('物理清理未授权：待后续切片实现')
+    if (values.anonymize && values.purge) {
+        io.error('--anonymize 与 --purge 不能同时使用')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
-    const cleanupAction = values.anonymize ? 'anonymize' : null
+    let cleanupAction: 'anonymize' | 'purge' | null = null
+    if (values.anonymize) {
+        cleanupAction = 'anonymize'
+    } else if (values.purge) {
+        cleanupAction = 'purge'
+    }
     if (cleanupAction && command !== 'delete') {
-        io.error('--anonymize 仅支持 delete')
+        io.error('--purge / --anonymize 仅支持 delete')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (values.backup !== undefined && !cleanupAction) {
-        io.error('--backup 仅用于 delete --anonymize')
+        io.error('--backup 仅用于 delete --purge / --anonymize')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (values.backup !== undefined && !values.backup.trim()) {
@@ -372,7 +409,7 @@ export async function runUserMaintenanceCli(
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (cleanupAction && values.apply && !values.backup?.trim()) {
-        io.error('匿名化 --apply 需要显式 --backup <path> 备份目标')
+        io.error('匿名化 / 物理清理 --apply 需要显式 --backup <path> 备份目标')
         return USER_MAINTENANCE_EXIT_CODES.usage
     }
     if (values['password-stdin'] && mutationAction !== 'reset-password') {
@@ -435,7 +472,7 @@ export async function runUserMaintenanceCli(
                 return USER_MAINTENANCE_EXIT_CODES.notFound
             }
             if ((mutationAction === 'enable' || mutationAction === 'reset-password') && isAnonymizedAccount(user)) {
-                io.error('已匿名化账号不可启用或重置密码')
+                io.error('已匿名化账号不可启用或重置密码；如需清理请使用 delete --purge')
                 return USER_MAINTENANCE_EXIT_CODES.usage
             }
             if (cleanupAction && !user.disabled) {
@@ -465,16 +502,24 @@ export async function runUserMaintenanceCli(
                         return USER_MAINTENANCE_EXIT_CODES.usage
                     }
                 }
-                const cleanupOptions = {
-                    now,
-                    attachmentsDir: options.attachmentsDir,
-                    backgroundsDir: options.backgroundsDir,
-                    avatarsDir: options.avatarsDir,
-                }
+                const projectRoot = options.projectRoot ?? PROJECT_ROOT
+                const attachmentsDir = resolve(
+                    projectRoot,
+                    firstNonEmpty(options.attachmentsDir, env.ATTACHMENTS_DIR, readDotEnvValue('ATTACHMENTS_DIR', projectRoot)) ?? './data/attachments',
+                )
+                const backgroundsDir = resolve(
+                    projectRoot,
+                    firstNonEmpty(options.backgroundsDir, env.LIST_BACKGROUNDS_DIR, readDotEnvValue('LIST_BACKGROUNDS_DIR', projectRoot)) ?? './data/list-backgrounds',
+                )
+                const configuredAvatars = firstNonEmpty(options.avatarsDir, env.AVATARS_DIR, readDotEnvValue('AVATARS_DIR', projectRoot))
+                const avatarsDir = configuredAvatars ? resolve(projectRoot, configuredAvatars) : join(attachmentsDir, 'avatars')
+                const cleanupOptions = { now, attachmentsDir, backgroundsDir, avatarsDir }
                 if (confirmation.mode === 'dry-run') {
                     const planSession = openReadonlyUserDatabase(sourcePath)
                     try {
-                        const plan = planUserAnonymization(planSession.reader, user, cleanupOptions)
+                        const plan = cleanupAction === 'anonymize'
+                            ? planUserAnonymization(planSession.reader, user, cleanupOptions)
+                            : planUserPurge(planSession.reader, user, cleanupOptions)
                         outputCleanup(plan, Boolean(values.json), io)
                     } finally {
                         planSession.close()
@@ -485,19 +530,21 @@ export async function runUserMaintenanceCli(
                     backupDatabase({
                         source: sourcePath,
                         target: backupPath,
-                        root: options.backupRoot ?? PROJECT_ROOT,
+                        root: options.backupRoot ?? projectRoot,
+                        attachmentsDir,
+                        backgroundsDir,
                         now,
-                        ...(options.attachmentsDir ? { attachmentsDir: options.attachmentsDir } : {}),
-                        ...(options.backgroundsDir ? { backgroundsDir: options.backgroundsDir } : {}),
                     })
                     tightenBackupPermissions(backupPath)
                 } catch (error) {
                     io.error(`备份失败：${errorMessage(error)}`)
                     return USER_MAINTENANCE_EXIT_CODES.dataSource
                 }
-                let result: UserAnonymizationResult | null
+                let result: UserAnonymizationResult | UserPurgeResult | null
                 try {
-                    result = await applyUserAnonymization(sourcePath, user.id, { confirm: values.confirm!, ...cleanupOptions })
+                    result = cleanupAction === 'anonymize'
+                        ? await applyUserAnonymization(sourcePath, user.id, { confirm: values.confirm!, ...cleanupOptions })
+                        : await applyUserPurge(sourcePath, user.id, { confirm: values.confirm!, ...cleanupOptions })
                 } catch (error) {
                     io.error(`用户维护失败（事务已回滚，备份保留：${backupPath}）：${errorMessage(error)}`)
                     return USER_MAINTENANCE_EXIT_CODES.dataSource
