@@ -88,6 +88,18 @@ export const sendTestReminderSchema = z.object({
     channel: reminderChannelSchema.default('webpush'),
 })
 
+export const REMINDER_DELIVERY_DEFAULT_LIMIT = 20
+export const REMINDER_DELIVERY_MAX_LIMIT = 50
+
+export const reminderDeliveriesQuerySchema = z.object({
+    page: z.coerce.number().int('页码必须为整数').min(1, '页码必须大于 0').max(100_000, '页码过大').default(1),
+    limit: z.coerce.number().int('每页条数必须为整数')
+        .min(1, '每页条数必须大于 0')
+        .max(REMINDER_DELIVERY_MAX_LIMIT, `每页条数最多 ${REMINDER_DELIVERY_MAX_LIMIT} 条`)
+        .default(REMINDER_DELIVERY_DEFAULT_LIMIT),
+})
+
 export type CreateReminderInput = z.infer<typeof createReminderSchema>
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>
 export type SendTestReminderInput = z.infer<typeof sendTestReminderSchema>
+export type ReminderDeliveriesQuery = z.infer<typeof reminderDeliveriesQuerySchema>

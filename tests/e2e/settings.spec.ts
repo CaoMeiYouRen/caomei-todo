@@ -64,3 +64,33 @@ test('外部通道配置、测试提醒与投递记录', async ({ page, browserN
     await channel.getByRole('button', { name: '删除' }).click()
     await expect(page.locator('.notify-channel')).toHaveCount(0)
 })
+
+test('投递记录分页接口边界与设置页加载更多', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Headless WebKit 设置页长表单与网络请求不稳定；Chromium / Firefox / mobile-chromium 已覆盖')
+    const invalidPage = await page.request.get('/api/reminders/deliveries?page=0')
+    expect(invalidPage.status()).toBe(400)
+    const invalidLimit = await page.request.get('/api/reminders/deliveries?limit=51')
+    expect(invalidLimit.status()).toBe(400)
+
+    for (let index = 0; index < 21; index += 1) {
+        const response = await page.request.post('/api/reminders/test', { data: { channel: 'webpush' } })
+        expect(response.ok()).toBe(true)
+    }
+    const firstPage = await page.request.get('/api/reminders/deliveries?page=1&limit=20')
+    expect(firstPage.ok()).toBe(true)
+    const payload = await firstPage.json() as { items: Array<{ id: string, source: string }>, page: number, limit: number, total: number, hasMore: boolean }
+    expect(payload.page).toBe(1)
+    expect(payload.limit).toBe(20)
+    expect(payload.items).toHaveLength(20)
+    expect(payload.total).toBeGreaterThanOrEqual(21)
+    expect(payload.hasMore).toBe(true)
+
+    await gotoHydrated(page, '/settings')
+    await expect(page.locator('.notify-delivery').first()).toBeVisible()
+    const before = await page.locator('.notify-delivery').count()
+    expect(before).toBeLessThanOrEqual(20)
+    const loadMore = page.getByRole('button', { name: '加载更多' })
+    await expect(loadMore).toBeVisible()
+    await loadMore.click()
+    await expect.poll(() => page.locator('.notify-delivery').count(), { timeout: 10_000 }).toBeGreaterThan(before)
+})

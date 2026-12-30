@@ -32,6 +32,14 @@ export interface ReminderDeliveryDto {
     at: string
 }
 
+export interface ReminderDeliveryPageDto {
+    items: ReminderDeliveryDto[]
+    page: number
+    limit: number
+    total: number
+    hasMore: boolean
+}
+
 export interface ReminderFireDto {
     id: string
     reminderId: string

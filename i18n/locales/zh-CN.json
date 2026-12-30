@@ -497,6 +497,9 @@
     "task": "任务",
     "attempts": "尝试 {count} 次",
     "emptyDeliveries": "暂无投递记录。",
+    "loadingDeliveries": "正在加载投递记录…",
+    "loadMore": "加载更多",
+    "loadDeliveriesFailed": "加载投递记录失败",
     "mode": {
       "unsupported": "当前浏览器不支持 Web Push",
       "denied": "通知权限已拒绝",

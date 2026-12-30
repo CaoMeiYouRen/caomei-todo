@@ -497,6 +497,9 @@
     "task": "Task",
     "attempts": "{count} attempts",
     "emptyDeliveries": "No deliveries yet.",
+    "loadingDeliveries": "Loading delivery records…",
+    "loadMore": "Load more",
+    "loadDeliveriesFailed": "Failed to load delivery records",
     "mode": {
       "unsupported": "Web Push unsupported",
       "denied": "Notification permission denied",

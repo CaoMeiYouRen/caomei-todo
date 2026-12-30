@@ -193,7 +193,7 @@
             >
                 <li
                     v-for="delivery in deliveries"
-                    :key="delivery.id"
+                    :key="`${delivery.source}:${delivery.id}`"
                     class="notify-delivery"
                 >
                     <div class="notify-delivery__main">
@@ -212,9 +212,32 @@
                     </time>
                 </li>
             </ul>
-            <p v-else class="notify-hint">
+            <p
+                v-else-if="deliveriesLoading"
+                class="notify-hint"
+                role="status"
+            >
+                {{ t('notify.loadingDeliveries') }}
+            </p>
+            <p v-else-if="!deliveriesError" class="notify-hint">
                 {{ t('notify.emptyDeliveries') }}
             </p>
+            <p
+                v-if="deliveriesError"
+                class="notify-error"
+                role="alert"
+            >
+                {{ deliveriesError }}
+            </p>
+            <div v-if="deliveries.length && deliveryHasMore" class="notify-more">
+                <CaomeiButton
+                    :loading="loadingMoreDeliveries"
+                    :disabled="loadingMoreDeliveries"
+                    @click="loadMoreDeliveries"
+                >
+                    {{ t('notify.loadMore') }}
+                </CaomeiButton>
+            </div>
         </section>
     </div>
 </template>
@@ -222,7 +245,7 @@
 <script setup lang="ts">
 const { t, locale } = useI18n({ useScope: 'global' })
 import type { NotificationChannelDto, NotificationChannelKind } from '~~/shared/types/channels'
-import type { ReminderChannel, ReminderDeliveryDto } from '~~/shared/types/reminders'
+import type { ReminderChannel, ReminderDeliveryDto, ReminderDeliveryPageDto } from '~~/shared/types/reminders'
 import { channelDefinitions, getChannelDefinition, type ChannelDefinition, type ChannelField } from '~~/shared/channels/registry'
 
 const requestFetch = useRequestFetch()
@@ -264,7 +287,13 @@ const testChannel = ref<ReminderChannel>('webpush')
 const testing = ref(false)
 const testMessage = ref('')
 const testOk = ref(false)
+const DELIVERY_PAGE_SIZE = 20
 const deliveries = ref<ReminderDeliveryDto[]>([])
+const deliveryPage = ref(1)
+const deliveryHasMore = ref(false)
+const deliveriesLoading = ref(false)
+const loadingMoreDeliveries = ref(false)
+const deliveriesError = ref('')
 
 const channelKindOptions = computed(() => channelDefinitions.map((definition) => ({
     label: channelKindLabel(definition.kind),
@@ -341,12 +370,46 @@ async function loadChannels(): Promise<void> {
     }
 }
 
-async function loadDeliveries(): Promise<void> {
-    try {
-        deliveries.value = await requestFetch<ReminderDeliveryDto[]>('/api/reminders/deliveries')
-    } catch {
-        deliveries.value = []
+async function loadDeliveries(reset = true): Promise<void> {
+    deliveriesError.value = ''
+    if (reset) {
+        deliveriesLoading.value = true
+    } else {
+        loadingMoreDeliveries.value = true
     }
+    const page = reset ? 1 : deliveryPage.value + 1
+    try {
+        const result = await requestFetch<ReminderDeliveryPageDto>(
+            `/api/reminders/deliveries?page=${page}&limit=${DELIVERY_PAGE_SIZE}`,
+        )
+        if (reset) {
+            deliveries.value = result.items
+        } else {
+            const seen = new Set(deliveries.value.map((item) => `${item.source}:${item.id}`))
+            deliveries.value = [
+                ...deliveries.value,
+                ...result.items.filter((item) => !seen.has(`${item.source}:${item.id}`)),
+            ]
+        }
+        deliveryPage.value = result.page
+        deliveryHasMore.value = result.hasMore
+    } catch (cause) {
+        if (reset) {
+            deliveries.value = []
+            deliveryHasMore.value = false
+        }
+        deliveriesError.value = apiErrorMessage(cause, t('notify.loadDeliveriesFailed'))
+    } finally {
+        deliveriesLoading.value = false
+        loadingMoreDeliveries.value = false
+    }
+}
+
+async function loadMoreDeliveries(): Promise<void> {
+    if (!deliveryHasMore.value || loadingMoreDeliveries.value || deliveriesLoading.value) {
+        return
+    }
+    await loadDeliveries(false)
 }
 
 function buildChannelPayload(): { kind: NotificationChannelKind, enabled: boolean, config: Record<string, string | number | boolean> } {
@@ -534,6 +597,15 @@ onMounted(() => {
 .notify-delivery-list:focus-visible {
     outline: 2px solid var(--caomei-color-primary);
     outline-offset: 2px;
+}
+
+.notify-more {
+    display: flex;
+    justify-content: center;
+}
+
+.notify-more :deep(.caomei-button) {
+    padding: 0 16px;
 }
 
 .notify-channel {

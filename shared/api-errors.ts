@@ -58,6 +58,7 @@ const PATTERNS: MessagePattern[] = [
     exact('缺少列表或成员 ID', 'missing_member_id', 'Missing list or member ID'),
     exact('缺少列表或邀请 ID', 'missing_invite_id', 'Missing list or invite ID'),
     exact('缺少投递 ID', 'missing_delivery_id', 'Missing delivery ID'),
+    exact('投递记录分页参数无效', 'delivery_pagination_invalid', 'Invalid delivery pagination parameters'),
     exact('缺少标签 ID', 'missing_tag_id', 'Missing tag ID'),
     exact('缺少步骤 ID', 'missing_step_id', 'Missing step ID'),
     exact('缺少运行记录 ID', 'missing_run_id', 'Missing run ID'),
