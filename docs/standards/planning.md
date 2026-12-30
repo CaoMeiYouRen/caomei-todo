@@ -110,7 +110,7 @@
 ## 9. 本项目当前映射
 
 - M0–M11 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前进行中阶段为 M11 本地数据生命周期与备份恢复补强（2026-12-30 用户选择 A + B26 授权启动；K8.1 / K8.2 / K8.3 / B26 共 4 个原子条目），见 `docs/plan/drafts/2026-12-30-next-stage-planning.md` 与 `docs/plan/todo.md`；K3–K7 仍未授权。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`；2026-12-29 用户明确授权追加的两项临时待办（不占阶段编号、不重开 M10）已完成：K1.3 匿名化 / 物理清理（`54a71ca`、`6628bfa`；`docs/audits/2026-12-29-security-user-maintenance-cleanup.md`）与 gotoHydrated 迁移（`6f97874`、`555a2fb`、`d99fab1`；`docs/standards/e2e-known-skips.md` §5）。
+- 当前进行中阶段为 M11 本地数据生命周期与备份恢复补强（2026-12-30 用户选择 A + B26 授权启动；K8.1 / K8.2 / K8.3 / B26 共 4 个原子条目已全部完成并经 Review Gate Pass，待验收归档），见 `docs/plan/drafts/2026-12-30-next-stage-planning.md` 与 `docs/plan/todo.md`；K3–K7 仍未授权。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`；2026-12-29 用户明确授权追加的两项临时待办（不占阶段编号、不重开 M10）已完成：K1.3 匿名化 / 物理清理（`54a71ca`、`6628bfa`；`docs/audits/2026-12-29-security-user-maintenance-cleanup.md`）与 gotoHydrated 迁移（`6f97874`、`555a2fb`、`d99fab1`；`docs/standards/e2e-known-skips.md` §5）。
 - M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10），见 `docs/audits/2026-12-25-m9-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m9.md`。
 - 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；`docs/plan/drafts/2026-12-25-next-stage-planning.md`（M10 已验收归档）；当前阶段依据 `docs/plan/drafts/2026-12-30-next-stage-planning.md`（M11 进行中；K3–K7 仍为未授权候选，不自动启动）。
 - 未授权候选：`docs/plan/backlog.md`。

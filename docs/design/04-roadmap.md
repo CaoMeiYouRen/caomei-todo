@@ -488,7 +488,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 15. M11 本地数据生命周期与备份恢复补强
 
-> 状态：进行中（0 / 4，2026-12-30 授权启动；用户选择 A + B26：K8.1 + K8.2 + K8.3 / B26；K3–K7 未授权）。当前正文见 [当前阶段待办](../plan/todo.md)，规划依据见 [2026-12-30 下一阶段规划草案](../plan/drafts/2026-12-30-next-stage-planning.md)，M10 归档见 [M10 归档](../plan/archive/todo-archive-phases-m10.md)。
+> 状态：进行中（4 / 4，2026-12-30 授权启动并完成全部原子条目，待验收归档；用户选择 A + B26：K8.1 + K8.2 + K8.3 / B26；K3–K7 未授权）。当前正文见 [当前阶段待办](../plan/todo.md)，规划依据见 [2026-12-30 下一阶段规划草案](../plan/drafts/2026-12-30-next-stage-planning.md)，M10 归档见 [M10 归档](../plan/archive/todo-archive-phases-m10.md)。
 **目标**：在无外部环境下补齐本地数据保留与备份恢复缺口（独立头像 / 产出物目录、备份权限、清理告警、`change_log` 90 天保留清理），并补齐提醒投递记录双来源分页。
 
 **范围**：K8.1 备份 / 恢复与清理边界补完（M11.1.1 独立 `AVATARS_DIR` / `ARTIFACTS_DIR` 与旧 manifest 兼容、备份 0600/0700 权限与 `chmod` 失败不静默、`files.skipped` 告警）；K8.2 `change_log` 90 天按时间保留清理（M11.2.1）；K8.3 / B26 提醒投递记录双来源分页（M11.3.1 服务端 API、M11.3.2 设置页 UI）。
