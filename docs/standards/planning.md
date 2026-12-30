@@ -7,7 +7,7 @@
 
 | 载体 | 文件 | 职责 |
 | --- | --- | --- |
-| 路线图 | [docs/design/04-roadmap.md](../design/04-roadmap.md) | M0–M10 的范围、依赖、验收与停止点；长期方向的唯一事实源 |
+| 路线图 | [docs/design/04-roadmap.md](../design/04-roadmap.md) | M0–M11 的范围、依赖、验收与停止点；长期方向的唯一事实源 |
 | 阶段索引 | [docs/plan/roadmap.md](../plan/roadmap.md) | 只做阶段状态索引与链接，不复制范围 / 验收正文 |
 | 待办 | [docs/plan/todo.md](../plan/todo.md) | 当前已授权阶段的进度表与原子条目 |
 | Backlog | [docs/plan/backlog.md](../plan/backlog.md) | 已评估但未授权的候选、长期主线与冻结项 |
@@ -35,7 +35,7 @@
    - 已确认的安全漏洞 / 依赖 CVE；
    - 破坏构建、发布或下游兼容的 blocker；
    - 直接影响可用性的生产故障 / 已确认回归。
-6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M10 里程碑为准（M10 已于 2026-12-26 验收归档，当前无进行中阶段；K3–K7 与环境类候选未授权；下阶段需另行授权登记）；未登记的功能默认不做。
+6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M11 里程碑为准（M11 进行中；M10 已于 2026-12-26 验收归档；K3–K7 与环境类候选未授权；后续阶段需另行授权登记）；未登记的功能默认不做。
 7. **合规核验**：`code-reviewer` 在 Review Gate 检查准入与载体同步；违规即 Reject。
 
 ## 4. Backlog 双轴优先级
@@ -114,5 +114,5 @@
 - M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10），见 `docs/audits/2026-12-25-m9-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m9.md`。
 - 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；`docs/plan/drafts/2026-12-25-next-stage-planning.md`（M10 已验收归档）；当前阶段依据 `docs/plan/drafts/2026-12-30-next-stage-planning.md`（M11 进行中；K3–K7 仍为未授权候选，不自动启动）。
 - 未授权候选：`docs/plan/backlog.md`。
-- 已归档阶段：`docs/plan/todo-archive.md`；M0–M10 正文见 `docs/plan/archive/`。
+- 已归档阶段：`docs/plan/todo-archive.md`；M0–M10 正文见 `docs/plan/archive/`（M11 进行中，正文见 `docs/plan/todo.md`）。
 - 阶段索引：`docs/plan/roadmap.md`。
