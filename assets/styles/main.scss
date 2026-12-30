@@ -1,5 +1,21 @@
 :root {
+    --app-sidebar-item-min-height: 44px;
+    --app-sidebar-item-padding-block: 6px;
+    --app-sidebar-item-padding-inline: 12px;
+    --app-sidebar-item-gap: 10px;
+    --app-sidebar-item-font-size: 15px;
+    --app-sidebar-icon-size: 20px;
+
     color-scheme: light;
+}
+
+@media (width >= 1024px) {
+    :root {
+        --app-sidebar-item-min-height: 36px;
+        --app-sidebar-item-padding-block: 4px;
+        --app-sidebar-item-padding-inline: 10px;
+        --app-sidebar-item-font-size: 14px;
+    }
 }
 
 :root.dark {

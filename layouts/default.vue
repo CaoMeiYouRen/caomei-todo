@@ -38,18 +38,24 @@
                 <NuxtLink
                     to="/profile"
                     class="sidebar-link"
-                    :class="{'sidebar-link--active': route.path.startsWith('/profile')}"
+                    :class="{'sidebar-link--active': isMainNavActive('/profile', route.path)}"
+                    :aria-current="isMainNavActive('/profile', route.path) ? 'page' : undefined"
                 >
-                    <span aria-hidden="true">👤</span>
-                    <span>{{ t('nav.profile') }}</span>
+                    <span class="sidebar-link__icon" aria-hidden="true">
+                        <SidebarIcon name="user" />
+                    </span>
+                    <span class="sidebar-link__label">{{ t('nav.profile') }}</span>
                 </NuxtLink>
                 <NuxtLink
                     to="/settings"
                     class="sidebar-link"
-                    :class="{'sidebar-link--active': route.path.startsWith('/settings')}"
+                    :class="{'sidebar-link--active': isMainNavActive('/settings', route.path)}"
+                    :aria-current="isMainNavActive('/settings', route.path) ? 'page' : undefined"
                 >
-                    <span aria-hidden="true">⚙</span>
-                    <span>{{ t('nav.settings') }}</span>
+                    <span class="sidebar-link__icon" aria-hidden="true">
+                        <SidebarIcon name="settings" />
+                    </span>
+                    <span class="sidebar-link__label">{{ t('nav.settings') }}</span>
                 </NuxtLink>
             </div>
         </aside>
@@ -77,7 +83,7 @@
                             <path
                                 d="M4 7h16M4 12h16M4 17h16"
                                 fill="none"
-                                stroke="currentColor"
+                                stroke="currentcolor"
                                 stroke-width="2"
                                 stroke-linecap="round"
                             />
@@ -190,20 +196,26 @@
                 <NuxtLink
                     to="/profile"
                     class="sidebar-link"
-                    :class="{'sidebar-link--active': route.path.startsWith('/profile')}"
+                    :class="{'sidebar-link--active': isMainNavActive('/profile', route.path)}"
+                    :aria-current="isMainNavActive('/profile', route.path) ? 'page' : undefined"
                     @click="drawerOpen = false"
                 >
-                    <span aria-hidden="true">👤</span>
-                    <span>{{ t('nav.profile') }}</span>
+                    <span class="sidebar-link__icon" aria-hidden="true">
+                        <SidebarIcon name="user" />
+                    </span>
+                    <span class="sidebar-link__label">{{ t('nav.profile') }}</span>
                 </NuxtLink>
                 <NuxtLink
                     to="/settings"
                     class="sidebar-link"
-                    :class="{'sidebar-link--active': route.path.startsWith('/settings')}"
+                    :class="{'sidebar-link--active': isMainNavActive('/settings', route.path)}"
+                    :aria-current="isMainNavActive('/settings', route.path) ? 'page' : undefined"
                     @click="drawerOpen = false"
                 >
-                    <span aria-hidden="true">⚙</span>
-                    <span>{{ t('nav.settings') }}</span>
+                    <span class="sidebar-link__icon" aria-hidden="true">
+                        <SidebarIcon name="settings" />
+                    </span>
+                    <span class="sidebar-link__label">{{ t('nav.settings') }}</span>
                 </NuxtLink>
             </div>
         </CaomeiDrawer>
@@ -296,6 +308,7 @@
 <script setup lang="ts">
 import { recoverableListIds as collectRecoverableListIds } from '~/lib/offline-rejection'
 import type { OfflineConflict, OutboxEntry } from '~/lib/offline-db'
+import { isMainNavActive } from '~~/shared/utils/navigation'
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
@@ -667,13 +680,15 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
 
 .sidebar-link {
     display: flex;
-    min-height: 44px;
+    min-width: 0;
+    min-height: var(--app-sidebar-item-min-height);
     align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
+    gap: var(--app-sidebar-item-gap);
+    padding: var(--app-sidebar-item-padding-block) var(--app-sidebar-item-padding-inline);
     border-radius: var(--caomei-radius-md);
     color: var(--caomei-color-text-muted);
-    font-size: 15px;
+    font-size: var(--app-sidebar-item-font-size);
+    line-height: 1.4;
     text-decoration: none;
 }
 
@@ -692,13 +707,25 @@ async function onTabChange(value: string | number | undefined): Promise<void> {
     font-weight: 600;
 }
 
-@media (width >= 1024px) {
-    .sidebar-link {
-        min-height: 40px;
-        padding: 4px 10px;
-        font-size: 14px;
-    }
+.sidebar-link__icon {
+    display: inline-flex;
+    width: var(--app-sidebar-icon-size);
+    height: var(--app-sidebar-icon-size);
+    flex: 0 0 var(--app-sidebar-icon-size);
+    align-items: center;
+    justify-content: center;
+    color: currentcolor;
+}
 
+.sidebar-link__label {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (width >= 1024px) {
     .sidebar-footer {
         gap: 4px;
     }

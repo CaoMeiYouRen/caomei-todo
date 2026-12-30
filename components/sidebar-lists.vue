@@ -25,7 +25,9 @@
                         class="sidebar-lists__chevron"
                         :class="{'sidebar-lists__chevron--collapsed': isCollapsed(group.id)}"
                         aria-hidden="true"
-                    >▾</span>
+                    >
+                        <SidebarIcon name="chevron-down" />
+                    </span>
                     <span class="sidebar-lists__group-name">{{ group.name }}</span>
                     <span v-if="group.incompleteTasks > 0" class="sidebar-lists__count">
                         {{ group.incompleteTasks }}
@@ -42,7 +44,9 @@
                         :title="list.name"
                         @click="emit('navigate')"
                     >
-                        <span class="sidebar-list-link__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
+                        <span class="sidebar-list-link__icon" aria-hidden="true">
+                            <SidebarIcon name="list" />
+                        </span>
                         <span class="sidebar-list-link__name">{{ list.name }}</span>
                         <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">{{ t('nav.shared') }}</span>
                         <span v-if="list.incompleteTasks > 0" class="sidebar-list-link__count">
@@ -62,7 +66,9 @@
                 :title="list.name"
                 @click="emit('navigate')"
             >
-                <span class="sidebar-list-link__icon" aria-hidden="true">{{ list.icon || '📋' }}</span>
+                <span class="sidebar-list-link__icon" aria-hidden="true">
+                    <SidebarIcon name="list" />
+                </span>
                 <span class="sidebar-list-link__name">{{ list.name }}</span>
                 <span v-if="list.role && list.role !== 'owner'" class="sidebar-list-link__shared">{{ t('nav.shared') }}</span>
                 <span v-if="list.incompleteTasks > 0" class="sidebar-list-link__count">
@@ -80,21 +86,10 @@
             class="sidebar-lists__create"
             @click="dialogOpen = true"
         >
-            <svg
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                aria-hidden="true"
-            >
-                <path
-                    d="M12 5v14M5 12h14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                />
-            </svg>
-            <span>{{ t('nav.newList') }}</span>
+            <span class="sidebar-lists__create-icon" aria-hidden="true">
+                <SidebarIcon name="plus" />
+            </span>
+            <span class="sidebar-lists__create-label">{{ t('nav.newList') }}</span>
         </button>
 
         <ListFormDialog
@@ -106,6 +101,8 @@
 </template>
 
 <script setup lang="ts">
+import { isListNavActive } from '~~/shared/utils/navigation'
+
 const emit = defineEmits<{
     navigate: []
 }>()
@@ -140,7 +137,7 @@ function toggleGroup(id: string): void {
 }
 
 function isActive(id: string): boolean {
-    return route.params.id === id
+    return isListNavActive(route.path, id)
 }
 </script>
 
@@ -187,10 +184,10 @@ function isActive(id: string): boolean {
 .sidebar-lists__group {
     display: flex;
     min-width: 0;
-    min-height: 40px;
+    min-height: var(--app-sidebar-item-min-height);
     align-items: center;
-    gap: 6px;
-    padding: 4px 8px 4px 6px;
+    gap: var(--app-sidebar-item-gap);
+    padding: var(--app-sidebar-item-padding-block) var(--app-sidebar-item-padding-inline);
     border: 0;
     border-radius: var(--caomei-radius-md);
     background: transparent;
@@ -199,6 +196,7 @@ function isActive(id: string): boolean {
     font: inherit;
     font-size: 13px;
     font-weight: 600;
+    line-height: 1.4;
     text-align: left;
 }
 
@@ -217,9 +215,13 @@ function isActive(id: string): boolean {
 }
 
 .sidebar-lists__chevron {
-    width: 18px;
-    flex: 0 0 18px;
-    text-align: center;
+    display: inline-flex;
+    width: var(--app-sidebar-icon-size);
+    height: var(--app-sidebar-icon-size);
+    flex: 0 0 var(--app-sidebar-icon-size);
+    align-items: center;
+    justify-content: center;
+    color: currentcolor;
     transition: transform var(--caomei-motion-duration-base) var(--caomei-motion-ease-standard);
 }
 
@@ -236,44 +238,38 @@ function isActive(id: string): boolean {
 }
 
 .sidebar-lists__count,
-.sidebar-list-link__shared {
-    flex: 0 0 auto;
-    padding: 0 5px;
-    border-radius: 999px;
-    background: var(--caomei-color-bg);
-    color: var(--caomei-color-text-muted);
-    font-size: 11px;
-    line-height: 18px;
-}
-
 .sidebar-list-link__count {
+    display: inline-flex;
     min-width: 20px;
+    height: 20px;
     flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
     padding: 0 6px;
     border-radius: 999px;
     background: var(--caomei-color-bg);
     color: var(--caomei-color-text-muted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    line-height: 20px;
-    text-align: center;
+    line-height: 1;
 }
 
 .sidebar-list-link {
     display: flex;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--app-sidebar-item-min-height);
     align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
+    gap: var(--app-sidebar-item-gap);
+    padding: var(--app-sidebar-item-padding-block) var(--app-sidebar-item-padding-inline);
     border-radius: var(--caomei-radius-md);
     color: var(--caomei-color-text-muted);
-    font-size: 15px;
+    font-size: var(--app-sidebar-item-font-size);
+    line-height: 1.4;
     text-decoration: none;
 }
 
 .sidebar-list-link--grouped {
-    padding-left: 24px;
+    padding-left: calc(var(--app-sidebar-item-padding-inline) + var(--app-sidebar-icon-size));
 }
 
 .sidebar-list-link:hover,
@@ -299,9 +295,13 @@ function isActive(id: string): boolean {
 }
 
 .sidebar-list-link__icon {
-    width: 20px;
-    flex: 0 0 20px;
-    text-align: center;
+    display: inline-flex;
+    width: var(--app-sidebar-icon-size);
+    height: var(--app-sidebar-icon-size);
+    flex: 0 0 var(--app-sidebar-icon-size);
+    align-items: center;
+    justify-content: center;
+    color: currentcolor;
 }
 
 .sidebar-list-link__name {
@@ -313,8 +313,16 @@ function isActive(id: string): boolean {
 }
 
 .sidebar-list-link__shared {
+    display: inline-flex;
+    min-height: 18px;
+    flex: 0 0 auto;
+    align-items: center;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--caomei-color-bg);
+    color: var(--caomei-color-text-muted);
     font-size: 10px;
-    line-height: 16px;
+    line-height: 1;
 }
 
 .sidebar-lists__empty {
@@ -327,19 +335,20 @@ function isActive(id: string): boolean {
 .sidebar-lists__create {
     display: flex;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--app-sidebar-item-min-height);
     align-items: center;
-    gap: 8px;
+    gap: var(--app-sidebar-item-gap);
     margin-top: 2px;
-    padding: 4px 10px;
+    padding: var(--app-sidebar-item-padding-block) var(--app-sidebar-item-padding-inline);
     border: 0;
     border-radius: var(--caomei-radius-md);
     background: transparent;
     color: var(--caomei-color-text-muted);
     cursor: pointer;
     font: inherit;
-    font-size: 14px;
+    font-size: var(--app-sidebar-item-font-size);
     font-weight: 500;
+    line-height: 1.4;
     text-align: left;
 }
 
@@ -353,51 +362,14 @@ function isActive(id: string): boolean {
     outline-offset: -2px;
 }
 
-.sidebar-lists__create svg {
-    width: 20px;
-    height: 20px;
-    flex: 0 0 20px;
+.sidebar-lists__create-icon {
+    display: inline-flex;
+    width: var(--app-sidebar-icon-size);
+    height: var(--app-sidebar-icon-size);
+    flex: 0 0 var(--app-sidebar-icon-size);
+    align-items: center;
+    justify-content: center;
+    color: currentcolor;
 }
 
-@media (width >= 1024px) {
-    .sidebar-lists__group {
-        min-height: 34px;
-        font-size: 12px;
-    }
-
-    .sidebar-list-link {
-        min-height: 36px;
-        gap: 8px;
-        padding: 4px 10px;
-        font-size: 14px;
-    }
-
-    .sidebar-list-link--grouped {
-        padding-left: 22px;
-    }
-
-    .sidebar-list-link__icon {
-        width: 18px;
-        flex-basis: 18px;
-    }
-
-    .sidebar-list-link__count {
-        min-width: 18px;
-        padding: 0 5px;
-        font-size: 11px;
-        line-height: 18px;
-    }
-
-    .sidebar-lists__create {
-        min-height: 36px;
-        padding: 4px 10px;
-        font-size: 13px;
-    }
-
-    .sidebar-lists__create svg {
-        width: 18px;
-        height: 18px;
-        flex-basis: 18px;
-    }
-}
 </style>

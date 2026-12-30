@@ -15,7 +15,9 @@
                 :title="t(item.labelKey)"
                 @click="emit('navigate')"
             >
-                <span class="main-nav__icon" aria-hidden="true">{{ item.icon }}</span>
+                <span class="main-nav__icon" aria-hidden="true">
+                    <SidebarIcon :name="item.icon" />
+                </span>
                 <span class="main-nav__label">{{ t(item.labelKey) }}</span>
                 <span v-if="item.count > 0" class="main-nav__count">{{ item.count }}</span>
             </NuxtLink>
@@ -43,7 +45,9 @@
                 :title="t(item.labelKey)"
                 @click="emit('navigate')"
             >
-                <span class="main-nav__icon" aria-hidden="true">{{ item.icon }}</span>
+                <span class="main-nav__icon" aria-hidden="true">
+                    <SidebarIcon :name="item.icon" />
+                </span>
                 <span class="main-nav__label">{{ t(item.labelKey) }}</span>
             </NuxtLink>
         </template>
@@ -51,6 +55,9 @@
 </template>
 
 <script setup lang="ts">
+import type { SidebarIconName } from '~~/shared/types/sidebar'
+import { isMainNavActive } from '~~/shared/utils/navigation'
+
 const props = withDefaults(defineProps<{
     section?: 'all' | 'primary' | 'secondary'
 }>(), {
@@ -68,43 +75,32 @@ const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
 const { counts } = useSmartListCounts()
 
-const smartItems = computed(() => [
-    { to: '/', labelKey: 'nav.myDay', icon: '☀', count: counts.value.myDay },
-    { to: '/smart/important', labelKey: 'nav.important', icon: '★', count: counts.value.important },
-    { to: '/smart/planned', labelKey: 'nav.planned', icon: '◷', count: counts.value.planned },
-    { to: '/smart/assigned', labelKey: 'nav.assigned', icon: '👤', count: counts.value.assigned },
-    { to: '/smart/all', labelKey: 'nav.all', icon: '≡', count: counts.value.all },
-    { to: '/smart/completed', labelKey: 'nav.completed', icon: '✓', count: counts.value.completed },
+interface MainNavItem {
+    to: string
+    labelKey: string
+    icon: SidebarIconName
+    count: number
+}
+
+const smartItems = computed<MainNavItem[]>(() => [
+    { to: '/', labelKey: 'nav.myDay', icon: 'sun', count: counts.value.myDay },
+    { to: '/smart/important', labelKey: 'nav.important', icon: 'star', count: counts.value.important },
+    { to: '/smart/planned', labelKey: 'nav.planned', icon: 'calendar', count: counts.value.planned },
+    { to: '/smart/assigned', labelKey: 'nav.assigned', icon: 'user-check', count: counts.value.assigned },
+    { to: '/smart/all', labelKey: 'nav.all', icon: 'list-checks', count: counts.value.all },
+    { to: '/smart/completed', labelKey: 'nav.completed', icon: 'circle-check', count: counts.value.completed },
 ])
 
-const utilityItems = [
-    { to: '/calendar', labelKey: 'nav.calendar', icon: '▦', count: 0 },
-    { to: '/ai/review', labelKey: 'nav.aiReview', icon: '🤖', count: 0 },
-    { to: '/lists', labelKey: 'nav.lists', icon: '▤', count: 0 },
-    { to: '/search', labelKey: 'nav.search', icon: '⌕', count: 0 },
-    { to: '/trash', labelKey: 'nav.trash', icon: '♻', count: 0 },
+const utilityItems: MainNavItem[] = [
+    { to: '/calendar', labelKey: 'nav.calendar', icon: 'calendar', count: 0 },
+    { to: '/ai/review', labelKey: 'nav.aiReview', icon: 'sparkles', count: 0 },
+    { to: '/lists', labelKey: 'nav.lists', icon: 'list', count: 0 },
+    { to: '/search', labelKey: 'nav.search', icon: 'search', count: 0 },
+    { to: '/trash', labelKey: 'nav.trash', icon: 'trash', count: 0 },
 ]
 
 function isActive(path: string): boolean {
-    if (path === '/') {
-        return route.path === '/'
-    }
-    if (path === '/lists') {
-        return route.path.startsWith('/lists')
-    }
-    if (path === '/search') {
-        return route.path.startsWith('/search')
-    }
-    if (path === '/trash') {
-        return route.path.startsWith('/trash')
-    }
-    if (path === '/calendar') {
-        return route.path.startsWith('/calendar')
-    }
-    if (path === '/ai/review') {
-        return route.path.startsWith('/ai/review')
-    }
-    return route.path === path
+    return isMainNavActive(path, route.path)
 }
 </script>
 
@@ -128,13 +124,14 @@ function isActive(path: string): boolean {
 .main-nav__link {
     display: flex;
     min-width: 0;
-    min-height: 44px;
+    min-height: var(--app-sidebar-item-min-height);
     align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
+    gap: var(--app-sidebar-item-gap);
+    padding: var(--app-sidebar-item-padding-block) var(--app-sidebar-item-padding-inline);
     border-radius: var(--caomei-radius-md);
     color: var(--caomei-color-text-muted);
-    font-size: 15px;
+    font-size: var(--app-sidebar-item-font-size);
+    line-height: 1.4;
     text-decoration: none;
 }
 
@@ -154,10 +151,13 @@ function isActive(path: string): boolean {
 }
 
 .main-nav__icon {
-    width: 20px;
-    flex: 0 0 20px;
-    color: var(--caomei-color-text-muted);
-    text-align: center;
+    display: inline-flex;
+    width: var(--app-sidebar-icon-size);
+    height: var(--app-sidebar-icon-size);
+    flex: 0 0 var(--app-sidebar-icon-size);
+    align-items: center;
+    justify-content: center;
+    color: currentcolor;
 }
 
 .main-nav__label {
@@ -169,16 +169,19 @@ function isActive(path: string): boolean {
 }
 
 .main-nav__count {
+    display: inline-flex;
     min-width: 20px;
+    height: 20px;
     flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
     padding: 0 6px;
     border-radius: 999px;
     background: var(--caomei-color-bg);
     color: var(--caomei-color-text-muted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    line-height: 20px;
-    text-align: center;
+    line-height: 1;
 }
 
 .main-nav__link:hover .main-nav__count,
@@ -193,27 +196,8 @@ function isActive(path: string): boolean {
 }
 
 @media (width >= 1024px) {
-    .main-nav__link {
-        min-height: 36px;
-        gap: 8px;
-        padding: 4px 10px;
-        font-size: 14px;
-    }
-
-    .main-nav__icon {
-        width: 18px;
-        flex-basis: 18px;
-    }
-
-    .main-nav__count {
-        min-width: 18px;
-        padding: 0 5px;
-        font-size: 11px;
-        line-height: 18px;
-    }
-
     .main-nav__section-label {
-        padding: 2px 10px;
+        padding: 2px var(--app-sidebar-item-padding-inline);
     }
 }
 </style>
