@@ -44,6 +44,15 @@
                     <span class="list-toolbar__hint">
                         {{ dragHint }}
                     </span>
+                    <span v-if="!isViewer" class="task-create-entry">
+                        <CaomeiButton
+                            size="sm"
+                            variant="primary"
+                            @click="openCreateTask"
+                        >
+                            {{ t('tasks.newTask') }}
+                        </CaomeiButton>
+                    </span>
                     <CaomeiButton
                         size="sm"
                         variant="ghost"
@@ -777,6 +786,17 @@ function closeDetail(): void {
 .list-toolbar__hint {
     color: var(--caomei-color-text-muted);
     font-size: 12px;
+}
+
+.task-create-entry {
+    display: none;
+    margin-left: auto;
+}
+
+@media (width >= 768px) {
+    .task-create-entry {
+        display: inline-flex;
+    }
 }
 
 .task-list-pane__error {

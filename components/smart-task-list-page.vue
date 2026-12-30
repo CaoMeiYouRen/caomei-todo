@@ -16,6 +16,16 @@
                 {{ error || actionError }}
             </p>
 
+            <div v-if="showComposer && defaultListId" class="smart-pane__create">
+                <CaomeiButton
+                    size="sm"
+                    variant="primary"
+                    @click="openCreateTask"
+                >
+                    {{ t('tasks.newTask') }}
+                </CaomeiButton>
+            </div>
+
             <AddTaskRow
                 v-if="showComposer && defaultListId"
                 ref="addRow"
@@ -531,6 +541,18 @@ async function onDetailDeleted(): Promise<void> {
     display: flex;
     flex-direction: column;
     padding: 8px 0;
+}
+
+.smart-pane__create {
+    display: none;
+    justify-content: flex-end;
+    padding: 0 12px;
+}
+
+@media (width >= 768px) {
+    .smart-pane__create {
+        display: flex;
+    }
 }
 
 .smart-pane__state,
