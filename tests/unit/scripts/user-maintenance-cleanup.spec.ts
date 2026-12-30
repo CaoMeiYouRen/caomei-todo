@@ -531,6 +531,38 @@ describe('维护者 CLI 匿名化与物理清理', () => {
         expect(missingSchema).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
     }, 20_000)
 
+    it('文件路径被跳过时给出告警并返回退出码 2', async () => {
+        const db = seedDatabase(databasePath)
+        db.prepare('UPDATE attachments SET storage_key = ? WHERE id = ?').run('../escape.bin', 'att1')
+        db.close()
+        const backup = join(root, 'skipped-backup.sqlite')
+        const result = await runCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', backup, '--json'],
+        )
+        expect(result.code).toBe(USER_MAINTENANCE_EXIT_CODES.dataSource)
+        expect(result.errors.join('\n')).toContain('跳过')
+        expect(readJsonLog(result.logs).cleanup).toMatchObject({ files: { skipped: 1 } })
+        expect(existsSync(backup)).toBe(true)
+    }, 20_000)
+
+    it('清理前备份包含独立产出物目录', async () => {
+        seedDatabase(databasePath).close()
+        const artifactsDir = join(root, 'artifacts')
+        mkdirSync(artifactsDir, { recursive: true })
+        writeFileSync(join(artifactsDir, 'report.txt'), 'artifact')
+        const backup = join(root, 'artifacts-backup.sqlite')
+        const result = await runCli(
+            ['delete', '--user', OWNER_ID, '--purge', '--apply', '--confirm', OWNER_ID, '--backup', backup, '--json'],
+            { artifactsDir },
+        )
+        expect(result.code).toBe(USER_MAINTENANCE_EXIT_CODES.ok)
+        expect(existsSync(`${backup}.artifacts`)).toBe(true)
+        expect(existsSync(join(`${backup}.artifacts`, 'report.txt'))).toBe(true)
+        const manifest = JSON.parse(readFileSync(`${backup}.manifest.json`, 'utf8')) as { artifacts: number, artifactsDir: string }
+        expect(manifest.artifacts).toBe(1)
+        expect(manifest.artifactsDir).toBe(`${backup}.artifacts`)
+    }, 20_000)
+
     it('文件清理失败返回退出码 2 并保留备份', async () => {
         seedDatabase(databasePath).close()
         const avatarPath = join(dirs.avatarsDir, OWNER_ID)

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -138,6 +138,120 @@ describe('本机恢复 CLI', () => {
         db.close()
         writeFileSync(`${broken}.manifest.json`, JSON.stringify({ dbRows: { lists: 0, tasks: 0, steps: 0, attachments: 0 } }))
         expect(() => restoreDatabase({ backup: broken, to: join(root, 'missing-target') })).toThrow(/缺少表/)
+    })
+
+    it('独立头像与产出物目录随备份恢复，并保持旧 manifest 兼容', async () => {
+        const { attachments, backgrounds } = await seedAndBackup()
+        const avatars = join(root, 'avatars')
+        const artifacts = join(root, 'artifacts')
+        await mkdir(join(artifacts, 'nested'), { recursive: true })
+        await mkdir(avatars, { recursive: true })
+        await writeFile(join(avatars, '7f0b6b5c-5c8c-4a1a-9d3f-2a5f6b7c8d9e'), 'avatar')
+        await writeFile(join(artifacts, 'nested', 'report.txt'), 'artifact')
+
+        const backup = join(root, 'full-backup.sqlite')
+        backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target: backup,
+            attachmentsDir: attachments,
+            backgroundsDir: backgrounds,
+            avatarsDir: avatars,
+            artifactsDir: artifacts,
+        })
+        const manifest = JSON.parse(readFileSync(`${backup}.manifest.json`, 'utf8'))
+        expect(manifest.avatars).toBe(1)
+        expect(manifest.artifacts).toBe(1)
+        expect(existsSync(manifest.avatarsDir)).toBe(true)
+        expect(existsSync(manifest.artifactsDir)).toBe(true)
+        expect(statSync(backup).mode & 0o777).toBe(0o600)
+        expect(statSync(`${backup}.manifest.json`).mode & 0o777).toBe(0o600)
+        expect(statSync(manifest.avatarsDir).mode & 0o777).toBe(0o700)
+        expect(statSync(manifest.artifactsDir).mode & 0o777).toBe(0o700)
+
+        const to = join(root, 'restored-full')
+        const result = restoreDatabase({ backup, to })
+        expect(result.avatars).toBe(join(to, 'avatars'))
+        expect(result.artifacts).toBe(join(to, 'artifacts'))
+        const joined = (...parts: string[]): string => join(to, ...parts)
+        expect(await readFile(join(to, 'avatars', '7f0b6b5c-5c8c-4a1a-9d3f-2a5f6b7c8d9e'), 'utf8')).toBe('avatar')
+        expect(await readFile(join(to, 'artifacts', 'nested', 'report.txt'), 'utf8')).toBe('artifact')
+        const restoredManifest = JSON.parse(await readFile(join(to, 'restore.manifest.json'), 'utf8'))
+        expect(restoredManifest.avatars).toBe(1)
+        expect(restoredManifest.artifacts).toBe(1)
+
+        // 旧格式 manifest 缺少头像 / 产出物字段时仍可恢复。
+        const legacy = join(root, 'legacy-backup.sqlite')
+        backupDatabase({ root, source: join(root, 'app.sqlite'), target: legacy, attachmentsDir: attachments, backgroundsDir: backgrounds })
+        const legacyManifest = JSON.parse(readFileSync(`${legacy}.manifest.json`, 'utf8'))
+        delete legacyManifest.avatarsDir
+        delete legacyManifest.avatars
+        delete legacyManifest.avatarsDirExists
+        delete legacyManifest.artifactsDir
+        delete legacyManifest.artifacts
+        delete legacyManifest.artifactsDirExists
+        writeFileSync(`${legacy}.manifest.json`, JSON.stringify(legacyManifest))
+        const legacyResult = restoreDatabase({ backup: legacy, to: join(root, 'restored-legacy') })
+        expect(legacyResult.avatars).toBeNull()
+        expect(legacyResult.artifacts).toBeNull()
+        expect(existsSync(legacyResult.database)).toBe(true)
+
+        // 目标已有 avatars/artifacts 时默认拒绝；--force 将旧目录移入 .bak-* 后换入。
+        expect(() => restoreDatabase({ backup, to })).toThrow(/目标已存在/)
+        const forced = restoreDatabase({ backup, to, force: true })
+        expect(existsSync(joined('avatars', '7f0b6b5c-5c8c-4a1a-9d3f-2a5f6b7c8d9e'))).toBe(true)
+        const backups = (await readdir(to)).filter((name) => name.includes('.bak-'))
+        expect(backups.some((name) => name.startsWith('avatars.bak-'))).toBe(true)
+        expect(backups.some((name) => name.startsWith('artifacts.bak-'))).toBe(true)
+        expect(forced.avatars).toBe(join(to, 'avatars'))
+    })
+
+    it('默认头像位于附件目录时不重复生成 sidecar，空字符串目录选项回退默认', async () => {
+        const attachments = join(root, 'attachments')
+        await mkdir(join(attachments, 'avatars'), { recursive: true })
+        await writeFile(join(attachments, 'avatars', 'user-avatar'), 'avatar')
+        const target = join(root, 'default-avatars.sqlite')
+        const result = backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target,
+            attachmentsDir: attachments,
+            backgroundsDir: '',
+            avatarsDir: '',
+            artifactsDir: '',
+        })
+        expect(result.attachments).toBe(1)
+        expect(result.avatars).toBe(1)
+        expect(result.avatarsDir).toBeNull()
+        expect(existsSync(`${target}.avatars`)).toBe(false)
+        expect(result.backgroundsDir).toBeNull()
+        expect(result.artifactsDir).toBeNull()
+        const manifest = JSON.parse(readFileSync(`${target}.manifest.json`, 'utf8'))
+        expect(manifest.avatars).toBe(1)
+        expect(manifest.avatarsDir).toBeNull()
+    })
+
+    it('头像 / 产出物文件数与清单不一致时拒绝恢复', async () => {
+        const { attachments, backgrounds } = await seedAndBackup()
+        const avatars = join(root, 'avatars-mismatch')
+        await mkdir(avatars, { recursive: true })
+        await writeFile(join(avatars, 'user-a'), 'avatar')
+        const backup = join(root, 'mismatch.sqlite')
+        backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target: backup,
+            attachmentsDir: attachments,
+            backgroundsDir: backgrounds,
+            avatarsDir: avatars,
+            artifactsDir: join(root, 'no-artifacts'),
+        })
+        const manifest = JSON.parse(readFileSync(`${backup}.manifest.json`, 'utf8'))
+        manifest.avatars = 2
+        writeFileSync(`${backup}.manifest.json`, JSON.stringify(manifest))
+        const to = join(root, 'mismatch-target')
+        expect(() => restoreDatabase({ backup, to })).toThrow(/头像文件数与清单不一致/)
+        expect(existsSync(to)).toBe(false)
     })
 })
 

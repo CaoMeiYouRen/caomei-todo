@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -47,6 +47,7 @@ export interface UserMaintenanceCliOptions {
     attachmentsDir?: string
     backgroundsDir?: string
     avatarsDir?: string
+    artifactsDir?: string
 }
 
 const PROJECT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -276,22 +277,6 @@ function outputCleanup(result: UserAnonymizationResult | UserPurgeResult, json: 
     }
 }
 
-function tightenBackupPermissions(backupPath: string): void {
-    const targets: Array<[string, number]> = [
-        [backupPath, 0o600], [`${backupPath}.manifest.json`, 0o600], [`${backupPath}.attachments`, 0o700], [`${backupPath}.backgrounds`, 0o700],
-    ]
-    for (const [path, mode] of targets) {
-        if (!existsSync(path)) {
-            continue
-        }
-        try {
-            chmodSync(path, mode)
-        } catch {
-            // 权限收紧失败不阻断已完成的备份 / 清理；输出会继续由人工核对备份集。
-        }
-    }
-}
-
 function validateCleanupBackupTarget(sourcePath: string, raw: string): string {
     const source = resolve(sourcePath)
     const target = resolve(raw)
@@ -301,8 +286,10 @@ function validateCleanupBackupTarget(sourcePath: string, raw: string): string {
     if (/-wal$|-shm$|-journal$/.test(target)) {
         throw new Error('备份目标不能是 SQLite WAL / SHM / journal 文件')
     }
-    const existing = [target, `${target}.manifest.json`, `${target}.attachments`, `${target}.backgrounds`]
-        .filter((path) => existsSync(path))
+    const existing = [
+        target, `${target}.manifest.json`, `${target}.attachments`, `${target}.backgrounds`,
+        `${target}.avatars`, `${target}.artifacts`,
+    ].filter((path) => existsSync(path))
     if (existing.length > 0) {
         throw new Error(`备份目标已存在：${target}`)
     }
@@ -513,6 +500,10 @@ export async function runUserMaintenanceCli(
                 )
                 const configuredAvatars = firstNonEmpty(options.avatarsDir, env.AVATARS_DIR, readDotEnvValue('AVATARS_DIR', projectRoot))
                 const avatarsDir = configuredAvatars ? resolve(projectRoot, configuredAvatars) : join(attachmentsDir, 'avatars')
+                const artifactsDir = resolve(
+                    projectRoot,
+                    firstNonEmpty(options.artifactsDir, env.ARTIFACTS_DIR, readDotEnvValue('ARTIFACTS_DIR', projectRoot)) ?? './data/artifacts',
+                )
                 const cleanupOptions = { now, attachmentsDir, backgroundsDir, avatarsDir }
                 if (confirmation.mode === 'dry-run') {
                     const planSession = openReadonlyUserDatabase(sourcePath)
@@ -533,9 +524,10 @@ export async function runUserMaintenanceCli(
                         root: options.backupRoot ?? projectRoot,
                         attachmentsDir,
                         backgroundsDir,
+                        avatarsDir,
+                        artifactsDir,
                         now,
                     })
-                    tightenBackupPermissions(backupPath)
                 } catch (error) {
                     io.error(`备份失败：${errorMessage(error)}`)
                     return USER_MAINTENANCE_EXIT_CODES.dataSource
@@ -554,8 +546,15 @@ export async function runUserMaintenanceCli(
                     return USER_MAINTENANCE_EXIT_CODES.notFound
                 }
                 outputCleanup(result, Boolean(values.json), io)
-                if (result.files.failed > 0) {
-                    io.error(`有 ${result.files.failed} 个文件未能删除，请按备份核对并手动清理`)
+                if (result.files.failed > 0 || result.files.skipped > 0) {
+                    const parts: string[] = []
+                    if (result.files.failed > 0) {
+                        parts.push(`${result.files.failed} 个文件未能删除`)
+                    }
+                    if (result.files.skipped > 0) {
+                        parts.push(`${result.files.skipped} 个文件路径无效或缺失记录而被跳过`)
+                    }
+                    io.error(`文件清理未完全成功（${parts.join('；')}），请按备份核对并手动清理`)
                     return USER_MAINTENANCE_EXIT_CODES.dataSource
                 }
                 return USER_MAINTENANCE_EXIT_CODES.ok

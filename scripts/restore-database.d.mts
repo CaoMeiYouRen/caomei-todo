@@ -2,6 +2,8 @@ export interface RestoreResult {
     database: string
     attachments: string | null
     backgrounds: string | null
+    avatars: string | null
+    artifacts: string | null
     counts: { lists: number, tasks: number, steps: number, attachments: number }
     manifest: string
 }

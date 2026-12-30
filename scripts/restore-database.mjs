@@ -8,6 +8,8 @@ const REQUIRED_TABLES = ['user', 'lists', 'tasks', 'task_steps', 'attachments', 
 const DATABASE_FILE = 'caomei-todo.sqlite'
 const ATTACHMENTS_DIR = 'attachments'
 const BACKGROUNDS_DIR = 'list-backgrounds'
+const AVATARS_DIR = 'avatars'
+const ARTIFACTS_DIR = 'artifacts'
 const MANIFEST_FILE = 'restore.manifest.json'
 const MANIFEST_TABLES = { lists: 'lists', tasks: 'tasks', steps: 'task_steps', attachments: 'attachments' }
 const STORAGE_KEY_PATTERN = /^[0-9a-f-]{36}\.(jpg|png|webp)$/
@@ -99,6 +101,18 @@ function assertBackupValid(backup, manifest) {
     if (manifest.backgroundsDir && countFiles(manifest.backgroundsDir) !== Number(manifest.backgrounds ?? 0)) {
         throw new Error('备份背景文件数与清单不一致')
     }
+    if (manifest.avatarsDir && !existsSync(manifest.avatarsDir)) {
+        throw new Error(`备份头像目录不存在：${manifest.avatarsDir}`)
+    }
+    if (manifest.avatarsDir && countFiles(manifest.avatarsDir) !== Number(manifest.avatars ?? 0)) {
+        throw new Error('备份头像文件数与清单不一致')
+    }
+    if (manifest.artifactsDir && !existsSync(manifest.artifactsDir)) {
+        throw new Error(`备份产出物目录不存在：${manifest.artifactsDir}`)
+    }
+    if (manifest.artifactsDir && countFiles(manifest.artifactsDir) !== Number(manifest.artifacts ?? 0)) {
+        throw new Error('备份产出物文件数与清单不一致')
+    }
     return inspected
 }
 
@@ -181,8 +195,16 @@ export function restoreDatabase({ backup, to, force = false, onBeforeSwap } = {}
     const targetDb = join(targetDir, DATABASE_FILE)
     const targetAttachments = join(targetDir, ATTACHMENTS_DIR)
     const targetBackgrounds = join(targetDir, BACKGROUNDS_DIR)
+    const targetAvatars = join(targetDir, AVATARS_DIR)
+    const targetArtifacts = join(targetDir, ARTIFACTS_DIR)
     const targetManifest = join(targetDir, MANIFEST_FILE)
-    const targets = [targetDb, `${targetDb}-wal`, `${targetDb}-shm`, targetAttachments, targetBackgrounds, targetManifest]
+    const wantsAvatars = Boolean(manifest.avatarsDir)
+    const wantsArtifacts = Boolean(manifest.artifactsDir)
+    const targets = [
+        targetDb, `${targetDb}-wal`, `${targetDb}-shm`, targetAttachments, targetBackgrounds, targetManifest,
+        ...(wantsAvatars ? [targetAvatars] : []),
+        ...(wantsArtifacts ? [targetArtifacts] : []),
+    ]
     const existing = assertTargetFree(targets, force)
 
     const stamp = `${process.pid}-${Date.now()}`
@@ -190,6 +212,8 @@ export function restoreDatabase({ backup, to, force = false, onBeforeSwap } = {}
     const tempDb = join(tempDir, DATABASE_FILE)
     const tempAttachments = join(tempDir, ATTACHMENTS_DIR)
     const tempBackgrounds = join(tempDir, BACKGROUNDS_DIR)
+    const tempAvatars = join(tempDir, AVATARS_DIR)
+    const tempArtifacts = join(tempDir, ARTIFACTS_DIR)
     mkdirSync(tempDir, { recursive: true })
 
     try {
@@ -199,6 +223,18 @@ export function restoreDatabase({ backup, to, force = false, onBeforeSwap } = {}
         }
         if (manifest.backgroundsDir) {
             cpSync(manifest.backgroundsDir, tempBackgrounds, { recursive: true })
+        }
+        if (manifest.avatarsDir) {
+            cpSync(manifest.avatarsDir, tempAvatars, { recursive: true })
+            if (countFiles(tempAvatars) !== Number(manifest.avatars ?? 0)) {
+                throw new Error('恢复头像文件数与清单不一致')
+            }
+        }
+        if (manifest.artifactsDir) {
+            cpSync(manifest.artifactsDir, tempArtifacts, { recursive: true })
+            if (countFiles(tempArtifacts) !== Number(manifest.artifacts ?? 0)) {
+                throw new Error('恢复产出物文件数与清单不一致')
+            }
         }
 
         const staged = inspectDatabase(tempDb)
@@ -242,6 +278,14 @@ export function restoreDatabase({ backup, to, force = false, onBeforeSwap } = {}
                 renameSync(tempBackgrounds, targetBackgrounds)
                 swapped.push(targetBackgrounds)
             }
+            if (existsSync(tempAvatars)) {
+                renameSync(tempAvatars, targetAvatars)
+                swapped.push(targetAvatars)
+            }
+            if (existsSync(tempArtifacts)) {
+                renameSync(tempArtifacts, targetArtifacts)
+                swapped.push(targetArtifacts)
+            }
         } catch (error) {
             rollbackSwap(movedAside, swapped)
             throw error
@@ -252,12 +296,16 @@ export function restoreDatabase({ backup, to, force = false, onBeforeSwap } = {}
             database: targetDb,
             attachmentsDir: manifest.attachmentsDir ? targetAttachments : null,
             backgroundsDir: manifest.backgroundsDir ? targetBackgrounds : null,
+            avatarsDir: manifest.avatarsDir ? targetAvatars : null,
+            artifactsDir: manifest.artifactsDir ? targetArtifacts : null,
             restoredAt: new Date().toISOString(),
         }, null, 2)}\n`, 'utf8')
         return {
             database: targetDb,
             attachments: manifest.attachmentsDir ? targetAttachments : null,
             backgrounds: manifest.backgroundsDir ? targetBackgrounds : null,
+            avatars: manifest.avatarsDir ? targetAvatars : null,
+            artifacts: manifest.artifactsDir ? targetArtifacts : null,
             counts: staged.counts,
             manifest: targetManifest,
         }
@@ -292,7 +340,7 @@ function main() {
     try {
         const result = restoreDatabase({ backup, to, force })
         console.info(`恢复完成：${result.database}`)
-        console.info(`计数：${JSON.stringify(result.counts)}；附件：${result.attachments ?? '无'}；背景：${result.backgrounds ?? '无'}`)
+        console.info(`计数：${JSON.stringify(result.counts)}；附件：${result.attachments ?? '无'}；背景：${result.backgrounds ?? '无'}；头像：${result.avatars ?? '无'}；产出物：${result.artifacts ?? '无'}`)
     } catch (error) {
         console.error(`恢复失败：${error instanceof Error ? error.message : error}`)
         process.exitCode = 1

@@ -218,4 +218,44 @@ describe('附件清理与备份', () => {
         expect(empty.backgrounds).toBe(0)
         expect(empty.backgroundsDir).toBeNull()
     })
+
+    it('独立头像 / 产出物目录备份失败注入回滚，chmod 失败 fail-closed', async () => {
+        const avatarsDir = join(root, 'avatars')
+        const artifactsDir = join(root, 'artifacts')
+        await mkdir(avatarsDir, { recursive: true })
+        await mkdir(artifactsDir, { recursive: true })
+        await writeFile(join(avatarsDir, 'avatar-user'), 'avatar')
+        await writeFile(join(artifactsDir, 'out.txt'), 'artifact')
+
+        const assertFaultRollback = (stage: 'avatars' | 'artifacts'): void => {
+            const target = join(root, `fault-${stage}.sqlite`)
+            expect(() => backupDatabase({
+                root,
+                source: join(root, 'app.sqlite'),
+                target,
+                avatarsDir,
+                artifactsDir,
+                faults: { failRename: stage },
+            })).toThrow('测试注入')
+            expect(() => statSync(target)).toThrow()
+            expect(() => statSync(`${target}.avatars`)).toThrow()
+            expect(() => statSync(`${target}.artifacts`)).toThrow()
+            expect(() => statSync(`${target}.manifest.json`)).toThrow()
+        }
+        assertFaultRollback('avatars')
+        assertFaultRollback('artifacts')
+
+        const chmodTarget = join(root, 'fault-chmod.sqlite')
+        expect(() => backupDatabase({
+            root,
+            source: join(root, 'app.sqlite'),
+            target: chmodTarget,
+            avatarsDir,
+            artifactsDir,
+            faults: { failChmod: true },
+        })).toThrow('测试注入：chmod 失败')
+        expect(() => statSync(chmodTarget)).toThrow()
+        expect(() => statSync(`${chmodTarget}.manifest.json`)).toThrow()
+        expect((await readdir(root)).some((name) => name.includes('fault-chmod.sqlite.tmp'))).toBe(false)
+    })
 })
