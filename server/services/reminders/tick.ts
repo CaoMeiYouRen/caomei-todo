@@ -7,6 +7,7 @@ import { purgeExpiredTrash } from '../trash/cleanup'
 import { sweepOrphanBackgrounds } from '../list-backgrounds'
 import { safeRecord } from '../ai/audit'
 import { logEvent } from '../../utils/log'
+import { cleanupExpiredChangeLogs } from '../sync/change-log'
 import { createDefaultDispatcher } from './dispatch'
 import { cleanupExpiredFires, cleanupStaleSubscriptions } from './maintenance'
 import { materializeRemindersForTasks, MATERIALIZE_DAYS } from './materialize'
@@ -34,6 +35,7 @@ export interface ReminderTickResult {
     attachmentsPurged: number
     backgroundsSwept: number
     trashPurged: number
+    changeLogsPurged: number
 }
 
 let lastTickAt: string | null = null
@@ -48,6 +50,7 @@ export interface ReminderTickOptions {
     dispatcher?: FireDispatcher
     storageDir?: string
     backgroundsDir?: string
+    changeLogRetentionDays?: number
 }
 
 /**
@@ -275,6 +278,35 @@ export async function runReminderTick(
     } catch (error) {
         console.warn('[trash-cleanup] 清理失败', error instanceof Error ? error.message : error)
     }
+    let changeLogsPurged = 0
+    try {
+        const cleanedLogs = await cleanupExpiredChangeLogs(dataSource, now, options.changeLogRetentionDays)
+        changeLogsPurged = cleanedLogs.deleted
+        if (changeLogsPurged > 0) {
+            await safeRecord(dataSource, {
+                actorType: 'system',
+                actorId: null,
+                action: 'change_log_purge',
+                entity: 'maintenance',
+                entityId: null,
+                meta: {
+                    cutoff: cleanedLogs.cutoff,
+                    retentionDays: cleanedLogs.retentionDays,
+                    deleted: changeLogsPurged,
+                    batches: cleanedLogs.batches,
+                    truncated: cleanedLogs.truncated,
+                },
+            })
+            logEvent('info', 'sync', '清理过期同步变更日志', {
+                deleted: changeLogsPurged,
+                retentionDays: cleanedLogs.retentionDays,
+                batches: cleanedLogs.batches,
+                truncated: cleanedLogs.truncated,
+            })
+        }
+    } catch (error) {
+        console.warn('[change-log-cleanup] 清理失败', error instanceof Error ? error.message : error)
+    }
     if (claimed > 0 || failed > 0 || materialized > 0) {
         logEvent(failed > 0 ? 'warn' : 'info', 'reminders', '提醒 tick 处理完成', {
             materialized,
@@ -297,5 +329,6 @@ export async function runReminderTick(
         attachmentsPurged,
         backgroundsSwept,
         trashPurged,
+        changeLogsPurged,
     }
 }

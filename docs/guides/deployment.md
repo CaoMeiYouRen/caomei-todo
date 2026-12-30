@@ -161,6 +161,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | `MARKDOWN_MIRROR_PATH` | `/data/tasks.md` | 每日 Markdown 镜像；生产留空会回落到容器内 `./data/tasks.md`（不持久），Docker 部署请固定 `/data/tasks.md` |
 | `ATTACHMENT_RETENTION_DAYS` | `30` | 过期附件清理 |
 | `TRASH_RETENTION_DAYS` | `30` | 回收站物理清理 |
+| `CHANGE_LOG_RETENTION_DAYS` | `90` | 同步 `change_log` 按时间保留天数；默认 90、最短 7、上限 3650，非法值回退 90（旧 cursor 仍按 `410 → snapshot` 契约处理） |
 | `TZ` | `Asia/Shanghai` | 仅影响进程本地时间与日志 |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error`；`info` 记录 API 访问与推送投递，`debug` 额外包含轮询 / 健康检查成功请求 |
 

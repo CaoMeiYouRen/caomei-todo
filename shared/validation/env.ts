@@ -10,6 +10,26 @@ const booleanish = z.union([
     z.enum(['true', 'false', '1', '0']),
 ]).transform((value) => value === true || value === 'true' || value === '1')
 
+export const CHANGE_LOG_RETENTION_DAYS_DEFAULT = 90
+export const CHANGE_LOG_RETENTION_DAYS_MIN = 7
+export const CHANGE_LOG_RETENTION_DAYS_MAX = 3650
+
+/**
+ * 解析变更日志保留天数：缺省 / 非正整数 / 非整数回退默认 90；1–6 按最短 7 天；>3650 按上限 3650 天。
+ */
+export function resolveChangeLogRetentionDays(raw: unknown): number {
+    let parsed = Number.NaN
+    if (typeof raw === 'number') {
+        parsed = raw
+    } else if (typeof raw === 'string' && raw.trim() !== '') {
+        parsed = Number(raw)
+    }
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 1) {
+        return CHANGE_LOG_RETENTION_DAYS_DEFAULT
+    }
+    return Math.min(Math.max(parsed, CHANGE_LOG_RETENTION_DAYS_MIN), CHANGE_LOG_RETENTION_DAYS_MAX)
+}
+
 /**
  * 应用启动期环境变量。
  *
@@ -45,6 +65,10 @@ export const envSchema = z.object({
         .default(AVATAR_MAX_SIZE_MB_DEFAULT),
     ATTACHMENT_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
     TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
+    CHANGE_LOG_RETENTION_DAYS: z.preprocess(
+        (value) => resolveChangeLogRetentionDays(value),
+        z.number().int().min(CHANGE_LOG_RETENTION_DAYS_MIN).max(CHANGE_LOG_RETENTION_DAYS_MAX),
+    ),
     MARKDOWN_MIRROR_PATH: z.string().trim().optional(),
 })
 
