@@ -1,23 +1,19 @@
 import { playCompletionChime, shouldPlayCompletionSound } from '~~/shared/audio/completion'
 
 /**
- * 完成任务提示音：受完成音偏好与“减少动效”约束，关闭时静默。
+ * 完成任务提示音：仅在用户开启偏好且位于客户端时播放，关闭或失败时静默；自动播放解锁由客户端插件完成。
  */
 export function useCompletionSound() {
     const { settings } = useUserPreferences()
 
-    function play(): void {
-        const reducedMotion = import.meta.client
-            ? window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
-            : false
+    function play(): boolean {
         if (!shouldPlayCompletionSound({
             enabled: settings.value.completionSound,
             client: import.meta.client,
-            reducedMotion,
         })) {
-            return
+            return false
         }
-        playCompletionChime()
+        return playCompletionChime()
     }
 
     return { play }
