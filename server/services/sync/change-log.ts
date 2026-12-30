@@ -139,8 +139,16 @@ export async function cleanupExpiredChangeLogs(
                 deleted += affected
                 batches += 1
             }
+            let truncated = false
+            if (batches >= maxBatches && lastAffected >= batchSize) {
+                const remaining = await runner.query(
+                    'SELECT 1 AS remaining FROM change_log WHERE at < ? LIMIT 1',
+                    [cutoff],
+                ) as Array<{ remaining: number }>
+                truncated = remaining.length > 0
+            }
             await runner.commitTransaction()
-            return { deleted, cutoff, retentionDays, batches, truncated: batches >= maxBatches && lastAffected >= batchSize }
+            return { deleted, cutoff, retentionDays, batches, truncated }
         } catch (error) {
             await runner.rollbackTransaction()
             throw error

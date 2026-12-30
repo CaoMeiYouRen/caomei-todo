@@ -2,6 +2,7 @@ import type { DataSource } from 'typeorm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataSource } from '../../../server/database'
 import { cleanupExpiredChangeLogs } from '../../../server/services/sync/change-log'
+import { pullChanges } from '../../../server/services/sync'
 import { createReminder } from '../../../server/services/reminders'
 import { runReminderTick } from '../../../server/services/reminders/tick'
 import {
@@ -129,6 +130,28 @@ describe('change_log 保留清理', () => {
         expect(completed).toMatchObject({ deleted: 3, batches: 2, truncated: false })
         const finalRows: Array<{ entity_id: string }> = await dataSource.query('SELECT entity_id FROM change_log')
         expect(finalRows.map((row) => row.entity_id)).toEqual(['recent'])
+    })
+
+    it('恰好删满 maxBatches 且无剩余时 truncated 为 false', async () => {
+        await insertChangeLog('old-a', new Date(NOW.getTime() - 100 * DAY_MS))
+        await insertChangeLog('old-b', new Date(NOW.getTime() - 101 * DAY_MS))
+        const result = await cleanupExpiredChangeLogs(dataSource, NOW, 90, { batchSize: 2, maxBatches: 1 })
+        expect(result).toMatchObject({ deleted: 2, batches: 1, truncated: false })
+        const rows: Array<{ count: number }> = await dataSource.query('SELECT COUNT(*) AS count FROM change_log')
+        expect(Number(rows[0]?.count)).toBe(0)
+    })
+
+    it('清理最老日志后旧 cursor 返回 410、较新 cursor 仍可增量拉取，且存在 at 索引', async () => {
+        await insertChangeLog('old-a', new Date(NOW.getTime() - 100 * DAY_MS))
+        await insertChangeLog('old-b', new Date(NOW.getTime() - 101 * DAY_MS))
+        await insertChangeLog('recent-a', new Date(NOW.getTime() - DAY_MS))
+        await cleanupExpiredChangeLogs(dataSource, NOW, 90)
+        const expired = await pullChanges(dataSource, 'user-1', 1, 500).catch((error: unknown) => error)
+        expect(expired).toMatchObject({ statusCode: 410 })
+        const pulled = await pullChanges(dataSource, 'user-1', 2, 500)
+        expect(pulled.changes.map((change) => change.entityId)).toEqual(['recent-a'])
+        const indexes: Array<{ name: string }> = await dataSource.query('PRAGMA index_list(change_log)')
+        expect(indexes.some((index) => index.name === 'idx_change_log_at')).toBe(true)
     })
 
     it('环境变量解析：非法值回退默认、下限 / 上限截断、parseEnv 接受合法值', () => {
