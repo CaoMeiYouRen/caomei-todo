@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDataSource } from '../../../server/database'
 import { cleanupExpiredChangeLogs } from '../../../server/services/sync/change-log'
 import { pullChanges } from '../../../server/services/sync'
-import { createReminder } from '../../../server/services/reminders'
 import { runReminderTick } from '../../../server/services/reminders/tick'
 import {
     CHANGE_LOG_RETENTION_DAYS_DEFAULT,
@@ -41,15 +40,16 @@ async function insertChangeLog(entityId: string, at: Date): Promise<void> {
 }
 
 async function seedDueFire(now: Date): Promise<void> {
-    const reminder = await createReminder(dataSource, 'user-1', 'task-1', {
-        anchor: 'due',
-        offsetSeconds: -900,
-        channels: ['webpush'],
-        escalateAfterSeconds: 300,
-    })
+    const nowIso = now.toISOString()
     await dataSource.query(
-        'UPDATE reminder_fires SET fire_at = ? WHERE reminder_id = ?',
-        [new Date(now.getTime() - 60_000).toISOString(), reminder.id],
+        `INSERT INTO reminders (id, task_id, anchor, offset_seconds, channels, escalate_after_seconds, enabled, created_at, updated_at)
+         VALUES ('rem-due', 'task-1', 'due', -900, '["webpush"]', 300, 1, ?, ?)`,
+        [nowIso, nowIso],
+    )
+    await dataSource.query(
+        `INSERT INTO reminder_fires (id, reminder_id, task_id, occurrence_at, channel, fire_at, state, attempts)
+         VALUES ('fire-due', 'rem-due', 'task-1', '', 'webpush', ?, 'pending', 0)`,
+        [new Date(now.getTime() - 60_000).toISOString()],
     )
 }
 
@@ -189,7 +189,8 @@ describe('change_log 保留清理', () => {
         await insertChangeLog('old-2', new Date(NOW.getTime() - 100 * DAY_MS))
         await dataSource.query(
             `UPDATE reminder_fires
-             SET state = 'pending', claimed_at = NULL, sent_at = NULL, attempts = 0, next_attempt_at = NULL, last_error = NULL, fire_at = ?`,
+             SET state = 'pending', claimed_at = NULL, sent_at = NULL, attempts = 0, next_attempt_at = NULL, last_error = NULL, fire_at = ?
+             WHERE id = 'fire-due'`,
             [new Date(NOW.getTime() - 60_000).toISOString()],
         )
         const originalCreate = dataSource.createQueryRunner.bind(dataSource)
