@@ -262,7 +262,8 @@ CREATE TABLE attachments (
 - `context_snapshot` 与 `acceptance` 是 JSON 文本，由应用层 Zod 校验。
 - `list_members.principal_id` 是多态引用（user / agent），不建外键，由应用层保证一致性。
 - 列表成员软删除：`deleted_at` 保留退出记录，重新加入复用原行；owner 以 `lists.owner_id` 为权威，成员行里的 owner 记录用于展示与回填（见 ADR-029）。
-- 附件软删除按 `ATTACHMENT_RETENTION_DAYS`（默认 30 天）由 tick 清理并回收孤儿文件；回收站数据按 `TRASH_RETENTION_DAYS`（默认 30 天）物理清理；备份脚本原子打包数据库、附件文件与 manifest（行数 / 文件数 / integrity_check）。
+- 附件软删除按 `ATTACHMENT_RETENTION_DAYS`（默认 30 天）由 tick 清理并回收孤儿文件；回收站数据按 `TRASH_RETENTION_DAYS`（默认 30 天）物理清理；备份脚本原子打包数据库、附件、背景、独立头像 / 产出物目录与 manifest（行数 / 文件数 / integrity_check，权限 0600 / 0700）。
+- 同步变更日志 `change_log` 按 `CHANGE_LOG_RETENTION_DAYS`（默认 90 天）由 tick 分批事务清理过期行并写 `audit_log`（`change_log_purge`）；保留期内与新行不动，旧 cursor 仍按 `410 → snapshot` 契约处理。
 - 邀请码只授予 editor / viewer，一次性、可撤销、可过期；库内只存 `code_hash`，明文仅在创建响应中返回一次。已用 / 已撤销 / 已过期邀请保留 30 天后由 tick 清理，每列表未使用邀请上限 10，兑换按用户 + IP 限流。
 - 写权限：viewer 只读；editor 可写任务 / 步骤 / 提醒；owner 独占列表元数据、删除与成员管理（见 ADR-030）。共享列表对其他成员按未分组展示，避免泄露 owner 分组。
 - SQLite 没有原生布尔类型，DDL 中的 `INTEGER` 布尔字段由 TypeORM 统一映射。
@@ -576,7 +577,7 @@ POST /api/sync/push
 - **离线队列**：客户端按创建顺序提交；失败按指数退避重试；超过 24 小时仍失败的进入"待处理"面板。
 - **多端刷新**：页面可见时建立 SSE；不可用时 3 秒轮询 `/api/sync/pull`。
 - **本地快照**：Dexie 表 `lists` / `tasks` / `steps` / `outbox` / `meta`；`meta` 存 cursor 与 schema 版本。
-- **cursor 过期**：`change_log` 默认保留 90 天；客户端 cursor 早于最老记录时，`pull` 返回 `410`，客户端改走 `GET /api/sync/snapshot` 全量重拉。
+- **cursor 过期**：`change_log` 默认保留 90 天（`CHANGE_LOG_RETENTION_DAYS` 可配，最短 7 天、上限 3650 天，非法值回退 90），由提醒 tick 按时间清理过期行并写 `audit_log`（`system / change_log_purge`）；清理失败只告警不阻塞 tick。客户端 cursor 早于最老记录时，`pull` 返回 `410`，客户端改走 `GET /api/sync/snapshot` 全量重拉。
 - **操作记录清理**：`client_ops` 保留 30 天，用于重试窗口；更早的重复提交视为新操作。
 
 ## 7. 提醒引擎
