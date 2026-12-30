@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.18 │ 日期：2026-12-30 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.19 │ 日期：2026-12-30 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -26,7 +26,7 @@ M0 脚手架 ──► M1 核心 CRUD + 离线 ──► M2 提醒 ──► M3 
 | M10 | 实例维护者 CLI 与测试基建 | 4–10 天 | 维护者 CLI 安全边界、测试基建漂移与容量取舍 |
 | M11 | 本地数据生命周期与备份恢复补强 | 2–5 天 | 备份格式兼容、日志保留清理与双来源分页 |
 
-M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（已归档 10 / 10，见 §13）；M10 处理实例维护者 CLI 与测试基建（已归档 6 / 6，见 §14）；M11 处理本地数据生命周期与备份恢复补强（进行中，见 §15）。一期只交付 SQLite。
+M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，见 §11；M8 处理用户数据迁入与 M7 边界收口（已归档，见 §12）；M9 处理导入落地与多端体验收尾（已归档 10 / 10，见 §13）；M10 处理实例维护者 CLI 与测试基建（已归档 6 / 6，见 §14）；M11 处理本地数据生命周期与备份恢复补强（已归档 4 / 4，见 §15）。一期只交付 SQLite。
 
 ## 2. 通用完成定义（DoD）
 
@@ -488,7 +488,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 
 ## 15. M11 本地数据生命周期与备份恢复补强
 
-> 状态：进行中（4 / 4，2026-12-30 授权启动并完成全部原子条目，待验收归档；用户选择 A + B26：K8.1 + K8.2 + K8.3 / B26；K3–K7 未授权）。当前正文见 [当前阶段待办](../plan/todo.md)，规划依据见 [2026-12-30 下一阶段规划草案](../plan/drafts/2026-12-30-next-stage-planning.md)，M10 归档见 [M10 归档](../plan/archive/todo-archive-phases-m10.md)。
+> 状态：已归档（4 / 4，2026-12-30 验收归档；用户选择 A + B26：K8.1 + K8.2 + K8.3 / B26；K3–K7 未授权）。正文见 [M11 归档](../plan/archive/todo-archive-phases-m11.md)，验收见 [M11 验收](../audits/2026-12-30-m11-acceptance.md)，规划依据见 [2026-12-30 下一阶段规划草案](../plan/drafts/2026-12-30-next-stage-planning.md)，M10 归档见 [M10 归档](../plan/archive/todo-archive-phases-m10.md)。
 **目标**：在无外部环境下补齐本地数据保留与备份恢复缺口（独立头像 / 产出物目录、备份权限、清理告警、`change_log` 90 天保留清理），并补齐提醒投递记录双来源分页。
 
 **范围**：K8.1 备份 / 恢复与清理边界补完（M11.1.1 独立 `AVATARS_DIR` / `ARTIFACTS_DIR` 与旧 manifest 兼容、备份 0600/0700 权限与 `chmod` 失败不静默、`files.skipped` 告警）；K8.2 `change_log` 90 天按时间保留清理（M11.2.1）；K8.3 / B26 提醒投递记录双来源分页（M11.3.1 服务端 API、M11.3.2 设置页 UI）。

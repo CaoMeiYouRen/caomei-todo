@@ -12,7 +12,7 @@
     <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/CaoMeiYouRen/caomei-todo/test.yml?branch=master" />
   </a>
   <img src="https://img.shields.io/badge/node-%5E22.13.0%20%7C%7C%20%3E%3D24-blue.svg" />
-  <img src="https://img.shields.io/badge/status-M10%20archived-blue.svg" />
+  <img src="https://img.shields.io/badge/status-M11%20archived-blue.svg" />
   <a href="https://github.com/CaoMeiYouRen/caomei-todo/graphs/commit-activity" target="_blank">
     <img alt="Maintenance" src="https://img.shields.io/badge/Maintained%3F-yes-green.svg" />
   </a>
@@ -25,7 +25,7 @@
 
 ## ⚠️ 当前状态
 
-项目已完成 **M10 实例维护者 CLI 与测试基建** 并于 2026-12-26 验收归档（6 / 6；M10.1 维护者 CLI 3 / 3 + M10.2 测试基建与文案回归 3 / 3；组合 A：K1 + K2 核心，B26 后置）。当前无进行中阶段；M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10；C1-R 导入落地 + C2 多端同步与体验 + U1 边界测试生成器 / UI 小包），M9.1.5 / C1-R.4 真实样本本地演练由用户 2026-12-25 确认本机已完成并可用（仓库 / AI 未独立复核真实计数 / 备份回滚 / 幂等重跑细节，未编造脱敏计数）；M8 数据迁入与边界收口已于 2026-12-24 验收并归档（12 / 12）；M0–M10 均已按边界归档。K1.3 匿名化 / 物理清理仍未授权；K3–K7、B26 与环境类候选继续未授权；真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
+项目已完成 **M11 本地数据生命周期与备份恢复补强** 并于 2026-12-30 验收归档（4 / 4；M11.1 备份恢复与清理残余补完 1 / 1 + M11.2 `change_log` 保留清理 1 / 1 + M11.3 提醒投递记录分页 2 / 2；组合 A + B26：K8.1 + K8.2 + K8.3 / B26）。当前无进行中阶段；M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6；组合 A：K1 + K2 核心，B26 后置）；M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10；C1-R 导入落地 + C2 多端同步与体验 + U1 边界测试生成器 / UI 小包），M9.1.5 / C1-R.4 真实样本本地演练由用户 2026-12-25 确认本机已完成并可用（仓库 / AI 未独立复核真实计数 / 备份回滚 / 幂等重跑细节，未编造脱敏计数）；M8 数据迁入与边界收口已于 2026-12-24 验收并归档（12 / 12）；M0–M11 均已按边界归档。K1.3 匿名化 / 物理清理已于 2026-12-29 单独授权完成；K3–K7 与环境类候选继续未授权；真机、跨机器恢复、72 小时 soak、外部通道实发与第三方 ICS 验收保留在 Backlog 或等待用户授权。
 
 已经落地：
 
@@ -49,8 +49,9 @@
 - M8 数据迁入与边界收口（已归档 12 / 12）：C3 前置已闭环（Docker 发布成功、CodeQL / Dependabot open 0、PR #3 已合并、issue #1/#2 已关闭）+ C1 Microsoft To Do 一次性只读迁入（CLI、字段映射、重复规则、幂等 import-map、dry-run、测试与文档；真实账号设备码登录与人工样本核对 2026-12-24 验收通过）。
 - M9 导入落地与多端体验收尾（已归档 10 / 10，2026-12-25）：C1-R 本地 apply CLI、备份 / 幂等 / 回滚 / 报告；C2 多端同步与体验；U1 B44 生成器 / UI 小包。M9.1.5 / C1-R.4 依据用户本机确认，仓库未独立复核真实计数 / 备份回滚 / 幂等重跑细节。
 - M10 实例维护者 CLI 与测试基建（已归档 6 / 6，2026-12-26）：组合 A（K1 维护者 CLI + K2 测试基建与文案回归核心；B26 后置）；只读盘点 / 禁用启用与撤销会话 / 重置密码与软删除边界、E2E 工作流漂移机检、hydration 等待限额迁移、en-US 长文案真实 Chromium 回归；见 [维护者 CLI 指南](docs/guides/user-maintenance.md)。
+- M11 本地数据生命周期与备份恢复补强（已归档 4 / 4，2026-12-30）：组合 A + B26（K8.1 备份恢复补完 + K8.2 `change_log` 保留清理 + K8.3 / B26 投递记录分页）；见 [M11 验收](docs/audits/2026-12-30-m11-acceptance.md)。
 
-> 路线图与验收见 [M0–M10 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
+> 路线图与验收见 [M0–M11 里程碑](docs/design/04-roadmap.md) 与 [阶段索引](docs/plan/roadmap.md)。未发布版本不保证数据兼容。
 
 ## 为什么做
 
@@ -194,7 +195,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | [需求与验收](docs/design/01-requirements.md) | 需求编号、验收要点、To Do 字段映射、待定项 |
 | [技术架构](docs/design/02-architecture.md) | 选型、数据模型、同步、提醒、MCP、日历、备份、部署 |
 | [决策记录](docs/design/03-decisions.md) | ADR、事实修正、置信度与待验证清单 |
-| [里程碑](docs/design/04-roadmap.md) | M0–M10 的范围、依赖、验收与停止点 |
+| [里程碑](docs/design/04-roadmap.md) | M0–M11 的范围、依赖、验收与停止点 |
 | [迁移调研](docs/design/05-migration-microsoft-todo.md) | Graph API 可行性、字段映射、限制 |
 | [caomei-ui 评估](docs/design/06-caomei-ui-reevaluation.md) | 1.6.0 基线 → 1.9.1 复核、升级注意、剩余缺口 |
 | [To Do 对标](docs/design/07-microsoft-todo-parity.md) | 功能与视觉基线、P0 清单 |
@@ -204,7 +205,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 | [维护者 CLI 指南](docs/guides/user-maintenance.md) | 只读盘点 / 禁用启用 / 撤销会话 / 重置密码 / 软删除边界、输出字段、退出码、确认契约与安全边界 |
 | [规范索引](docs/standards/index.md) | 协作、开发、测试、Git、安全、审计、规划规范 |
 | [规划索引](docs/plan/roadmap.md) | 阶段状态、当前待办与 Backlog |
-| [下一阶段规划草案](docs/plan/drafts/2026-12-25-next-stage-planning.md) | M10 规划依据与归档记录（2026-12-26 已验收归档 6 / 6）；K3–K7 仍为未授权候选 |
+| [下一阶段规划草案（2026-12-25）](docs/plan/drafts/2026-12-25-next-stage-planning.md) | M10 规划依据与归档记录（2026-12-26 已验收归档 6 / 6）；K3–K7 仍为未授权候选 |
+| [下一阶段规划草案（2026-12-30）](docs/plan/drafts/2026-12-30-next-stage-planning.md) | M11 规划依据与归档记录（2026-12-30 已验收归档 4 / 4）；K3–K7 仍为未授权候选 |
 
 ## 🤖 AI 协作
 
@@ -236,11 +238,12 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 
 ## 🗺️ 路线图
 
-- 当前阶段：**当前无进行中阶段**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)；M10 已于 2026-12-26 验收归档（6 / 6），见 [M10 验收](docs/audits/2026-12-26-m10-acceptance.md) 与 [M10 归档](docs/plan/archive/todo-archive-phases-m10.md)。
-- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16）、M8 数据迁入与边界收口（12 / 12）、M9 导入落地与多端体验收尾（10 / 10）、M10 实例维护者 CLI 与测试基建（6 / 6），见[待办归档](docs/plan/todo-archive.md)。
+- 当前阶段：**当前无进行中阶段**，见[当前阶段待办](docs/plan/todo.md) 与[阶段索引](docs/plan/roadmap.md)；M11 已于 2026-12-30 验收归档（4 / 4），见 [M11 验收](docs/audits/2026-12-30-m11-acceptance.md) 与 [M11 归档](docs/plan/archive/todo-archive-phases-m11.md)。
+- 已归档：M0 脚手架、M1 核心 CRUD、M2 提醒、M3 AI + MCP、M4 互操作与打磨、M5 共享与打磨（均有边界）、M6 对齐补完与本机收口（12 / 12）、M7 质量、发布与回归收口（16 / 16）、M8 数据迁入与边界收口（12 / 12）、M9 导入落地与多端体验收尾（10 / 10）、M10 实例维护者 CLI 与测试基建（6 / 6）、M11 本地数据生命周期与备份恢复补强（4 / 4），见[待办归档](docs/plan/todo-archive.md)。
+- M11：本地数据生命周期与备份恢复补强（已归档 4 / 4，2026-12-30；组合 A + B26：K8.1 + K8.2 + K8.3 / B26），见[路线图 §15](docs/design/04-roadmap.md#15-m11-本地数据生命周期与备份恢复补强)。
 - M10：实例维护者 CLI 与测试基建（已归档 6 / 6，2026-12-26；组合 A：K1 + K2 核心），见[路线图 §14](docs/design/04-roadmap.md#14-m10-实例维护者-cli-与测试基建)。
 - M9：导入落地与多端体验收尾（已归档 10 / 10，2026-12-25），见[路线图 §13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)。
-- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)；M8 见 [§12](docs/design/04-roadmap.md#12-m8-数据迁入与边界收口)；M9 见 [§13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)；M10 见 [§14](docs/design/04-roadmap.md#14-m10-实例维护者-cli-与测试基建)。
+- 二期候选：Postgres / MySQL、OIDC、S3、壳层与 CalDAV，见[路线图 §11](docs/design/04-roadmap.md#11-二期候选m7-之后)；M8 见 [§12](docs/design/04-roadmap.md#12-m8-数据迁入与边界收口)；M9 见 [§13](docs/design/04-roadmap.md#13-m9-导入落地与多端体验收尾)；M10 见 [§14](docs/design/04-roadmap.md#14-m10-实例维护者-cli-与测试基建)；M11 见 [§15](docs/design/04-roadmap.md#15-m11-本地数据生命周期与备份恢复补强)。
 - 未授权候选与真机 / 跨机器验证：见[Backlog](docs/plan/backlog.md)。
 
 ## 🤝 贡献

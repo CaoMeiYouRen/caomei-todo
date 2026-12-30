@@ -1,12 +1,12 @@
 # 阶段路线图索引
 
-> 版本：v1.24 │ 日期：2026-12-30
+> 版本：v1.25 │ 日期：2026-12-30
 > **范围与验收的唯一事实源是 [docs/design/04-roadmap.md](../design/04-roadmap.md)**；本文件只维护阶段状态索引，不复制正文。
 
 ## 阶段状态
 
-> 当前进行中阶段为 M11（本地数据生命周期与备份恢复补强；2026-12-30 用户选择 A + B26 授权启动，K8.1 / K8.2 / K8.3 共 4 个原子条目已全部完成并经 Review Gate Pass，待验收归档）。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收并归档（6 / 6；2026-12-29 用户授权追加完成 K1.3 匿名化 / 物理清理 `54a71ca` / `6628bfa`，两阶段清理见 [安全摘要](../audits/2026-12-29-security-user-maintenance-cleanup.md)）；M9 已于 2026-12-25 验收归档（10 / 10）；M8 已于 2026-12-24 验收归档（12 / 12）；M7 已于 2026-12-19 归档（16 / 16）。2026-12-29 用户授权 gotoHydrated 迁移以 `6f97874` / `555a2fb` / `d99fab1` 完成（Review Pass，见 [E2E 清单](../standards/e2e-known-skips.md#5-ssr-hydration-与交互时机)）。
-> 规划依据：[2026-12-30 下一阶段规划草案](./drafts/2026-12-30-next-stage-planning.md)（M11 进行中；K3–K7 仅保留为未授权候选，不自动启动）。
+> 当前无进行中阶段。M11 本地数据生命周期与备份恢复补强已于 2026-12-30 验收并归档（4 / 4；M11.1 1 / 1 + M11.2 1 / 1 + M11.3 2 / 2；组合 A + B26，见 [M11 验收](../audits/2026-12-30-m11-acceptance.md) 与 [M11 归档](./archive/todo-archive-phases-m11.md)）。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收并归档（6 / 6；2026-12-29 用户授权追加完成 K1.3 匿名化 / 物理清理 `54a71ca` / `6628bfa`，两阶段清理见 [安全摘要](../audits/2026-12-29-security-user-maintenance-cleanup.md)）；M9 已于 2026-12-25 验收归档（10 / 10）；M8 已于 2026-12-24 验收归档（12 / 12）；M7 已于 2026-12-19 归档（16 / 16）。2026-12-29 用户授权 gotoHydrated 迁移以 `6f97874` / `555a2fb` / `d99fab1` 完成（Review Pass，见 [E2E 清单](../standards/e2e-known-skips.md#5-ssr-hydration-与交互时机)）。
+> 规划依据：[2026-12-30 下一阶段规划草案](./drafts/2026-12-30-next-stage-planning.md)（M11 已验收归档；K3–K7 仅保留为未授权候选，不自动启动）。
 | 阶段 | 状态 | 主题 | 详情 |
 | --- | --- | --- | --- |
 | M0 | 已归档（真机 / 远端 CI 遗留） | 脚手架：依赖、数据层、本地账号、基础布局、PWA / Docker | [04 §3](../design/04-roadmap.md#3-m0-脚手架) · [归档](./archive/todo-archive-phases-m0.md) |
@@ -20,7 +20,7 @@
 | M8 | 已归档（12 / 12） | 数据迁入与边界收口（C3 前置 + C1 Microsoft To Do 迁入；M8.2.7 2026-12-24 验收通过） | [04 §12](../design/04-roadmap.md#12-m8-数据迁入与边界收口) · [验收](../audits/2026-12-24-m8-acceptance.md) · [归档](./archive/todo-archive-phases-m8.md) · [候选草案](./drafts/2026-12-20-m8-candidate-planning.md) |
 | M9 | 已归档（10 / 10） | 导入落地与多端体验收尾（C1-R 主方向 + C2 可并入 + U1 按容量；2026-12-24 授权启动） | [04 §13](../design/04-roadmap.md#13-m9-导入落地与多端体验收尾) · [验收](../audits/2026-12-25-m9-acceptance.md) · [归档](./archive/todo-archive-phases-m9.md) · [规划草案](./drafts/2026-12-24-next-stage-planning.md) |
 | M10 | 已归档（6 / 6） | 实例维护者 CLI 与测试基建（组合 A：K1 + K2 核心；B26 后置；2026-12-25 授权启动；2026-12-26 验收归档） | [04 §14](../design/04-roadmap.md#14-m10-实例维护者-cli-与测试基建) · [验收](../audits/2026-12-26-m10-acceptance.md) · [归档](./archive/todo-archive-phases-m10.md) · [规划草案](./drafts/2026-12-25-next-stage-planning.md) |
-| M11 | 进行中（4 / 4，待验收归档） | 本地数据生命周期与备份恢复补强（A + B26：K8.1 + K8.2 + K8.3 / B26；2026-12-30 授权启动） | [04 §15](../design/04-roadmap.md#15-m11-本地数据生命周期与备份恢复补强) · [待办](./todo.md) · [规划草案](./drafts/2026-12-30-next-stage-planning.md) |
+| M11 | 已归档（4 / 4） | 本地数据生命周期与备份恢复补强（A + B26：K8.1 + K8.2 + K8.3 / B26；2026-12-30 授权启动并验收归档） | [04 §15](../design/04-roadmap.md#15-m11-本地数据生命周期与备份恢复补强) · [验收](../audits/2026-12-30-m11-acceptance.md) · [归档](./archive/todo-archive-phases-m11.md) · [规划草案](./drafts/2026-12-30-next-stage-planning.md) |
 ## 状态说明
 
 - `未开始`：尚未获得启动授权。
