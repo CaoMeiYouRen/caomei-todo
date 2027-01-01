@@ -1,0 +1,320 @@
+# 离线优先、Windows / Android 客户端与账号模型评估（2026-12-31）
+
+> 版本：v0.1 │ 日期：2026-12-31 │ 状态：**只读调研与评估草案；不实现代码、不创建阶段、不改 `AGENTS.md`、不 push / 发布**
+> 触发：用户 2026-12-31 新方向评估需求——后续至少支持 Windows 与 Android 桌面 / 手机客户端；希望开箱即用、云同步 / 多端同步不强制、不能要求普通用户自建后端、也不强制注册账号（可匿名账号）；当前设计全在线，需要先评估设计冲突与可行路径。
+> 口径：只基于当前仓库事实、现有设计与决策文档、代码只读盘点；外部框架能力（Tauri / Capacitor / Electron / 浏览器存储与通知）在 P0 spike 中按官方文档与目标版本复核。所有估算为业余时间粗估，不构成工期承诺。
+> 关联：[规划规范](../../standards/planning.md) · [Backlog](../backlog.md) · [立项文件](../../design/00-charter.md) · [需求与验收](../../design/01-requirements.md) · [技术架构](../../design/02-architecture.md) · [决策记录](../../design/03-decisions.md) · [壳层评估](../../design/09-shell-evaluation.md) · [备份与恢复](../../design/13-backup-restore.md) · [2026-12-31 全轨道规划](2026-12-31-next-stage-planning.md) · [同步与移动审计](../../audits/2026-12-24-ui-c2-sync-mobile.md) · [离线拒绝审计](../../audits/2026-12-10-ui-offline-rejection.md)
+
+## 1. 结论摘要
+
+- **当前不是离线优先产品**：现在是 Nuxt 4 SSR + Nitro 服务端权威 + 服务端 SQLite / 文件存储 + better-auth 强制登录 + PWA 单客户端。离线仅覆盖“已登录且已同步过的用户”对列表 / 任务 / 标签的部分读取与任务 outbox；首次安装、登录、步骤、列表写、提醒、附件、搜索、日历、导出、共享、AI / MCP 都依赖服务端。
+- **新方向与现有架构存在系统性冲突**，不是简单加一个壳层：服务端权威与薄客户端（ADR-001、架构 §1）、强制账号与全局登录守卫（ADR-003）、提醒必须服务端算（立项 §8 约束 1、ADR-005/006）、PWA 唯一客户端（ADR-004、壳层评估）、服务端 SQLite 单实例与后续 K6 多库计划、同步 / 权限 / 共享模型都要重新裁定。
+- **推荐方向：方案 B「本地优先 + 可选云同步」**。默认使用本地档案与本地数据，无需注册账号、无需自建后端即可完成核心任务管理；用户显式开启云同步后才连接现有 Nitro 服务（自托管或未来托管）获得多端同步、共享、AI / MCP、服务端提醒等增强能力。纯本地方案 A 也能满足“开箱即用”，但会失去共享、AI / MCP 与跨设备同步；方案 C（维持在线 + 壳层包裹）改造成本最低，但不满足“不要求普通用户自建后端 / 开箱离线”。
+- **Windows / Android 客户端形态不能只凭壳层决定**：当前 Nuxt SSR 与 Nitro / Node 原生依赖（`better-sqlite3`、`node:sqlite`、文件系统、TypeORM、web-push）不能直接跑在浏览器或普通 WebView。要么把前端改为静态 / SPA + 本地数据层，要么在桌面壳内嵌服务端 sidecar。PWA 复用最高但离线存储与后台能力受限；Tauri 2 可作为 Windows + Android 双端候选（需 P0 验证 Android 支持与插件成熟度）；Electron 仅适合 Windows 桌面（无 Android）；Capacitor 适合 Android（Windows 非官方一等）；若同时做 Windows 与 Android，需接受“一个 UI 代码 + 壳层适配 / 本地存储适配”的成本，而不是假设一套壳零成本覆盖。
+- **账号模型**：建议默认“本地档案”（无邮箱、无密码、无服务端 `user` 行），云账号严格可选；匿名云账号若需要，必须作为独立设计（配额 / 滥用 / 清理 / 不可恢复），不能沿用当前 better-auth 仅邮箱密码的配置直接假设可用；本地档案首次绑定云账号时映射到稳定 `user_id`，避免重建用户或丢数据。
+- **粗估工作量（业余口径，未含外部等待 / 商店审核 / 真机等待）**：方案 A 约 28–58 人日；方案 B 约 36–76 人日；方案 C 约 13–25 人日。P0 架构与 spike 约 2–4 人日，建议先完成 P0 与用户裁定，不直接进入实现。
+- **本轮不实现**，仅产出评估与决策依据；本地提交文档，不改运行代码、依赖、配置、既有 ADR / 需求正文、`AGENTS.md`，不 push / 发布。
+
+## 2. 新方向与现有架构冲突总览
+
+| # | 主题 | 现有事实 / 约束 | 新方向诉求 | 冲突 / 影响 | 需要改动的载体 |
+| --- | --- | --- | --- | --- | --- |
+| C1 | 真相源与架构原则 | 架构 §1 原则 1「服务端权威」、原则 4「薄客户端」；ADR-001 服务端权威 + LWW | 本地优先、离线开箱即用、不要求普通用户自建后端 | 客户端需要成为本地唯一事实源；同步服务退为可选协调者，离线写不再只覆盖任务 | 新 ADR（取代 / 限定 ADR-001）、`02-architecture.md`、`01-requirements.md` |
+| C2 | 账号与登录 | better-auth 邮箱 + 密码；路由全局守卫未登录跳 `/login`；业务接口约 108 个要求登录 / agent / 内部鉴权；无匿名 provider | 不强制注册账号，可匿名账号；无后端也可用 | `user.id` 是所有数据、共享、agent 的归属键；需要本地档案与可选云账号映射，或新增匿名云 principal | 新 ADR、需求账户模型、`server/utils/auth*`、`middleware/auth.global.ts` |
+| C3 | 提醒计算 | 立项 §8 约束 1「提醒必须在服务端算」；ADR-005 外部 cron、ADR-006 fire claim；AGENTS §3 第 1 条 | 离线时仍能提醒（若产品承诺）或至少离线可用任务 | 纯本地模式没有服务端 cron 与 claim；本地通知受系统后台限制；需要决定本地提醒能力并修订 / 例外化硬规则 | 用户决定 + ADR；若本地提醒则改 `AGENTS.md`（需单独授权）与需求 |
+| C4 | 数据库与部署 | 一期仅 SQLite 单实例（ADR-002）；服务端 `better-sqlite3` + `node:sqlite`；K6 已规划 PG / MySQL 兼容；客户端只有 Dexie 镜像 | 本地数据无需后端；云同步不强制；服务端仅可选 | 需区分“客户端本地库”和“可选服务端库”；K6 多库 / 多实例路线与本地优先优先级需重新评估；本地库要支持备份、加密与附件 | 新 ADR、K6 规划重评估、备份方案 |
+| C5 | 客户端形态 | ADR-004「PWA 优先，不做原生」；壳层评估已延后；当前无 Tauri / Capacitor / Electron 依赖 | 至少支持 Windows 与 Android 桌面 / 手机客户端 | PWA 不是唯一形态；Nuxt SSR / Nitro 不能直接跑进 WebView；需要本地数据层或 sidecar | 新 ADR（修订 ADR-004）、壳层 / 打包方案 |
+| C6 | 同步协议与离线写入 | 服务端 `change_log` seq、`client_ops` 幂等、LWW；SSE 单实例内存总线；Dexie outbox 仅 `entity: 'task'` | 离线优先、后续多端同步可选 | 离线写需要覆盖 lists / steps / tags / 设置 / 提醒等全部本地实体；需要本地脏标记 / 操作日志、冲突 UI 与账号绑定；当前 outbox 与 SSE 不够 | 同步协议扩展、数据模型、需求 FR-SYNC |
+| C7 | 在线功能边界 | 搜索 / 日历 / 提醒 / 附件 / 导出 / 导入 / 共享 / AI / MCP 均走服务端 API；共享依赖真实账号与角色 | 无后端也能开箱即用核心任务管理 | 纯本地模式必然削减共享、AI / MCP、服务端提醒；可选云模式需在 UI 明示能力边界并按需启用 | 需求范围、UI 边界文案、功能降级策略 |
+| C8 | 数据主权、备份与加密 | 服务端 `VACUUM INTO` / 目录备份；客户端 IndexedDB 明文；仅通知频道配置 AES-GCM；无客户端导出与端到端加密 | 本地数据要可备份、可迁移、设备丢失可控 | 本地库 / IndexedDB 的安全、备份、恢复、加密与浏览器清理策略需要新设计；不能沿用服务端备份脚本 | 备份 / 加密设计、验收标准 |
+| C9 | OIDC、权限与限流 | ADR-003 二期 caomei-auth OIDC；`user.id` 必须稳定；共享角色 owner / editor / viewer；better-auth 限流 | 不强制登录；可选云同步登录 | 本地档案 + 可选云账号 + 二期 OIDC 的绑定关系要设计；匿名云账号需要配额 / 清理 / 滥用防护；本地模式无服务端权限校验 | 账号 ADR、权限边界说明 |
+| C10 | 首次使用体验 | PWA 需要 HTTPS 安装；首次离线无 cached user 会被守卫送到 `/login`；登录页 `useFetch('/api/setup-status')` | 开箱即用；不能要求普通用户自建后端 | 首次启动必须不依赖登录与服务端；需要本地档案引导、离线可用核心功能与“仅本地 / 云同步”选择 | 首次启动流程、i18n、UI 验证 |
+
+## 3. 当前架构对后端、登录、数据、同步与平台的依赖盘点
+
+### 3.1 后端 / SSR / 接口
+
+| 事实 | 证据 |
+| --- | --- |
+| Nuxt 4 SSR 默认模式；`.output/server` 为 Node Nitro 服务，页面与 API 同进程 | `nuxt.config.ts`、`:output/server/index.mjs`、`docs/design/02-architecture.md` §3–§4 |
+| `server/api` 共 112 个处理器，另有 `server/routes/mcp.ts` 1 个 MCP 入口 | 只读统计 `find server/api -type f` / `find server/routes -type f` |
+| 113 个处理器中 110 个要求登录 / agent token / 内部 cron 密钥（108 个命中 `requireUser` / `requireAgent` / `authenticateAgentToken` 等，2 个内部端点用 cron secret）；公开入口仅 `/api/auth/*`、`/api/health`、`/api/setup-status` | `server/utils/session.ts`、`server/utils/agent-auth.ts`、`server/utils/cron.ts`、`server/api/internal/*`、`server/routes/mcp.ts` |
+| 前端 26 个文件共 125 处 `$fetch` / `useRequestFetch` / `useFetch` / `authClient` 符号引用（含调用、变量与类型引用）；大部分页面 / 组件直接请求 REST API | `pages/`、`components/`、`composables/`、`lib/auth-client.ts` |
+| SSR / 客户端请求依赖 cookie 转发与同源服务：`useRequestFetch()` 在 SSR 转发 cookie；页面 setup 直接 `await` API（如 calendars、task detail、settings） | `composables/use-auth.ts`、`composables/use-tasks.ts`、`composables/use-lists.ts`、`pages/calendar.vue`、`pages/tasks/[id].vue` |
+| 服务端依赖 Node 原生与文件系统：`better-sqlite3`、`node:sqlite`（better-auth）、TypeORM、`fs`、`web-push`、`push-all-in-one`；这些不能直接运行在浏览器 | `server/database/index.ts`、`server/utils/auth.ts`、`server/services/*`、`package.json` |
+| 当前没有 Tauri / Capacitor / Electron / SQLite-WASM 直接依赖；架构明确「离线：Dexie + outbox，起步不引入 SQLite WASM」 | `package.json`、`docs/design/02-architecture.md` §3、§5.7 |
+
+**影响**：当前客户端不能脱离 Nitro 独立运行。要把应用放进 Windows / Android 壳，只有两条技术路径：
+
+1. **前端静态 / SPA 化 + 本地数据层**（UI 复用，服务端 API 调用替换为本地 repository / adapter；可选云同步时再走 HTTP API）；
+2. **壳内嵌 Nitro / Node 服务 sidecar**（可复用现有服务端与 SQLite 代码，但体积、进程管理、安全更新与 Android 适配成本高，Android 上尤其受限）。
+
+### 3.2 登录与账号
+
+- 认证由 better-auth 管理，配置仅启用 `emailAndPassword`；`user` / `session` / `account` / `verification` 表由 better-auth 在启动期应用；`SESSION_SECRET` 至少 32 字符且为必填环境变量；`APP_URL` 默认 `http://localhost:3000`。
+- 注册策略：`ALLOW_REGISTRATION` 默认 `false`；空库时首用户可注册，之后关闭；维护者 CLI 可创建 / 禁用 / 重置密码 / 清理用户。无 SMTP，无邮箱验证 / 找回密码（ADR-037）。
+- 全局路由守卫：除 `/login`、`/register`、`/offline` 外，未登录一律跳登录页；`refreshSession()` 失败时从 `localStorage` 读取上次缓存的用户（仅能让已登录过的用户离线进入，不能首次离线注册 / 登录）。
+- 所有业务实体以 `user.id` 为 `owner_id` 做隔离；共享成员、邀请、通知、agent token、偏好、审计都依赖真实用户行；server 端 `requireUser` 未登录返回 401。
+- 没有匿名 / guest / 本地档案概念；better-auth 当前配置未启用 anonymous provider。匿名云账号是否可用需在 P0 验证，不能假定现有代码直接支持。
+
+### 3.3 数据与存储
+
+| 层 | 现状 | 离线 / 本地限制 |
+| --- | --- | --- |
+| 服务端 SQLite | 25 个 migration；17 个实体相关文件（含 `entities/index.ts`）；TypeORM + `better-sqlite3` WAL；better-auth 使用独立 `node:sqlite` 连接；数据库路径只接受 `sqlite://` | 所有业务写都经服务端；单实例假设；K6 已针对服务端多库兼容评估，不覆盖客户端本地库 |
+| 文件存储 | `/data/attachments`、`avatars/`、`list-backgrounds/`、`artifacts/`；上传 / 下载走服务端 API | 客户端不保存附件 / 背景 / 头像本地文件；离线无法访问附件与上传 |
+| 备份 / 恢复 | 服务端 `db:backup` 使用 `VACUUM INTO` + 目录 + manifest；恢复需停机与人工确认 | 客户端没有本地备份 / 恢复；浏览器数据清理 / IndexedDB 栏位不受服务端备份保护 |
+| 客户端镜像 | Dexie 数据库 `caomei-todo` 版本 1：`lists` / `tasks` / `tags` / `outbox` / `meta`；`readLocal*` 只读回退 | 没有 `steps` 独立表、提醒 / 偏好 / 共享 / 附件 / 搜索索引；仅缓存当前用户可见数据；无客户端加密；无 `navigator.storage.persist()` 请求 |
+| 导出 / 导入 | JSON / Markdown / ICS 导出与导入均经服务端 API；Markdown 镜像由服务端生成 | 本地模式没有独立导出 / 导入可用；离线不能导出当前本地数据 |
+
+### 3.4 同步与离线
+
+- 服务端：`change_log`（seq、entity、entity_id、list_id、op、actor、payload）记录变更；`client_ops` 用 `op_id` 幂等；`/api/sync/pull` 按 cursor 拉取，`/api/sync/push` 逐条应用，`/api/sync/snapshot` 全量拉取，`/api/sync/stream` SSE 单实例内存总线；`change_log` 保留 90 天，cursor 过期 / 裁剪返回 410 → 客户端 snapshot；冲突判定基于任务 `version` + LWW。
+- 客户端：`use-offline-sync.ts` 的 outbox 类型仅 `entity: 'task'`，只有任务 create / update / delete 入队；同实体连续操作按规则合并、抵消（create+delete）或替换条目；每批最多 100 条；24 小时未成功进入待处理面板；被拒后拉快照回滚；冲突箱可重试 / 丢弃；SSE 断开后 1.5 秒重连、不可用时 3 秒轮询。
+- 页面可用性：离线回退仅在读列表 / 智能清单 / 任务详情出现；列表 / 标签 / 分组写、批量、拖拽排序、步骤增删改、提醒、附件、搜索、日历、设置保存、回收站、导入导出、共享、AI / MCP 均未走离线队列。
+- PWA：`@vite-pwa/nuxt` + Workbox `generateSW`；导航 `NetworkFirst`（3 秒超时，fallback `/offline`）；API 请求不缓存；离线页 `pages/offline.vue` 仅为静态回退；Web Push 使用独立 `/push/` scope worker（ADR-023）；需要 HTTPS / 安全上下文；离线 E2E 必须先在线登录并预缓存。
+
+**离线能力矩阵（已登录且已同步过）**：
+
+| 能力 | 离线现状 | 说明 / 证据 |
+| --- | --- | --- |
+| 列表 / 任务 / 标签读取 | 部分 | `use-lists` / `use-tasks` / `use-smart-lists` 失败时回退 `lib/offline-read.ts`；`use-tags` 失败保留旧数据 |
+| 任务创建 / 更新 / 删除 | 有限支持 | 仅 `queueTaskCreate` / `queueTaskUpdate` / `queueTaskDelete`；仅 `task` 实体 |
+| 智能清单与计数 | 部分 | `readLocalSmartCounts` / `readLocalSmartTasks` 基于 Dexie 镜像重算 |
+| 步骤增删改 | 否 | `useTaskDetail.addStep` / `updateStep` / `removeStep` 直接请求 API |
+| 列表 / 分组 / 标签写 | 否 | `use-lists` / `use-tags` 写操作直接请求 API |
+| 批量 / 拖拽排序 | 否 | `use-tasks` 明确离线抛错「离线时暂不支持批量操作 / 拖拽排序」 |
+| 搜索 / 日历 | 否 | `/api/search`、`/api/calendar`；无本地回退 |
+| 提醒 / 推送 / 通道 | 否 | 服务端 cron + materialize + claim + Web Push / 外部通道；离线无本地通知 |
+| 附件 / 背景 / 头像 | 否 | `task-attachments.vue`、`list-background-dialog.vue`、profile 直接请求 API / blob |
+| 设置偏好 | 仅默认值 | `use-preferences` 请求失败保持默认，不持久化本地修改 |
+| 共享 / 成员 / 邀请 / 审计 | 否 | 全部服务端 API 与真实用户权限 |
+| AI / MCP | 否 | 服务端 agent / AI / MCP；`packages/mcp-server` 只通过 REST 访问后端 |
+| 导入 / 导出 / 回收站 | 否 | `/api/export/*`、`/api/import/*`、`/api/trash` |
+| 首次安装 / 登录 / 注册 | 否 | 必须在线；`middleware/auth.global.ts` + `/api/setup-status` |
+| 本地备份 / 加密 | 否 | 无客户端导出 / 备份；IndexedDB 明文 |
+
+### 3.5 平台与客户端现状
+
+- 当前唯一客户端是 Nuxt 4 PWA；manifest `display: standalone`，支持 Windows Edge / Chrome 与 Android Chrome 浏览器 / 主屏安装；发布为 Docker 服务端（镜像 + compose + 外部 cron），没有桌面 / Android 安装包构建流水线。
+- 壳层评估（`docs/design/09-shell-evaluation.md`，2026-12-07）结论是“本轮不实现壳层”，并给出 Tauri 2 首次接入约 8–12 人日、Capacitor 约 10–15 人日的旧估算；触发条件包含托盘常驻、浏览器退出后仍准时提醒、上架移动商店或 PWA 无法修复的阻塞。该评估未覆盖“本地优先 / 无需后端 / 不强制账号”的新方向。
+- `@vite-pwa/nuxt` 预缓存 JS/CSS/HTML/图片；导航 NetworkFirst + `/offline` 回退；`plugins/pwa.client.ts` 注册 `/sw.js`；`public/offline.html` 与 `pages/offline.vue` 都是静态回退，不提供离线数据读写。
+- 现有 `tests/e2e/offline.spec.ts` 只验证 Chromium 下“先在线准备并预缓存 → 离线重载 → 离线改任务 → 恢复网络同步”的单场景；真机（Windows / Android 壳、系统通知、存储配额）未验证。
+
+## 4. 离线模式方案评估
+
+### 4.1 本地存储选型
+
+| 方案 | 复用 / 移植成本 | 可靠性与备份 | 加密 | 平台适配 | 主要风险 | 建议 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 继续 IndexedDB（Dexie）作为唯一本地库 | 最低；现有 Dexie 模型、离线读与 outbox 可扩展 | 浏览器配额与清理策略不受应用完全控制；备份需 JSON 导出 / 导入；附件需额外 Blob 存储 | WebCrypto 可做应用层加密，但密钥管理与加密查询复杂 | PWA / Tauri / Capacitor WebView 都支持；数据绑定 WebView profile | 浏览器 / WebView 数据被清、跨设备迁移难、无 SQL 查询 / 事务能力边界；不适合作为唯一长期数据主权载体 | 可作为 PWA / 过渡方案；正式本地核心优先 native SQLite |
+| 原生 SQLite（壳内 `rusqlite` / Tauri SQL 插件 / Capacitor SQLite） | 中高；可复用 SQL 思路与部分 schema，但需单独本地数据层、迁移与 repository | 单文件、成熟备份 / integrity_check / `VACUUM INTO`；可导出 / 恢复 | 可选 SQLCipher 或应用层字段加密；密钥可放 OS keychain | Windows / Android 原生支持 | 需为客户端维护一套 schema / migration；壳与 Web 两套实现可能分裂；WebView/PWA 仍需要 Dexie 回退 | 推荐在 shell 中使用；定义统一 local repository 接口，PWA 侧保留 Dexie 适配 |
+| 本地 SQLite WASM + OPFS | 中；浏览器内可运行 SQLite | 持久化依赖 OPFS / IndexedDB，浏览器清理与配额仍需处理；备份为文件导出 | 可用 WebCrypto，但同步 / 性能开销需测 | Chromium 较成熟；Windows/Android WebView 差异需验证 | 现有架构明确“起步不引入 SQLite WASM”；包体、启动与兼容性成本；不能直接复用 Node `better-sqlite3` | 作为不引入原生壳时的备选；先做 spike 评估 |
+| 本地 JSON / 文件 | 看似低，实际需自建索引、事务、并发与冲突 | 手动导出容易但列表大时性能与损坏风险高 | 依赖文件系统 / OS | 各平台文件权限不同 | 无法承载任务查询、同步与多端冲突；容易损坏 | 不作为主数据库；只作为导出 / 备份格式 |
+
+### 4.2 离线功能边界建议
+
+| 能力 | 本地优先（方案 A / B） | 仅可选云 / 在线（B 的云能力 / 方案 C） | 说明 |
+| --- | --- | --- | --- |
+| 本地档案与本地数据目录 | 必需 | — | 首次启动不登录即可使用；可创建多个本地档案的后续扩展先不做 |
+| 列表 / 分组 / 任务 / 步骤 / 标签 / 智能清单 / 搜索 | 必需（本地 CRUD + 搜索索引） | — | 对应现有 `shared/` 类型、`shared/validation/`、`shared/utils/` 与页面 |
+| 重复规则 / occurrence 完成 / 我的一天 | 必需 | — | `shared/recurrence` 已是纯函数，可直接复用；需核对 occurrence 推进与本地时间 |
+| 快速添加自然语言解析 / 日历视图 / ICS / JSON 导出导入 | 必需 | — | `shared/quick-add`、`shared/ics`、`shared/calendar` 已有可复用纯逻辑；需把导出器从 server service 解耦 |
+| 回收站 / 软删除 / 偏好 / 主题 / 快捷键 | 必需 | — | 偏好存本地；`user_preferences` 仅云同步时扩展 |
+| 提醒 | 本地提醒（best-effort）或仅在线 | 服务端精确提醒 / Web Push / 外部通道 | 若承诺离线提醒必须修订“提醒必须服务端算”红线；Android 精确闹钟、Windows 后台与通知权限需平台验证，不承诺 ±60 秒 |
+| 附件 / 背景 / 头像 | 本地文件（建议） | 云同步附件 | 现有服务端路径与 API 需改为本地 blob / 文件路径适配；大文件同步需单独策略 |
+| 本地备份 / 恢复 / 加密 | 必需 | — | native SQLite 使用安全备份 / checkpoint 或 `VACUUM INTO`；PWA 提供 JSON 全量导出；加密为可选项但需明确威胁模型 |
+| 多端同步 | 可选 | 启用云同步后 | 本地修改需脏标记 / 操作日志；云协调器可沿用 LWW 但要覆盖全部本地实体 |
+| 账号 / 登录 / OIDC | 本地档案默认 | 可选云账号登录 / OIDC | 本地使用不需服务端；云能力按需登录 |
+| 共享列表 / 成员 / 邀请 / 权限 | 不可用（需云账号） | 需要 | UI 离线 / 本地模式明示；共享列表成员需真实云账号 |
+| 推送 / 外部通知通道 | 不可用 | 需要 | 依赖服务端 cron、VAPID、通道凭据与 HTTPS |
+| AI / MCP | 不可用（除非未来本地模型 / 本地 MCP） | 需要 | 现有 K5-A / K5-B 依赖服务端或外部宿主；本地模式不默认承诺 |
+| 服务端数据库 / 多实例 / K6 | 不适用 | 云同步 / 托管服务需要 | 单用户本地模式不需要 PG / MySQL；若做共享托管云仍需服务端数据库与 K6 评估 |
+
+### 4.3 数据模型与多端同步冲突
+
+- **可复用基础**：UUIDv7 / 间隙排序（ADR-017）、UTC ISO 文本 + IANA 时区（ADR-013）、`shared/types` / `shared/validation`、`shared/recurrence`、`shared/ics/parse.ts`、`shared/quick-add`、`shared/utils`、Dexie 现有 outbox 幂等思路、现有 `useOfflineSync` 冲突 / 拒绝面板交互。
+- **需要重新设计的部分**：
+  1. **本地 schema 与事务**：当前客户端只有 `lists` / `tasks` / `tags` / `outbox` / `meta`，没有步骤、提醒、偏好、附件、共享与操作日志的完整本地模型；需要定义本地表 / 对象、索引与迁移版本（若用原生 SQLite）。Id 生成需与 UUIDv7 统一，避免 `crypto.randomUUID()` 与服务端 UUIDv7 混用。
+  2. **离线写范围**：当前 outbox 类型固定 `entity: 'task'`，写路径只覆盖任务；需扩展到列表、分组、步骤、标签、提醒（若本地）、偏好等本地实体；不同实体冲突策略与依赖（如列表删除级联任务、步骤顺序）需要本地事务。
+  3. **同步协议**：当前以服务端 `change_log.seq` 为主、客户端 `baseVersion` 做任务 LWW；本地优先后，本地先写且可能带离线 ID / 多端冲突。若保留 LWW（ADR-001），建议同步启用时仍由服务端协调 / 排序、客户端提交全量操作日志并在冲突箱保留本地副本；不要在没有 CRDT 设计的情况下声称字段级合并。跨设备离线同时修改同一记录仍可能丢字段，需要 UI 提示与冲突恢复；如要字段级合并，应单独立项评估 CRDT / 字段合并，不能默认。
+  4. **账号与 owner 映射**：当前所有数据以 `user.id` 做 `owner_id` / `list_members.principal_id` / agent owner；本地档案 id 与云账号 `user.id` 必须明确绑定过程（首次同步 / 登录时创建或映射），且遵守 ADR-003 `user_id` 稳定要求；本地档案未登录时不能写入服务端共享数据。
+  5. **SSE / 多端近实时**：当前 SSE 单实例内存总线，开启云同步后仍可保留；本地优先模式下无服务端时没有多端实时，启用云同步才有；轮询 / SSE 单实例限制不影响纯本地，但云端多实例需原有 K6 / B23 约束。
+  6. **附件 / 二进制**：当前附件仅在服务端 `ATTACHMENTS_DIR`；本地模式需本地文件存储与相对路径、备份与可选同步；二进制大文件同步禁止进入基础 JSON outbox，应独立队列 / 对象存储策略。
+  7. **提醒物化与 claim**：当前 `reminders` / `reminder_fires` / `tick` / `claim` 全在服务端（ADR-005/006）；若本地提醒，需要共享写操作调度与去重模型；否则离线仅保存提醒规则，联网后服务端物化，明确告知用户。
+- **离线队列冲突 UI 复用**：现有 `layouts/default.vue` 的同步状态、冲突箱、被拒队列横幅、24h 待处理面板可复用，但需改为“本地模式 / 云同步模式”双状态，并补充本地档案与首次使用流程。
+
+### 4.4 加密与备份
+
+| 项 | 现状 | 本地优先需要的新设计 | 风险 / 建议 |
+| --- | --- | --- | --- |
+| 静态数据 | IndexedDB 明文；服务端 SQLite 文件在 `/data` | 本地存储可选加密（OS keychain / 口令派生密钥 / SQLCipher 或字段级加密）；明确加密范围（DB、附件、备份） | 丢失设备 / 共享系统账户风险；PWA 无法可靠使用硬件密钥；WebCrypto 密钥管理复杂；加密后搜索 / 同步需权衡 |
+| 备份 / 恢复 | 服务端 `VACUUM INTO` + 附件 / 背景 / 头像 / artifacts 目录 + manifest；恢复需停机确认 | native SQLite 使用安全快照（`VACUUM INTO` / 备份 API）与本地文件目录；PWA 提供 JSON 全量导出 / 导入（带 schema 版本）；必要时自动本地备份轮换与恢复前校验 | 禁止裸拷 WAL 数据库；备份文件权限 / 位置可见；浏览器 IndexedDB 可能被清理，需提示导出；本地备份不能冒充跨设备 / 云备份 |
+| 导出 / 迁移 | 服务端 JSON / Markdown / ICS；M11 备份含目录 | 无后端模式必须有本地导出 JSON / Markdown / ICS；支持从当前服务端 JSON 导出导入本地、从本地导入现有服务端（冲突策略） | 与现有 `shared/validation/export.ts` / `shared/ics` 复用；数据迁移需 schema 版本与幂等 |
+| 云同步加密边界 | 服务端需要明文数据以支持搜索、共享、AI 快照与提醒；频道配置加密 | 可选云同步默认服务端可见明文（与现架构一致）；若要端到端加密，需单独设计并牺牲服务端搜索 / 共享 / AI 能力 | 不得宣称“加密”却仍向服务端发送明文；隐私说明必须与实现一致 |
+
+### 4.5 首次启动与离线体验
+
+- 首次安装无需登录 / 服务端：本地档案创建（昵称可选）→ 默认示例列表或空白 → 本地核心功能可用；顶部 / 状态区提示“数据仅保存在本机”，引导导出 / 备份。
+- 提供“仅本地使用”与“启用云同步（登录 / 绑定账号）”两条路径；启用云同步前显示将上传的数据范围、冲突规则、服务端能力（共享 / AI / 提醒）与隐私说明。
+- 本地模式隐藏或禁用共享、AI / MCP、推送 / 外部通道与在线提醒等入口，并提供解释文案；导入当前服务端 JSON 或 ICS 数据作为迁移入口。
+- 本地存储状态：配额 / 持久化请求（若浏览器方案）、上次同步 / 备份时间、导入导出入口、清除本地数据（需二次确认与恢复边界）。
+
+## 5. Windows / Android 客户端方案评估
+
+### 5.1 候选技术对比
+
+| 方案 | Windows | Android | 复用现有 UI / 代码 | 本地数据 / 系统能力 | 发布 / 分发 | 主要成本与风险 | 结论 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **PWA（当前）** | 浏览器 / 安装为桌面应用 | Chrome 浏览器 / 主屏安装 | 最高（现有 Nuxt PWA 直接复用） | Service Worker + IndexedDB；通知受浏览器 / 系统限制；无原生文件 / 托盘 / 商店包 | 无需商店；HTTPS 部署 | 无桌面 / 移动安装包；后台提醒与首次离线限制；依赖浏览器 | 作为 Web / 过渡入口保留；单靠 PWA 不满足面向普通用户的本地优先 / 桌面手机客户端目标 |
+| **Tauri 2** | 原生 MSI / NSIS 安装包，可托盘 / 自动更新 | Tauri 2 支持移动端（需 Android 工具链与插件验证） | 较高：可加载静态 / SPA 前端，复用 Vue / caomei-ui / shared；不能直接复用 Nitro 服务端 | 原生 SQLite / 文件 / 通知 / 托盘 / updater 插件；WebView2（Windows）与 Android WebView 差异 | 自建签名 / 更新通道；Android APK / AAB 或商店 | Rust 工具链、签名密钥、更新回滚、WebView 回归、Android 插件成熟度需 spike；旧评估桌面约 8–12 人日，不含本地数据层改造 | Windows + Android 双端的优先候选；P0 必须先验证 Android 支持与插件 |
+| **Electron** | 最强桌面复用：可内嵌 Node / 现有 Nitro sidecar + better-sqlite3 | **不适用**（无官方 Android 支持） | 最高（可直接打包 Node 服务端与现有 SQLite 代码） | 完整 Node / 文件 / SQLite / 系统通知 / 更新 | Windows 安装包 / 自动更新；无 Android | Chromium + Node 体积与内存大、更新与安全面大；不能单独满足 Android；需另做 Android 方案 | 仅适合 Windows 优先且希望最大复用 Nitro 的备选；不推荐作为双端唯一方案 |
+| **Capacitor** | 非官方一等（需额外插件 / 社区方案） | Android / iOS 官方支持；WebView + 原生插件 | 中高：复用静态前端 UI；Nitro API 需替换成本地数据层或远程可选后端 | 官方插件生态（SQLite、通知、文件、分享等；具体版本需核验）；Android 后台与精确闹钟受系统限制 | Android 商店 / APK；iOS 非本需求 | 需静态化 / SPA、本地存储适配；Android 商店审核 / 签名 / 插件维护；Windows 不适合作为主目标 | Android 优先时比 Tauri 更成熟稳妥的候选；若 Tauri Android 验证失败可退回 Capacitor Android + Tauri Windows（双壳成本） |
+| **Tauri（Windows）+ Capacitor（Android）** | 原生 Windows | 官方 Android | 复用同一 UI 静态构建，但两套壳 / 构建链 | 两边本地 SQLite 适配抽象 | 分别签名发布 | 两套 CI / 发布维护；但比强行用一个不成熟方案风险低 | 风险保守备选；需用户接受双壳维护 |
+
+> 结论：**PWA 保留为 Web 入口与过渡；壳层优先级在 P0 通过 spike 验证后确定**。若 Tauri 2 的 Windows + Android 目标、SQLite / 通知插件与构建链验证通过，优先单壳 Tauri；若 Android 风险高，选 Capacitor Android + Tauri Windows 或先做 Android PWA / Capacitor 单端。Electron 仅在“先交付 Windows、最大化复用 Nitro 服务端”时考虑。以上外部框架能力以 P0 用官方文档与最小原型核实为准。
+
+### 5.2 Nuxt / 现有代码复用边界
+
+| 可复用 | 需改造 / 不可直接复用 |
+| --- | --- |
+| Vue 页面 / 组件 / caomei-ui / 样式 / i18n / 路由布局 | Nuxt SSR 页面 setup 中的 `useRequestFetch`、`useFetch` 服务端调用；需静态 / SPA 模式与客户端数据适配 |
+| `shared/types`、`shared/validation`、`shared/recurrence`、`shared/ics`、`shared/quick-add`、`shared/calendar`、`shared/utils` | `server/api` 112 个处理器、Nitro 插件、better-auth 会话、TypeORM 服务、`server/services/*` 的文件 / SQLite 访问；不能直接作为浏览器代码 |
+| Dexie 离线表 / 冲突面板 / 本地读逻辑（可演进为通用本地 repository） | `useOfflineSync` 仅任务 outbox、SSE / snapshot 与 `user_id` 会话强耦合；需抽象 storage / auth / sync 三接口 |
+| PWA manifest / 图标 / 安装提示 / 现有视觉基线与 E2E 测试经验 | Service Worker 的离线回退只覆盖壳；本地优先需要真正离线数据，静态部署不能继续假设 Nitro SSR |
+| 备份设计原则（`VACUUM INTO`、manifest、权限、拒绝覆盖） | 服务端备份脚本与路径 `/data` 不能直接在客户端用；本地备份与同步需独立实现 |
+
+### 5.3 发布与维护
+
+- Windows：签名证书、安装包 / MSI、自动更新签名与回滚；现有 Docker 发布流水线不覆盖桌面安装包与 shell CI。
+- Android：Keystore、APK / AAB、应用商店审核或侧载；系统后台 / 通知权限 / 精确闹钟策略；需真机验证（与 B03 / K4 的 Android 真机资源依赖相关）。
+- PWA：现有 HTTPS 部署可继续作为 Web 入口，无需商店；但本地优先的新 UI 必须在离线 / 无后端首启下验证。
+- 跨平台 WebView 差异：caomei-ui 视觉基线目前只覆盖 Chromium 真实浏览器；桌面 WebView2 / Android WebView 版本差异需要新增壳端视觉与交互回归。
+
+## 6. 账号模型评估
+
+### 6.1 现状约束
+
+- 当前只有“邮箱 + 密码”better-auth 本地账号；首用户注册或 CLI 创建，公开注册默认关闭；没有匿名 / guest / 本地 profile 概念；SMTP 未接入，无法自助找回密码。
+- 所有 API 通过 `requireUser` / agent token / cron secret 鉴权；租户隔离以 `user.id` 为 owner；共享 / 成员 / 邀请 / 指派 / agent / 偏好 / 审计都依赖用户表；`user_id` 必须稳定（ADR-003）。
+- 全局路由守卫生效于所有业务页；`useAuth.refreshSession` 失败时回退 localStorage 缓存用户，只解决“已登录用户离线访问”，不解决“未注册用户离线首次使用”。
+
+### 6.2 选项对比
+
+| 模型 | 是否需要服务端 | 首次使用 | 多端同步 / 共享 | 风险 / 成本 | 建议 |
+| --- | --- | --- | --- | --- | --- |
+| **M1 本地档案（无云账号）** | 否 | 直接创建本地昵称 / 档案即可 | 仅本机；手动导出 / 导入；不支持共享 / AI / MCP | 无服务端账号与滥用问题；需本地 ownerId、备份 / 迁移、设备丢失处理；无跨设备自动同步 | **推荐作为默认基线**（方案 A / B 的本地模式） |
+| **M2 可选云账号（本地档案默认，登录后绑定）** | 可选 | 默认本地；用户选择启用云同步时登录 / 创建云账号 | 多端同步、共享、AI / MCP、服务端提醒可用 | 本地档案 ↔ 云 `user.id` 绑定 / 合并策略；登出不能删本地数据；OIDC 后续可叠加 | **推荐方案 B 采用** |
+| **M3 匿名 / 游客云账号** | 是 | 服务端自动创建匿名 principal（或设备凭证） | 可云同步，但无邮箱 / 密码恢复；升级正式账号需迁移 | better-auth 当前未配置 anonymous provider，需验证或自定义实现；滥用 / 配额 / 清理 / 垃圾数据 / 跨设备找回困难；不能替代本地模式 | 仅当“必须有云同步但绝不填邮箱”时单独立项；不推荐作为唯一账号方案 |
+| **M4 强制真实账号（现状）** | 是 | 必须先注册 / 登录 | 现有共享 / 权限 / AI 完整 | 与新方向“不强制注册、开箱即用”直接冲突 | 保留为可选云服务模式，不强制本地用户使用 |
+
+### 6.3 本地档案与可选云账号的可行设计
+
+1. **身份分层**：`LocalProfile`（本机 UUIDv7、昵称、可选头像、本地设置）与 `ServerUser`（better-auth `user.id`）分离；本地数据以 `localProfileId` 为 owner；启用云同步时生成 / 建立对应关系，首次绑定需显示“本地数据将合并 / 上传到云账号”并确认，避免重复创建用户或改 `user.id`（遵守 ADR-003）。
+2. **不强制登录**：全局路由守卫改为“本地模式放行 / 仅云能力要求云会话”；登录页变为可选的“连接云同步 / 账号”，不再是启动必经页；离线首启不请求 `/api/setup-status`、`/api/auth/get-session`。
+3. **可选登录方式**：一期云同步优先复用现有 better-auth 邮箱密码与 CLI 账号；更早提供“绑定现有自托管服务器”入口（用户输入服务器地址、登录 / 匿名不支持时至少本地模式可用）；二期 OIDC（caomei-auth）按 ADR-003 绑定，不影响本地档案 ID。
+4. **匿名云账号可行性**：需在 P0 验证 better-auth 是否可用 anonymous 插件或自定义 guest 身份；若实现，必须设计配额、数据过期 / 清理、滥用防护、设备丢失与升级路径，且不能把匿名账号当作本地档案的替代；当前代码未启用，评估阶段不假定可行。
+5. **权限 / 限流 / 共享冲突**：本地模式没有服务端权限校验（单人本机），共享 / 成员 / 角色 / agent scope 仅云模式可用；云模式继续使用现有 owner / editor / viewer、agent token、rateLimit 与审计；匿名云账号需要额外的配额与反滥用限制；K7 的注册 / SMTP / 管理端问题在纯本地模式不再阻塞，在可选云 / 托管服务仍按 [2026-12-31 规划草案](2026-12-31-next-stage-planning.md) §6 评估。
+
+## 7. 组合方案对比
+
+| 方案 | 数据 / 账号 | 后端依赖 | 离线范围 | Windows / Android 形态 | 保留共享 / AI / MCP / 服务端提醒 | 改造量 / 风险 | 建议 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **A 纯本地离线优先** | 本地档案 + 本地 SQLite / IndexedDB；无云账号 | 无 | 核心任务管理全本地（含本地提醒若获准） | PWA / Tauri（Windows+Android）或 Capacitor Android | 全部不可用（共享、AI / MCP、服务端提醒、Web Push）；仅本地导出 / 备份 | 中高；需要本地数据层、全实体写、本地提醒、备份 / 加密、客户端壳；约 28–58 人日 | 满足“开箱即用 / 无后端 / 不强制账号”，但产品能力大幅缩减；可作方案 B 的第一阶段 |
+| **B 本地优先 + 可选云同步（推荐）** | 默认本地档案；用户可选登录云账号并绑定；本地数据不强制上云 | 可选；普通用户无需自建后端 | 本地核心完整离线；云同步可选 | PWA + 壳层（Windows / Android）；云模式继续使用现有 Web / API | 云模式下保留共享 / AI / MCP / 服务端推送提醒；本地模式明确降级 | 最高；本地数据层 + 同步协议扩展 + 账号绑定 + 壳层 + 云服务兼容；约 36–76 人日 | **推荐方向**；先做 P0 决策与本地核心，云同步与壳层分阶段；保留现有 Nitro 后端作为可选云服务 |
+| **C 维持在线 + 桌面 / Android 壳（现状 + 壳）** | 现有 better-auth 账号；可后续加自动登录 / 记住账号 | 必须（自托管或托管服务端） | 现有 Dexie 离线任务队列 + 少量增强 | Tauri / Electron / Capacitor 包裹 PWA；或继续 PWA | 全部保留（依赖服务端） | 最低；主要壳层与少量离线增强；约 13–25 人日 | 仅适合接受“需要服务端 / 可自托管或后续提供托管”的现有路线；不满足“普通用户不自建后端 / 开箱即用”的完整诉求 |
+
+### 7.1 方案 A 细节
+
+- 优点：数据完全在本机、隐私与数据主权最强、无需运维服务器 / 账号 / SMTP、可完全离线；实现后体积与部署最简；与“数据自己拥有”的立项价值一致。
+- 缺点：没有跨设备同步、共享列表、AI / MCP、Web Push / 外部通道；本地提醒受平台后台限制；本地账号忘记密码 / 设备丢失只能靠本地备份；本地加密 / 备份要用户主动管理。
+- 适用：单人、本地为主、不需要协作与云端 AI 的用户；也适合作为方案 B 的“默认无云体验”。
+
+### 7.2 方案 B 细节（推荐）
+
+- 默认完全本地可用；用户可以在设置中“连接云同步”，选择连接现有自托管服务器或未来托管服务；本地档案首次绑定云账号时上传 / 合并本地数据，之后本地与云端按 LWW / 操作日志同步；可选关闭同步并继续本地使用。
+- 保留现有服务端作为**可选云能力层**：共享列表、成员权限、AI / MCP、服务端 cron 提醒、Web Push、外部通道、管理维护 CLI；本地模式通过能力开关隐藏 / 禁用；共享列表必须云账号，本地档案不可直接加入共享。
+- 关键风险：两套数据路径（本地 / 云）状态一致性与冲突；本地 schema 与 server schema 漂移；账号绑定 / 迁移 / 登出 / 删除的边界；附件与提醒的本地 / 云端重复；需要明确“纯本地”与“已连接云同步”状态并做 UI / E2E 验证；安全面扩大（本地明文 / 可选加密、外壳更新、云端鉴权）。
+- 适用：满足用户新方向的完整目标，且保留现有项目投入（服务端 / 共享 / AI / 迁移工具）；推荐作为主方向，分阶段交付，先本地核心再云同步与壳层。
+
+### 7.3 方案 C 细节
+
+- 保留现有 online-first / 服务端权威架构；只增加桌面 / Android 客户端壳与现有离线增强（扩大 Dexie 离线写、可能内嵌 sidecar 的 Electron/Tauri 桌面版），服务端仍必需。
+- 优点：最快复用现有 112 个 API、服务端 SQLite / 备份 / 提醒 / 共享 / AI / MCP；改动集中在壳与打包；不破坏现有质量门与 M0–M11 成果。
+- 缺点：不解决“普通用户不能自建后端 / 首次无账号不可用 / 开箱离线”；手机与 Windows 端仍需用户部署或依赖托管服务；`localStorage` 缓存 / Dexie 仍只是缓存，不是数据主权。
+- 仅当用户接受“提供托管服务或继续自托管，先要客户端包”时选择；可作为过渡，不作为新方向最终解。
+- 粗估拆分：P0 部分 1–2 + 旧壳层基线 8–15（沿 [壳层评估](../../design/09-shell-evaluation.md) 的 Tauri / Capacitor 量级）+ 现有离线增强 4–8 ≈ 13–25 人日。
+
+## 8. 分阶段建议与粗估
+
+> 估算为业余时间粗估，包含实现、常规测试与文档，不含外部等待、学习 / 评审缓冲、商店审核、真机采购、外部服务费用与返工；不构成工期承诺。现有壳层评估的 8–12 / 10–15 人日只覆盖旧“包壳”基线，不包含本地数据层与账号 / 同步改造。
+
+| 阶段 | 内容 | 估算（人日） | 退出门槛 / 交付 |
+| --- | --- | --- | --- |
+| P0 决策与 spike | 用户拍板 D1–D8（含目标设备 / 外部条件）；写新 ADR（本地优先 / 账号 / 壳 / 离线提醒 / 备份）；平台 spike（Tauri 2 Windows+Android 或 Capacitor Android + 静态 Nuxt SPA + 本地 SQLite / 通知 / 文件）；验证 better-auth 匿名 / 可选登录可行性与浏览器存储限制；确认与 K5 / K6 / K7 / K4 的排期关系 | 2–4 | 决策记录、ADR 草案、可复现 spike 证据；不进入正式实现前完成 |
+| P1 本地核心与数据层 | 本地档案；本地 repository / storage 抽象（native SQLite 或 Dexie）；本地列表 / 分组 / 任务 / 步骤 / 标签 / 智能清单 / 搜索 / 回收站 / 偏好；复用 `shared` recurrence / quick-add / calendar / ICS；本地 JSON / ICS 导入导出；首次启动离线引导与能力边界 UI | 10–20 | 无后端、无账号可完成核心闭环；P0 确认的本地持久化；本地数据导出 / 恢复草案；真实浏览器 / 壳端最小验证 |
+| P2 本地写、冲突、备份与加密 | 全本地实体 outbox / dirty tracking / 本地事务；离线冲突与恢复 UI；可选云同步协议扩展（全实体、本地档案绑定、幂等）；本地备份 / 恢复（安全快照、导入导出、拒绝覆盖）；可选加密（OS keychain / 口令派生）；附件本地存储（按范围） | 8–16 | 离线全核心 CRUD 不丢不重；备份可恢复；冲突不静默覆盖；加密 / 备份威胁模型与验收通过 |
+| P3 客户端壳与系统集成 | Tauri / Capacitor / PWA 最终选型与打包；Windows 安装包 + 签名 / 自动更新；Android APK / AAB + 签名 / 侧载或商店；本地 SQLite / 通知 / 文件插件；壳端视觉 / 交互回归；CI 构建矩阵 | 8–18 | Windows / Android 可安装运行；本地优先核心在真机 / 目标 WebView 验证；本地通知（若决定支持）边界验证；不伪造真机结果 |
+| P4 可选云同步与服务端能力 | 可选云账号登录 / 本地档案绑定；本地 ↔ 云双向同步；共享 / 成员权限 / AI / MCP / 服务端提醒 / Web Push 在云模式的接入与 UI 能力开关；从现有服务端导出导入迁移；托管 / 自托管边界与 K7 注册 / 管理关系复核 | 8–18 | 默认本地仍可独立使用；开启云同步后现有核心服务端能力可用；冲突 / 登出 / 删除 / 迁移 / 安全审计通过 |
+
+| 方案 | 包含阶段 | 粗估合计（人日） | 主要差异 |
+| --- | --- | --- | --- |
+| A 纯本地离线优先 | P0–P3 | **28–58** | 不做 P4 云同步；共享 / AI / MCP / 服务端提醒不可用 |
+| B 本地优先 + 可选云同步（推荐） | P0–P4 | **36–76** | 默认本地 + 可选云；保留现有服务端作为增强层 |
+| C 维持在线 + 壳 / 离线增强 | P0（部分）+ P3 + 现有离线增强 | **13–25** | 不做本地数据层 / 可选账号；仍依赖服务端 |
+
+- **推荐顺序**：先 P0（决策 + spike），再按用户选择进入 P1；P4 云同步与 P3 壳层可部分并行，但 P1 本地核心必须先闭环；不要在 P0 未验证时先接壳或先改认证。
+- **与现有 2026-12-31 统一排期的关系**：新方向会改变 K6 服务端 PG / MySQL 与多实例的优先级和 K5 AI / MCP 的定位；若选择方案 A，K5 / K6 服务端路线需重新评估，K4 Android / Windows 真机范围可并入新客户端平台验证；若选择方案 B，现有服务端保留为可选云，K6 / K5 / K7 仍与云模式有关但排期需让位于本地核心；在用户裁定前不自动调整现有排期、不启动实现。
+
+## 9. 与现有 2026-12-31 规划 / ADR 的关系
+
+| 现有项 | 当前状态 | 新方向影响 | 建议处理 |
+| --- | --- | --- | --- |
+| K3 跨机备份 / 72h soak | 已取消（2026-12-31 裁定） | 不受影响；新的本地备份与 K3 不同，不能复用 K3 结论 | 保持取消；本地备份作为新方向独立评估 |
+| K4 真机与互操作（B03 / B18 / B19 / B25 / B27） | 延后（仅未来 Android / Windows 有限评估） | 新客户端需要 Windows / Android 真机；壳层验证不等于原 K4 验收 | 保持 K4 延后；平台 spike 与真机验证需要单独授权 / 设备 |
+| K5-A / K5-B AI / MCP | 已规划、待授权；需服务端 / 真实宿主 | 纯本地模式无服务端 AI / MCP；方案 B 云模式可继续；若未来本地模型 / 本地 MCP 另立设计 | 不改变现有 K5 文档；与方案边界对齐后再决定排期 |
+| K6 / B47 PostgreSQL + MySQL / 多实例 | 已规划、待授权；多实例延后 | 单用户本地优先不需要服务端多库 / 多实例；方案 B 托管云仍可能需要；K6 可能降优先级但不可静默取消 | 用户裁定方案后再重排；不删既有评估 |
+| K7 管理后台 / SMTP / 开放注册 | 待评估 | 纯本地无需注册 / SMTP / 管理后台；可选云 / 托管服务仍需要 K7 的账号、注册与管理决策 | 本地模式绕过 K7；云模式继续按 K7 评估 |
+| ADR-001 / 002 / 003 / 004 / 005 / 006 / 019 | 已采纳 | 本地优先 / 可选账号 / 壳层 / 本地提醒会限定或取代其中部分结论；需新 ADR 与用户授权 | 不在本草案直接改 ADR；P0 写新 ADR 并标注旧 ADR 的适用范围 |
+| 现有服务器 / 备份 / 质量门 | 已交付并归档 M0–M11 | 可选云模式继续复用；本地模式需要新的客户端测试矩阵与备份验收 | 保留现有成果；新增范围独立登记、独立验收 |
+
+## 10. 待用户拍板点与前置验证
+
+| 编号 | 决策点 | 建议默认 | 需用户明确 |
+| --- | --- | --- | --- |
+| D1 | 默认产品模式 | **方案 B：本地优先 + 可选云同步** | 选 A 纯本地 / B 本地优先 + 可选云 / C 维持在线 + 壳；是否接受本地模式牺牲部分共享 / AI / 服务端能力 |
+| D2 | 账号模型 | 本地档案默认；云账号严格可选；匿名云账号不默认承诺 | 本地档案是否需要昵称 / 头像；云同步是否支持邮箱密码 / OIDC；是否需要匿名云账号及配额 / 清理策略 |
+| D3 | 离线提醒范围 | 若要做本地提醒，先修订“提醒必须服务端算”红线；否则本地仅存规则、提醒依赖云模式 | 是否要求离线本地通知；可接受的到达率边界（Android / Windows 后台限制）；是否授权未来修改 `AGENTS.md`（需单独授权） |
+| D4 | 客户端形态与发布 | PWA 保留 Web 入口；P0 验证 Tauri 2 双端；失败则 Capacitor Android + Tauri Windows | Windows / Android 优先顺序；是否接受 Tauri / Capacitor 技术栈与签名 / 自动更新 / 商店 / 侧载；是否接受双壳维护 |
+| D5 | 本地存储、备份与加密 | shell 使用 native SQLite；PWA 使用 Dexie / 导出；备份 / 加密作为 P2 | native SQLite 是否统一；本地数据位置与备份频率；是否要求静态加密 / 口令 / SQLCipher；是否接受本地明文默认 |
+| D6 | 本地与云能力边界 | 本地核心 + 云增强（共享 / AI / MCP / 服务端提醒）；附件先本地可选同步 | 哪些功能必须在纯本地可用；附件 / 背景 / 头像是否本地化；共享 / AI 是否只在云模式；现有服务端 JSON / ICS 迁移策略 |
+| D7 | 与现有排期关系 | 先 P0 评估与 spike；不立即启动实现；K5 / K6 / K7 / K4 暂按原记录保留、待裁定重排 | 是否暂停 / 重排 K5 / K6 / K7；是否为 P0 分配容量；Windows / Android 设备与发布条件何时具备 |
+| D8 | 目标设备与外部条件 | 先 Windows 10/11 + Android 中端机；具体版本 / SDK 在 P0 定 | Windows 版本、Android 最低版本 / 商店或侧载；真实设备、签名证书、HTTPS / 通知测试条件 |
+
+**P0 前置验证（实现前必须闭环）**：
+
+1. 静态 / SPA 化后的 Nuxt 页面在当前 Chrome 与目标 WebView 的可用性；`useRequestFetch` / SSR setup 依赖清单与最小替换方案。
+2. Tauri 2 Windows + Android 或 Capacitor Android 的构建、签名、SQLite / 文件 / 通知插件 spike；若选 Electron，验证 Windows 内嵌 Nitro sidecar 的成本与体积；外部能力按官方文档与目标版本核验。
+3. better-auth 的匿名 / 可选账号能力与本地档案绑定方案；不假设现有配置支持匿名，必要时设计本地 principal 与云绑定而非改现有 `user.id` 语义。
+4. 本地存储耐久性、配额 / 清理、备份恢复、加密与导入 / 导出；浏览器 IndexedDB 与 native SQLite 的差异结论。
+5. 本地提醒与系统后台限制；若不能达到可接受边界，明确改为仅云提醒。
+6. 现有自托管服务端用户的数据迁移：服务端 JSON / ICS 导出 → 本地导入；本地数据接入云同步时的冲突 / 回滚；不读取真实用户数据。
+
+## 11. 不做什么
+
+- 不实现运行代码、不新增依赖 / 壳层配置 / 数据库 migration、不改 `server` / `pages` / `composables` / `shared` / `packages` 运行代码、不改环境变量或 `.env`、不改 `AGENTS.md`。
+- 不创建阶段编号、不修改 `todo.md` 当前阶段、不启动 K5 / K6 / K7 / K4 或新增实现任务；不静默取消既有裁定与排期。
+- 不伪造平台 / 真机 / 商店 / 通知 / 外部服务验证结果；不读取或提交真实用户数据、密钥、token；不 push / 发布 / 触发 release。
+- 不把壳层评估的“包壳”当作本地优先完成；不把 Dexie 缓存当作完整离线数据层；不承诺未验证的离线提醒 / 后台必达 / 端到端加密。
+- 不在本草案直接改 `docs/design/01-requirements.md` / `02-architecture.md` / `03-decisions.md` 正文；P0 决策后按项目流程写 ADR、改需求与架构并单独获得授权。
+
+## 12. 证据与参考
+
+- 现状数据（只读复算，2026-12-31）：`server/api` 112 个处理器 + `server/routes/mcp.ts`；113 个处理器中 110 个要求用户 / agent / 内部 cron 鉴权，公开入口为 `/api/auth/*`、`/api/health`、`/api/setup-status`；前端 26 个文件共 125 处 fetch / auth 符号引用；25 个 migration；17 个实体相关文件（含 `entities/index.ts`）；`package.json` 无 Tauri / Capacitor / Electron / SQLite-WASM 直接依赖。
+- 认证 / 守卫：`server/utils/auth-config.ts`、`server/utils/auth.ts`、`middleware/auth.global.ts`、`server/api/setup-status.get.ts`、`composables/use-auth.ts`、`lib/auth-client.ts`。
+- 本地离线 / 同步：`lib/offline-db.ts`、`lib/offline-read.ts`、`lib/offline-rejection.ts`、`composables/use-offline-sync.ts`、`composables/use-tasks.ts`、`composables/use-lists.ts`、`composables/use-smart-lists.ts`、`composables/use-tags.ts`、`composables/use-preferences.ts`、`server/api/sync/*`、`server/services/sync/*`、`server/services/sync/events.ts`。
+- PWA / 平台：`nuxt.config.ts`、`plugins/pwa.client.ts`、`composables/use-pwa.ts`、`components/pwa-prompts.vue`、`pages/offline.vue`、`public/offline.html`、`tests/e2e/offline.spec.ts`、`docs/audits/2026-12-24-ui-c2-sync-mobile.md`、`docs/audits/2026-12-10-ui-offline-rejection.md`。
+- 设计 / 决策：`docs/design/00-charter.md` §5、§7–§8（原生 App 非目标、平台策略、提醒必须在服务端算）、`docs/design/01-requirements.md` §4.5 / §4.7 / NFR、`docs/design/02-architecture.md` §1 / §3 / §5 / §6 / §11–§13、`docs/design/03-decisions.md` ADR-001 / 002 / 003 / 004 / 005 / 006 / 019 / 023 / 037、`docs/design/09-shell-evaluation.md`、`docs/design/13-backup-restore.md`。
+- 服务端数据 / 备份 / 提醒：`server/database/index.ts`、`server/database/migrations/`、`shared/validation/env.ts`、`server/services/reminders/index.ts`、`server/services/calendar/index.ts`、`docs/guides/deployment.md`。
+- 规划与既有裁定：`docs/plan/backlog.md`、`docs/plan/todo.md`、`docs/plan/drafts/2026-12-31-next-stage-planning.md`（K3 取消、K4 延后、K5 双轨、K6 兼容、K7 评估与 §8 统一排期）。
+- 外部框架能力边界：Tauri 2 / Capacitor / Electron 的移动端、插件与发布能力依赖官方文档与目标版本；本草案只给方向性对比，P0 spike 必须用实际安装版本核验，不以旧壳层评估估算替代验证。
