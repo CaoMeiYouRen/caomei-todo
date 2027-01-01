@@ -1,6 +1,6 @@
 # 规划规范
 
-> 版本：v2.13 │ 日期：2026-12-31
+> 版本：v2.14 │ 日期：2026-12-31
 > 参考 momei / dependfix / caomei-auth / caomei-ui 的规划载体与准入规则；本文件是 caomei-todo 的规划单一事实源。
 
 ## 1. 规划载体
@@ -35,7 +35,7 @@
    - 已确认的安全漏洞 / 依赖 CVE；
    - 破坏构建、发布或下游兼容的 blocker；
    - 直接影响可用性的生产故障 / 已确认回归。
-6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M11 里程碑为准（M11 已于 2026-12-30 验收归档，当前无进行中阶段；M10 已于 2026-12-26 验收归档；K3–K7 与环境类候选未授权；后续阶段需另行授权登记）；未登记的功能默认不做。
+6. **范围冻结**：一期范围以 [立项文件](../design/00-charter.md) 与 M0–M11 里程碑为准（M11 已于 2026-12-30 验收归档，当前无进行中阶段；M10 已于 2026-12-26 验收归档；2026-12-31 用户裁定 K3 取消、K4 延后，K5 拆分为 K5-A / K5-B 独立设计、K6 多实例延后并先评估 PostgreSQL+MySQL 兼容、K7 管理后台 / SMTP / 开放注册关系待评估，均未授权实现；后续阶段需另行授权登记）；未登记的功能默认不做。
 7. **合规核验**：`code-reviewer` 在 Review Gate 检查准入与载体同步；违规即 Reject。
 
 ## 4. Backlog 双轴优先级
@@ -110,9 +110,9 @@
 ## 9. 本项目当前映射
 
 - M0–M11 的范围与验收：`docs/design/04-roadmap.md`。
-- 当前无进行中阶段；M11 本地数据生命周期与备份恢复补强已于 2026-12-30 验收归档（4 / 4；用户选择 A + B26：K8.1 / K8.2 / K8.3 / B26），见 `docs/audits/2026-12-30-m11-acceptance.md`、`docs/plan/archive/todo-archive-phases-m11.md` 与 `docs/plan/drafts/2026-12-30-next-stage-planning.md`；K3–K7 仍未授权。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`；2026-12-29 用户明确授权追加的两项临时待办（不占阶段编号、不重开 M10）已完成：K1.3 匿名化 / 物理清理（`54a71ca`、`6628bfa`；`docs/audits/2026-12-29-security-user-maintenance-cleanup.md`）与 gotoHydrated 迁移（`6f97874`、`555a2fb`、`d99fab1`；`docs/standards/e2e-known-skips.md` §5）；2026-12-31 用户授权追加四项界面 / 体验修补（不占阶段编号）已完成：侧栏双高亮、图标与对齐统一、桌面完整创建入口、完成任务提示音（`2dcc6bf`、`e8bc0a1`、`b652f60`、`53faa29`；`docs/audits/2026-12-31-ui-sidebar-create-sound.md`）。
+- 当前无进行中阶段；M11 本地数据生命周期与备份恢复补强已于 2026-12-30 验收归档（4 / 4；用户选择 A + B26：K8.1 / K8.2 / K8.3 / B26），见 `docs/audits/2026-12-30-m11-acceptance.md`、`docs/plan/archive/todo-archive-phases-m11.md` 与 `docs/plan/drafts/2026-12-30-next-stage-planning.md`。2026-12-31 用户裁定：K3 取消（不提供跨机备份 / 72h soak）；K4 延后（仅保留未来 Android / Windows 有限评估，不启动）；K5 必须做并拆分为 K5-A 应用内 AI / K5-B 外部 AI MCP/API 两条独立设计（未授权实现）；K6 多实例延后，若做多实例需先完成 PostgreSQL+MySQL 兼容路径（B47 评估 / 规划）；K7 管理后台 / SMTP / 开放注册关系待评估；详见 `docs/plan/drafts/2026-12-31-next-stage-planning.md`。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收归档（6 / 6），见 `docs/audits/2026-12-26-m10-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m10.md`；2026-12-29 用户明确授权追加的两项临时待办（不占阶段编号、不重开 M10）已完成：K1.3 匿名化 / 物理清理（`54a71ca`、`6628bfa`；`docs/audits/2026-12-29-security-user-maintenance-cleanup.md`）与 gotoHydrated 迁移（`6f97874`、`555a2fb`、`d99fab1`；`docs/standards/e2e-known-skips.md` §5）；2026-12-31 用户授权追加四项界面 / 体验修补（不占阶段编号）已完成：侧栏双高亮、图标与对齐统一、桌面完整创建入口、完成任务提示音（`2dcc6bf`、`e8bc0a1`、`b652f60`、`53faa29`；`docs/audits/2026-12-31-ui-sidebar-create-sound.md`）。
 - M9 导入落地与多端体验收尾已于 2026-12-25 验收归档（10 / 10），见 `docs/audits/2026-12-25-m9-acceptance.md` 与 `docs/plan/archive/todo-archive-phases-m9.md`。
-- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；`docs/plan/drafts/2026-12-25-next-stage-planning.md`（M10 已验收归档）；`docs/plan/drafts/2026-12-30-next-stage-planning.md`（M11 已验收归档；K3–K7 仍为未授权候选，不自动启动）。
+- 规划依据：`docs/plan/drafts/2026-12-24-next-stage-planning.md`（历史草案；M9 已归档）；`docs/plan/drafts/2026-12-25-next-stage-planning.md`（M10 已验收归档）；`docs/plan/drafts/2026-12-30-next-stage-planning.md`（M11 已验收归档）；`docs/plan/drafts/2026-12-31-next-stage-planning.md`（2026-12-31 用户裁定与 K5 / K6 / K7 评估，K3 取消、K4 延后；其余候选未授权，不自动启动）。
 - 未授权候选：`docs/plan/backlog.md`。
 - 已归档阶段：`docs/plan/todo-archive.md`；M0–M11 正文见 `docs/plan/archive/`。
 - 阶段索引：`docs/plan/roadmap.md`。
