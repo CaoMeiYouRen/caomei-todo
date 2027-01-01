@@ -1,12 +1,12 @@
 # 阶段路线图索引
 
-> 版本：v1.26 │ 日期：2026-12-31
+> 版本：v1.27 │ 日期：2026-12-31
 > **范围与验收的唯一事实源是 [docs/design/04-roadmap.md](../design/04-roadmap.md)**；本文件只维护阶段状态索引，不复制正文。
 
 ## 阶段状态
 
 > 当前无进行中阶段。M11 本地数据生命周期与备份恢复补强已于 2026-12-30 验收并归档（4 / 4；M11.1 1 / 1 + M11.2 1 / 1 + M11.3 2 / 2；组合 A + B26，见 [M11 验收](../audits/2026-12-30-m11-acceptance.md) 与 [M11 归档](./archive/todo-archive-phases-m11.md)）。M10 实例维护者 CLI 与测试基建已于 2026-12-26 验收并归档（6 / 6；2026-12-29 用户授权追加完成 K1.3 匿名化 / 物理清理 `54a71ca` / `6628bfa`，两阶段清理见 [安全摘要](../audits/2026-12-29-security-user-maintenance-cleanup.md)）；M9 已于 2026-12-25 验收归档（10 / 10）；M8 已于 2026-12-24 验收归档（12 / 12）；M7 已于 2026-12-19 归档（16 / 16）。2026-12-29 用户授权 gotoHydrated 迁移以 `6f97874` / `555a2fb` / `d99fab1` 完成（Review Pass，见 [E2E 清单](../standards/e2e-known-skips.md#5-ssr-hydration-与交互时机)）。
-> 规划依据：[2026-12-31 下一阶段规划评估与用户裁定](./drafts/2026-12-31-next-stage-planning.md)（K3 取消、K4 延后、K5 拆分为 K5-A / K5-B 独立设计、K6 多实例延后并先评估 PostgreSQL+MySQL 兼容、K7 管理后台 / SMTP / 开放注册关系待评估；均未登记阶段、不自动启动）；上一版 [2026-12-30 草案](./drafts/2026-12-30-next-stage-planning.md) 为 M11 验收归档依据与历史快照。
+> 规划依据：[2026-12-31 下一阶段规划评估与用户裁定](./drafts/2026-12-31-next-stage-planning.md)（K3 取消、K4 延后、K5 拆分为 K5-A / K5-B 独立设计、K6 多实例延后并先评估 PostgreSQL+MySQL 兼容、K7 管理后台 / SMTP / 开放注册关系待评估；按用户后续指示含 §8 全轨道统一排期；均未登记阶段、不自动启动）；上一版 [2026-12-30 草案](./drafts/2026-12-30-next-stage-planning.md) 为 M11 验收归档依据与历史快照。
 | 阶段 | 状态 | 主题 | 详情 |
 | --- | --- | --- | --- |
 | M0 | 已归档（真机 / 远端 CI 遗留） | 脚手架：依赖、数据层、本地账号、基础布局、PWA / Docker | [04 §3](../design/04-roadmap.md#3-m0-脚手架) · [归档](./archive/todo-archive-phases-m0.md) |

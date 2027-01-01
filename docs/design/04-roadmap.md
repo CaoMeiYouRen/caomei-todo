@@ -1,6 +1,6 @@
 # caomei-todo 里程碑
 
-> 版本：v1.20 │ 日期：2026-12-31 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
+> 版本：v1.21 │ 日期：2026-12-31 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [当前阶段待办](../plan/todo.md) · [Backlog](../plan/backlog.md) · [阶段索引](../plan/roadmap.md)
 > 估算是"业余时间"口径，单位为工作日；每个里程碑结束必须过验收门，不通过不进入下一个。
 
 ## 1. 总览
@@ -356,7 +356,7 @@ M7 之后进入二期：Postgres / MySQL、caomei-auth OIDC、壳层评估等，
 3. 三种库的备份 / 恢复各演练一次。
 4. 不出现只有某一种库能跑的查询；方言差异收敛在 repository 层。
 
-> 2026-12-31 用户裁定：K3 跨机器备份 / 恢复与 72h soak 取消（不提供该产品能力）；K4 真机与互操作验收延后（仅保留未来 Android / Windows 有限范围评估，不启动）；K5 必须做并拆分为 K5-A 应用内内置 AI / K5-B 外部 AI MCP/API 两条独立设计；K6 多实例延后，若做多实例需先完成 PostgreSQL + MySQL 兼容路径评估 / 规划；K7 管理后台 / SMTP / 开放注册关系待评估。详见 [2026-12-31 下一阶段规划评估与用户裁定](../plan/drafts/2026-12-31-next-stage-planning.md)。
+> 2026-12-31 用户裁定：K3 跨机器备份 / 恢复与 72h soak 取消（不提供该产品能力）；K4 真机与互操作验收延后（仅保留未来 Android / Windows 有限范围评估，不启动）；K5 必须做并拆分为 K5-A 应用内内置 AI / K5-B 外部 AI MCP/API 两条独立设计；K6 多实例延后，若做多实例需先完成 PostgreSQL + MySQL 兼容路径评估 / 规划；K7 管理后台 / SMTP / 开放注册关系待评估；全部轨道已按用户后续指示统一规划并排期（草案 §8），均未授权实现。详见 [2026-12-31 下一阶段规划评估与用户裁定](../plan/drafts/2026-12-31-next-stage-planning.md)。
 
 ## 12. M8 数据迁入与边界收口
 
