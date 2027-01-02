@@ -22,7 +22,7 @@ test('键盘主路径与减少动效', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 })
         await gotoHydrated(page, `/lists/${listId}`)
 
-        const input = page.getByLabel('新任务标题')
+        const input = page.getByLabel('快捷添加任务标题')
         await input.focus()
         await input.pressSequentially(`键盘新建 ${suffix}`)
         await input.press('Enter')

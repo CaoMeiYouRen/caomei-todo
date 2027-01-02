@@ -102,7 +102,7 @@ test.describe('常规偏好', () => {
             expect(older.id).toBeTruthy()
 
             await gotoHydrated(page, `/lists/${listId}`)
-            const input = page.getByLabel('新任务标题')
+            const input = page.getByLabel('快捷添加任务标题')
             await input.fill(`新任务 ${suffix}`)
             await input.press('Enter')
             await expect(page.locator('.task-item__title').first()).toHaveText(`新任务 ${suffix}`)
@@ -142,7 +142,7 @@ test.describe('常规偏好', () => {
             await gotoHydrated(page, `/lists/${listId}`)
             await expect(page.locator('.task-item__title')).toHaveText([`B ${suffix}`, `A ${suffix}`])
 
-            const input = page.getByLabel('新任务标题')
+            const input = page.getByLabel('快捷添加任务标题')
             await input.fill(`C ${suffix}`)
             await input.press('Enter')
             await expect(page.locator('.task-item__title')).toHaveText([`C ${suffix}`, `B ${suffix}`, `A ${suffix}`])

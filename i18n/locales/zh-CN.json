@@ -202,32 +202,32 @@
     "myDay": {
       "title": "我的一天",
       "empty": "今天还没有安排任务。可以在任务详情里加入「我的一天」。",
-      "placeholder": "添加任务到我的一天"
+      "placeholder": "快捷添加到我的一天，回车保存"
     },
     "important": {
       "title": "重要",
       "empty": "还没有标记重要的任务。点击任务右侧星标即可标记。",
-      "placeholder": "添加重要任务"
+      "placeholder": "快捷添加重要任务，回车保存"
     },
     "planned": {
       "title": "已计划",
       "empty": "还没有设置到期的任务。在任务详情里选择今天或明天到期。",
-      "placeholder": "添加今天到期的任务"
+      "placeholder": "快捷添加今天到期的任务，回车保存"
     },
     "assigned": {
       "title": "分配给我",
       "empty": "还没有分配给你的任务。共享列表的拥有者或可编辑成员可以把任务指派给你。",
-      "placeholder": "添加任务"
+      "placeholder": "快捷添加任务，回车保存"
     },
     "all": {
       "title": "全部任务",
       "empty": "还没有任务。到列表里添加第一条。",
-      "placeholder": "添加任务"
+      "placeholder": "快捷添加任务，回车保存"
     },
     "completed": {
       "title": "已完成",
       "empty": "还没有已完成的任务。",
-      "placeholder": "添加任务"
+      "placeholder": "快捷添加任务，回车保存"
     },
     "suggestions": "建议",
     "suggestionHint": "来自逾期、今天到期、重要与昨日未完成",
@@ -397,8 +397,8 @@
     "roleEditor": "可编辑",
     "roleViewer": "只读",
     "sharedLabel": "· 共享 · {role}",
-    "newTitleAria": "新任务标题",
-    "addPlaceholder": "添加任务，回车保存",
+    "newTitleAria": "快捷添加任务标题",
+    "addPlaceholder": "快捷添加任务，回车保存",
     "listAria": "列表任务",
     "sort": "排序",
     "tagsFilter": "标签",
@@ -444,6 +444,7 @@
     "statusTodo": "未完成",
     "back": "返回",
     "newTask": "新建任务",
+    "newTaskFull": "新建任务（完整表单）",
     "newTaskPlaceholder": "输入任务标题",
     "newTaskDesc": "一次填写完整字段；保存后可进入详情继续管理附件等。",
     "saveTask": "保存任务",

@@ -53,7 +53,7 @@ test('双端同步矩阵：新建 / 修改 / 完成 / 批量 / 拖拽 / 删除�
 
         // 新建：桌面创建 -> 移动端 <3s 可见。
         const createTitle = `双端新建 ${suffix}`
-        const input = page.getByLabel('新任务标题')
+        const input = page.getByLabel('快捷添加任务标题')
         await input.fill(createTitle)
         const createStarted = Date.now()
         await input.press('Enter')

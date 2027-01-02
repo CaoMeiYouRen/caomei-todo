@@ -55,7 +55,7 @@ test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 快速添加失
         const rawPage = await context.newPage()
         await delayNuxtAssets(rawPage)
         await rawPage.goto(`/lists/${list.id}`, { waitUntil: 'commit' })
-        const rawInput = rawPage.getByLabel('新任务标题')
+        const rawInput = rawPage.getByLabel('快捷添加任务标题')
         await rawInput.fill('未等待 hydration')
         await rawInput.press('Enter')
         await rawPage.waitForTimeout(RAW_GOTO_OBSERVATION_MS)
@@ -71,7 +71,7 @@ test('gotoHydrated 在延迟资源下等待 hydration：裸 goto 快速添加失
             return nuxtWindow.useNuxtApp?.().isHydrating === false
         })
         expect(hydrated).toBe(true)
-        const hydratedInput = hydratedPage.getByLabel('新任务标题')
+        const hydratedInput = hydratedPage.getByLabel('快捷添加任务标题')
         await hydratedInput.fill('已等待 hydration')
         await hydratedInput.press('Enter')
         await expect(hydratedPage.locator('.task-item').filter({ hasText: '已等待 hydration' })).toBeVisible()

@@ -1,6 +1,27 @@
 <template>
     <form class="add-task-row" @submit.prevent="submit">
-        <span class="add-task-row__plus" aria-hidden="true">＋</span>
+        <button
+            type="button"
+            class="add-task-row__plus"
+            :aria-label="t('tasks.newTaskFull')"
+            :title="t('tasks.newTaskFull')"
+            @click="emit('create')"
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                aria-hidden="true"
+            >
+                <path
+                    d="M12 5v14M5 12h14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                />
+            </svg>
+        </button>
         <div class="add-task-row__field">
             <div
                 v-if="tokens.length"
@@ -64,6 +85,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
     created: [task: TaskDto]
+    create: []
 }>()
 
 import { currentTimeZone } from '~~/shared/utils/dates'
@@ -209,12 +231,19 @@ defineExpose({ focus })
     display: inline-flex;
     width: 36px;
     height: 36px;
-    flex: 0 0 44px;
+    flex: 0 0 36px;
     align-items: center;
     justify-content: center;
-    color: var(--caomei-color-primary);
-    font-size: 20px;
-    line-height: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--caomei-color-primary);
+    color: var(--caomei-color-primary-foreground);
+    cursor: pointer;
+}
+
+.add-task-row__plus:hover {
+    filter: brightness(1.05);
 }
 
 .add-task-row__field {
@@ -289,10 +318,11 @@ defineExpose({ focus })
     font-size: 13px;
 }
 
-@media (width <= 767px) {
+@media (width <= 1023px) {
     .add-task-row__plus {
         width: 44px;
         height: 44px;
+        flex-basis: 44px;
     }
 
     .add-task-row__highlight {
@@ -301,6 +331,17 @@ defineExpose({ focus })
 
     .add-task-row__input {
         min-height: 44px;
+    }
+}
+
+@media (width <= 767px) {
+    .add-task-row {
+        padding-left: 8px;
+    }
+
+    /* 移动端完整新建入口由 FAB 承担，避免与行内圆形加号重复。 */
+    .add-task-row__plus {
+        display: none;
     }
 }
 </style>

@@ -149,7 +149,7 @@ test('en-US 长文案真实 Chromium 回归：关键页面亮暗 / 视口无横�
                             keyTexts.push(text)
                         }
                         if (target.name === 'list') {
-                            await expect(page.getByLabel('New task title')).toBeVisible()
+                            await expect(page.getByLabel('Quick-add task title')).toBeVisible()
                         }
                         if (target.name === 'task-detail') {
                             await expect(page.locator('.task-detail__title-input').first()).toHaveValue(`${longTaskTitle} ${suffix}`)

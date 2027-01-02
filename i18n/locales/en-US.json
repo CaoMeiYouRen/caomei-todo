@@ -202,32 +202,32 @@
     "myDay": {
       "title": "My Day",
       "empty": "Nothing planned today. Add tasks to My Day from task details.",
-      "placeholder": "Add a task to My Day"
+      "placeholder": "Quick add to My Day, Enter to save"
     },
     "important": {
       "title": "Important",
       "empty": "No important tasks yet. Star a task to mark it important.",
-      "placeholder": "Add an important task"
+      "placeholder": "Quick add an important task, Enter to save"
     },
     "planned": {
       "title": "Planned",
       "empty": "No planned tasks yet. Set a due date in task details.",
-      "placeholder": "Add a task due today"
+      "placeholder": "Quick add a task due today, Enter to save"
     },
     "assigned": {
       "title": "Assigned to me",
       "empty": "No tasks assigned to you yet. A list owner or editor can assign tasks to you.",
-      "placeholder": "Add a task"
+      "placeholder": "Quick add a task, Enter to save"
     },
     "all": {
       "title": "All tasks",
       "empty": "No tasks yet. Add your first task in a list.",
-      "placeholder": "Add a task"
+      "placeholder": "Quick add a task, Enter to save"
     },
     "completed": {
       "title": "Completed",
       "empty": "No completed tasks yet.",
-      "placeholder": "Add a task"
+      "placeholder": "Quick add a task, Enter to save"
     },
     "suggestions": "Suggestions",
     "suggestionHint": "Overdue, due today, important and unfinished from yesterday",
@@ -397,8 +397,8 @@
     "roleEditor": "Editor",
     "roleViewer": "Viewer",
     "sharedLabel": "· Shared · {role}",
-    "newTitleAria": "New task title",
-    "addPlaceholder": "Add a task, press Enter to save",
+    "newTitleAria": "Quick-add task title",
+    "addPlaceholder": "Quick add a task, press Enter to save",
     "listAria": "List tasks",
     "sort": "Sort",
     "tagsFilter": "Tags",
@@ -444,6 +444,7 @@
     "statusTodo": "Not completed",
     "back": "Back",
     "newTask": "New task",
+    "newTaskFull": "New task (full form)",
     "newTaskPlaceholder": "Enter a task title",
     "newTaskDesc": "Fill in all fields at once; after saving you can manage attachments and more in the detail view.",
     "saveTask": "Save task",

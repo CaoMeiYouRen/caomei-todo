@@ -230,7 +230,7 @@ test('200% 缩放等效窄视口（640 CSS 像素）各页面无横向溢出且�
             const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
             expect(overflow, item.path).toBeLessThanOrEqual(1)
             if (item.expectFabric) {
-                await expect(page.locator('.task-create-entry')).toBeHidden()
+                await expect(page.locator('.task-create-entry')).toHaveCount(0)
                 await expect(page.locator('.task-fab')).toBeVisible()
             }
             await page.locator('.mobile-menu-button').click()

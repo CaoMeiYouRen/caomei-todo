@@ -73,7 +73,7 @@ test('快捷键开关即时放行与拦截 N / L / M / S / 斜杠', async ({ pag
         await page.waitForLoadState('networkidle')
         await blurActiveElement(page)
         await page.keyboard.press('Alt+n')
-        await expect(page.getByLabel('新任务标题')).toBeFocused()
+        await expect(page.getByLabel('快捷添加任务标题')).toBeFocused()
     } finally {
         await resetPreferences(page)
         if (listId) {

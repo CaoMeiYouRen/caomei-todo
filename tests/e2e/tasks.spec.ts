@@ -21,7 +21,7 @@ test('任务与步骤 CRUD、完成与到期', async ({ page }) => {
         listId = list.id
 
         await gotoHydrated(page, `/lists/${listId}`)
-        const input = page.getByLabel('新任务标题')
+        const input = page.getByLabel('快捷添加任务标题')
         await input.fill('E2E 任务 A')
         await input.press('Enter')
         await expect(page.locator('.task-item')).toHaveCount(1)

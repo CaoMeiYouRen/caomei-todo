@@ -62,7 +62,7 @@ test('F6 在侧栏与主区循环，快捷键关闭后放行', async ({ page }) 
     await page.waitForLoadState('networkidle')
 
     // 输入框聚焦时仍可切换，且不会输入字符。
-    const input = page.getByLabel('新任务标题')
+    const input = page.getByLabel('快捷添加任务标题')
     await input.focus()
     await page.keyboard.press('F6')
     const stillInput = await page.evaluate(() => document.activeElement?.tagName === 'INPUT')

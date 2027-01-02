@@ -16,16 +16,6 @@
                 {{ error || actionError }}
             </p>
 
-            <div v-if="showComposer && defaultListId" class="smart-pane__create">
-                <CaomeiButton
-                    size="sm"
-                    variant="primary"
-                    @click="openCreateTask"
-                >
-                    {{ t('tasks.newTask') }}
-                </CaomeiButton>
-            </div>
-
             <AddTaskRow
                 v-if="showComposer && defaultListId"
                 ref="addRow"
@@ -33,6 +23,7 @@
                 :defaults="composerDefaults"
                 :placeholder="meta.placeholder"
                 @created="onTaskCreated"
+                @create="openCreateTask"
             />
 
             <p v-if="loading && tasks.length === 0" class="smart-pane__state">
@@ -543,18 +534,6 @@ async function onDetailDeleted(): Promise<void> {
     padding: 8px 0;
 }
 
-.smart-pane__create {
-    display: none;
-    justify-content: flex-end;
-    padding: 0 12px;
-}
-
-@media (width >= 768px) {
-    .smart-pane__create {
-        display: flex;
-    }
-}
-
 .smart-pane__state,
 .smart-pane__empty {
     margin: 0;
@@ -738,7 +717,7 @@ async function onDetailDeleted(): Promise<void> {
     border: 0;
     border-radius: 50%;
     background: var(--caomei-color-primary);
-    color: var(--caomei-color-bg);
+    color: var(--caomei-color-primary-foreground);
     box-shadow: var(--caomei-shadow-lg, 0 10px 24px rgb(0 0 0 / 0.18));
     cursor: pointer;
 }

@@ -142,7 +142,7 @@ test('快捷添加保持原行为，FAB 不聚焦快捷输入且取消不创建�
 
         await page.goto(`/lists/${listId}`)
         await page.waitForLoadState('networkidle')
-        const quickInput = page.getByLabel('新任务标题')
+        const quickInput = page.getByLabel('快捷添加任务标题')
         await quickInput.fill(quickTitle)
         await quickInput.press('Enter')
         await expect(page.locator('.task-item').filter({ hasText: quickTitle })).toBeVisible()

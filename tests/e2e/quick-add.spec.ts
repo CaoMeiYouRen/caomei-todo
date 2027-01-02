@@ -22,7 +22,7 @@ test('快速添加解析日期、标签与重要', async ({ page }) => {
         listId = list.id
 
         await gotoHydrated(page, `/lists/${listId}`)
-        const input = page.getByLabel('新任务标题')
+        const input = page.getByLabel('快捷添加任务标题')
         await input.fill(`明天下午 3 点 交周报 #${tagName} !重要`)
         await input.press('Enter')
 
@@ -70,7 +70,7 @@ test('快速添加高亮、退格取消与关闭识别', async ({ page }) => {
         listId = list.id
 
         await gotoHydrated(page, `/lists/${listId}`)
-        const input = page.getByLabel('新任务标题')
+        const input = page.getByLabel('快捷添加任务标题')
 
         await input.fill('交周报 明天')
         await expect(page.locator('.add-task-row__token--date')).toHaveText('明天')

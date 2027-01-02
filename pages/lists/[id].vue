@@ -44,16 +44,8 @@
                     <span class="list-toolbar__hint">
                         {{ dragHint }}
                     </span>
-                    <span v-if="!isViewer" class="task-create-entry">
-                        <CaomeiButton
-                            size="sm"
-                            variant="primary"
-                            @click="openCreateTask"
-                        >
-                            {{ t('tasks.newTask') }}
-                        </CaomeiButton>
-                    </span>
                     <CaomeiButton
+                        class="list-toolbar__action-start"
                         size="sm"
                         variant="ghost"
                         @click="shareOpen = true"
@@ -83,6 +75,7 @@
                     ref="addRow"
                     :list-id="list.id"
                     @created="onTaskCreated"
+                    @create="openCreateTask"
                 />
 
                 <div v-if="selectionMode" class="batch-bar">
@@ -788,14 +781,10 @@ function closeDetail(): void {
     font-size: 12px;
 }
 
-.task-create-entry {
-    display: none;
-    margin-left: auto;
-}
-
 @media (width >= 768px) {
-    .task-create-entry {
-        display: inline-flex;
+    /* 保持移除旧「新建任务」入口后工具栏右侧操作组的原有对齐。 */
+    .list-toolbar__action-start {
+        margin-left: auto;
     }
 }
 
@@ -876,7 +865,7 @@ function closeDetail(): void {
     border: 0;
     border-radius: 50%;
     background: var(--caomei-color-primary);
-    color: var(--caomei-color-bg);
+    color: var(--caomei-color-primary-foreground);
     box-shadow: var(--caomei-shadow-lg, 0 10px 24px rgb(0 0 0 / 0.18));
     cursor: pointer;
 }

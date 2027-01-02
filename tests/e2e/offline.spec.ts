@@ -29,7 +29,7 @@ test('离线打开、离线新增与完成自动同步', async ({ page, context 
         await expect(page.getByLabel('邮箱')).toHaveCount(0)
         await expect(page.locator('.task-item').filter({ hasText: '在线任务 A' })).toBeVisible()
 
-        const input = page.getByLabel('新任务标题')
+        const input = page.getByLabel('快捷添加任务标题')
         await input.fill('离线任务 B')
         await input.press('Enter')
         await expect(page.locator('.task-item').filter({ hasText: '离线任务 B' })).toBeVisible()
