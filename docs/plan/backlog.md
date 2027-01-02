@@ -1,6 +1,6 @@
 # Backlog
 
-> 版本：v1.36 │ 日期：2027-01-02
+> 版本：v1.37 │ 日期：2027-01-02
 > 只承载**尚未获得启动授权**的候选；准入、双轴与上收规则见 [规划规范](../standards/planning.md)。已进入当前阶段的条目不在本文件复写。
 
 ## 短期候选
@@ -35,6 +35,7 @@
 > M7 已于 2026-12-19 收口归档（16 / 16）；2 项遗留 B42 / B43 已上收至 [M8 归档](./archive/todo-archive-phases-m8.md) 的 M8.1 并于 2026-12-20 外部闭环（Docker 发布成功、CodeQL 复扫关闭）；未完环境类验收见 B03 / B18 / B19 / B25 / B27（2026-12-31 延后，K4），见 [M7 验收](../audits/2026-12-19-m7-acceptance.md)。
 > B14 已于 2026-12-12 完成 caomei-ui 1.7.0 升级；完整视觉基线 5/5 通过，见 [审计摘要](../audits/2026-12-12-ui-caomei-ui-1.7.md)。
 > 2026-12-26 已完成 caomei-ui 1.9.1 升级（无应用层代码适配，完整视觉基线 5/5 通过），见 [审计摘要](../audits/2026-12-26-ui-caomei-ui-1.9.1.md)；B10 全屏 Dialog 仍留本表，需要时复用 `Dialog maximizable`。
+> 2027-01-02 已完成 caomei-ui 1.9.2 升级（无应用层代码适配，完整视觉基线 5/5 通过），见 [审计摘要](../audits/2027-01-02-ui-caomei-ui-1.9.2.md)；B10 全屏 Dialog 仍留本表，需要时复用 `Dialog maximizable`。
 > B01 / B20 / B32–B35 已上收至 M7 并随 [M7 归档](./archive/todo-archive-phases-m7.md) 归档，不在本文件复写。
 > B12（MCP server）已随 M3 归档，正文见 [M3 归档](./archive/todo-archive-phases-m3.md)。
 > B28 / B29 / B30 / B31 已随 M6 收口，正文见 [M6 归档](./archive/todo-archive-phases-m6.md)。

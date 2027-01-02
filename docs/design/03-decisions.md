@@ -1,6 +1,6 @@
 # caomei-todo 决策记录
 
-> 版本：v3.6 │ 日期：2026-12-29 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
+> 版本：v3.7 │ 日期：2027-01-02 │ 关联：[立项文件](00-charter.md) · [技术架构](02-architecture.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md) · [E1 复评结论](14-e1-review.md)
 > 规则：任何偏离架构文档的实现，先在这里补一条 ADR，再改代码。ADR 不删除；被推翻时标记"已废弃"并指向新条目。
 
 ## 1. 决策索引
@@ -368,6 +368,7 @@
 | 37 | 架构 §5.7 要求 ID 统一 `varchar(36)`、不使用部分索引、自增交给 TypeORM | 现有迁移使用 `text` 主键与短文本列；`idx_tasks_source_uid` 为部分索引；`change_log.seq` 使用 `AUTOINCREMENT`；布尔列以 `integer` 0/1 存储并配合 `= 1/0` | M7.4.1 审计登记为 Postgres / MySQL 适配阻断；见 [多库可移植性审计](../audits/2026-12-19-arch-multi-db.md) | 高 |
 | 38 | caomei-ui 1.7.0 需手动 `zIndex` 修复抽屉内弹窗层级、字段焦点需覆盖 token | **1.8.0**（npm 实测，2026-12-19 发布）：`Dialog` / `Drawer` 默认按打开顺序自动分层，锚定浮层从触发层派生，`Toast` / `Image` 置顶；文本控件默认中性焦点（文本色边框 + 12% 中性微光） | 依赖面收敛为 `^1.8.0`；移除 5 处 `:z-index="1003"` 与字段焦点 token 覆盖；完整视觉基线复核并重采 `InputNumber` 步进宽度变化的 10 张 reminder-card 基线；见 [UI 审计](../audits/2026-12-19-ui-caomei-ui-1.8.md) | 高 |
 | 39 | caomei-ui 最新版为 1.8.0；全屏 Dialog 仍由使用方实现；MultiSelect 宽度需双变量覆盖 | **1.9.1**（npm 实测，2026-12-26 发布）：1.9.0 新增 Dialog `maximizable`、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标，并修复 MultiSelect 宽度上限派生；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示；无破坏性 API；Node engines 收紧为 `^22.13.0 \|\| >=24` | 依赖面收敛为 `^1.9.1`；复核后无应用层代码适配：`--caomei-select-max-width` 覆盖保留且本仓无多选双变量写法，无全屏 Dialog / FormItem / DataTable / Rating / MultiSelect 用法；`engines.node` 与 README / 部署文档对齐；视觉基线 5/5 通过且无需重采；见 [UI 审计](../audits/2026-12-26-ui-caomei-ui-1.9.1.md) | 高 |
+| 40 | caomei-ui 最新版为 1.9.1；FormItem 标签聚焦与移动端窄屏边界待上游修复 | **1.9.2**（npm 实测，2027-01-02 发布）：FormItem 标签点击跳过隐藏控件聚焦可见控件；`SelectButton` ≤768 档超长标签段内折行、`Slider` 极窄容器轨道最小宽收敛；无公共 props / events / slots / CSS 变量 / 类名变更、无 BREAKING；运行时 `reka-ui` 2.13.1、`@tanstack/vue-table` 9.3.8；downstream-compat 6/6 success | 依赖面收敛为 `^1.9.2`；本仓未使用 FormItem / SelectButton / Slider，复核无应用层适配；`minimumReleaseAgeExclude` 窗口更新为 `caomei-ui@1.9.2`；视觉基线 5/5 通过且无需重采；见 [UI 审计](../audits/2027-01-02-ui-caomei-ui-1.9.2.md) | 高 |
 
 ## 4. 参考实现与许可
 
@@ -427,3 +428,4 @@
 | 2026-12-19 | v3.4 | caomei-ui 升级到 1.8.0；移除手动弹窗层级补丁与字段焦点覆盖，采用默认浮层堆栈与中性焦点；完整视觉基线复核并重采 InputNumber 变更 |
 | 2026-12-26 | v3.5 | caomei-ui 升级到 1.9.1；新增事实修正 #39（Dialog `maximizable`、`required`、`--caomei-z-global`、DataTable `tableStyle`、MultiSelect 宽度修复、Node engines 收紧）；复核无应用层适配，视觉基线 5/5 通过 |
 | 2026-12-29 | v3.6 | 新增 ADR-039：维护者 CLI 用户清理两阶段（软删除 → 备份 / 确认的匿名化或物理清理）；同步 e2e hydration 迁移范围 |
+| 2027-01-02 | v3.7 | caomei-ui 升级到 1.9.2；新增事实修正 #40（FormItem 标签点击聚焦可见控件、SelectButton / Slider 窄屏边界修复、reka-ui / vue-table 传递更新、无 BREAKING）；复核无应用层适配，视觉基线 5/5 通过 |

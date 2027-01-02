@@ -1,6 +1,6 @@
 # caomei-todo 技术架构
 
-> 版本：v1.17 │ 日期：2026-12-29 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
+> 版本：v1.18 │ 日期：2027-01-02 │ 关联：[立项文件](00-charter.md) · [需求与验收](01-requirements.md) · [决策记录](03-decisions.md) · [迁移调研](05-migration-microsoft-todo.md) · [caomei-ui 评估](06-caomei-ui-reevaluation.md) · [To Do 对标](07-microsoft-todo-parity.md) · [UI 设计审计](08-ui-design-audit.md)
 > 本文描述"准备怎么实现"。任何偏离本文的实现，先补 ADR，再改本文。
 
 ## 1. 架构原则
@@ -49,7 +49,7 @@
 | 层 | 选型 | 说明 |
 | --- | --- | --- |
 | 前端框架 | Nuxt 4 + Vue 3 + TypeScript（strict） | 与现有项目一致 |
-| 组件库 | caomei-ui `^1.9.1`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.9.0 继承 1.8.0 的默认浮层堆栈、中性焦点与移动组件能力，新增 Dialog `maximizable`、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标并修复 MultiSelect 宽度上限；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示，见 [评估](06-caomei-ui-reevaluation.md) |
+| 组件库 | caomei-ui `^1.9.2`（`caomei-ui/nuxt`） | 不再引入 PrimeVue；1.9.0 继承 1.8.0 的默认浮层堆栈、中性焦点与移动组件能力，新增 Dialog `maximizable`、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标并修复 MultiSelect 宽度上限；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示；1.9.2 修复 FormItem 标签点击聚焦可见控件与移动端窄屏边界（SelectButton / Slider），无公共 API 变更，见 [评估](06-caomei-ui-reevaluation.md) |
 | 样式 | SCSS + BEM，CSS 变量；caomei-ui token | 不使用 Tailwind / UnoCSS；列表主题用列表级变量，不改全局语义色 |
 | 状态 | Pinia | 视图状态；持久数据以 IndexedDB 为准 |
 | PWA | `@vite-pwa/nuxt` | manifest `display: standalone` |
@@ -848,6 +848,8 @@ packages/
 > 2026-12-19 已升级到 1.8.0：`Dialog` / `Drawer` / `ConfirmDialog` 默认按打开顺序自动分层，锚定浮层从所属层派生、`Toast` / `Image` 置顶；文本控件默认中性焦点；`InputNumber` 步进按钮宽度动态收缩；`Picker` 默认可见行数改为有界自动（3–7 行）。本项目移除 5 处手动 `z-index` 补丁与字段焦点 token 覆盖，采用默认浮层堆栈与中性焦点，其余能力待评估。
 >
 > 2026-12-26 已升级到 1.9.1：1.9.0 新增 Dialog 最大化 / 还原、Select / AutoComplete `required`、`--caomei-z-global`、DataTable `tableStyle`、Rating 半星 24px 目标并修复 MultiSelect 宽度上限；1.9.1 修复 DataTable 分页回写与 reduced-motion 加载指示；无破坏性 API。本项目无应用层代码适配，视觉基线 5/5 无变化；见 [UI 审计](../audits/2026-12-26-ui-caomei-ui-1.9.1.md)。
+>
+> 2027-01-02 已升级到 1.9.2：FormItem 标签点击跳过隐藏控件聚焦可见控件；`SelectButton` 在 ≤768 档超长标签段内折行、`Slider` 在极窄容器轨道最小宽收敛，消除窄屏横向溢出；无公共 props / events / slots / CSS 变量 / 类名变更、无 BREAKING。本项目无应用层代码适配（未使用 FormItem / SelectButton / Slider），视觉基线 5/5 无变化；见 [UI 审计](../audits/2027-01-02-ui-caomei-ui-1.9.2.md)。
 
 | 需求 | 1.6.0 现状 | 本项目处置 |
 | --- | --- | --- |
