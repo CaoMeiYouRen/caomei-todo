@@ -12,6 +12,7 @@
 - 遗留与未授权候选：K5-A / K5-B、K6-DB（B47）、K7（B39 / B40 关系评估）、K4 延后项（B03 / B18 / B19 / B25 / B27）与 B08–B10 / B16 / B23 等继续留 [Backlog](./backlog.md) 或后续评估，未授权不启动；K1.3 残余（`target` 旧邮箱输出、同 owner 重复背景 key 计数偏差）与 UI 审计 deferred 项（UI-W01 / UI-S02 / UI-S04、测试投递标题本地化）留后续评估。
 - 2026-12-29 用户明确授权追加的两项临时待办已完成（不占阶段编号），记录见 [K1.3 清理安全摘要](../audits/2026-12-29-security-user-maintenance-cleanup.md) 与 [E2E hydration 清单](../standards/e2e-known-skips.md#5-ssr-hydration-与交互时机)。
 - 2026-12-31 用户授权追加四项界面 / 体验修补（不占阶段编号、不重开已归档阶段；侧栏双高亮、图标与对齐统一、桌面完整新建任务入口、完成任务提示音）已完成，提交 `2dcc6bf` / `e8bc0a1` / `b652f60` / `53faa29`，UI 审计见 [UI 审计摘要](../audits/2026-12-31-ui-sidebar-create-sound.md)。
+- 2027-01-03 用户授权追加新建任务入口 UI 优化已完成（不占阶段编号、不重开已归档阶段；移除列表 / 智能清单顶部红色「新建任务」文字按钮，桌面端改为添加入口行内圆形加号、移动端保留 FAB 进入完整创建页，快捷添加输入与完整表单明确区分），UI 审计见 [UI 审计摘要](../audits/2027-01-03-ui-task-create-entry.md)。
 - B13 / B36 / B37 / B38 随 M10 闭环，B26 随 M11 闭环，不再留 Backlog；M9 及之前阶段已归档，见 [待办归档](./todo-archive.md)。
 - 阶段索引见 [阶段路线图索引](./roadmap.md)。
 

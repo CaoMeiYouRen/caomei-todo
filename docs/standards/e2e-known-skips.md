@@ -62,7 +62,7 @@
   2. 首个动作依赖客户端事件监听 / `onMounted` 状态（例如点击、回车、快捷键、下拉、日历切换）；
   3. 没有同步屏障（`waitForLoadState('networkidle')`、已有可见元素阻塞断言等）保证监听已挂载。
 - **当前迁移清单（K2.2 + 2026-12-29 追加迁移）**：
-  - `tests/e2e/tasks.spec.ts`：列表页加载后立即在“新任务标题”输入并回车；移动分支仅做可见断言，保留普通 `goto`。
+  - `tests/e2e/tasks.spec.ts`：列表页加载后立即在“快捷添加任务标题”输入并回车；移动分支仅做可见断言，保留普通 `goto`。
   - `tests/e2e/quick-add.spec.ts`：列表页首次输入 / 高亮退格、刷新后输入；刷新分支保留显式 `waitForHydration`。
   - `tests/e2e/calendar.spec.ts`：日历事件点击 / 键盘跳转、首次切月视图；偏好测试的首次交互在 `reload()` 后，保留普通 `goto` + reload 后 `waitForHydration`。
   - `tests/e2e/recurrence.spec.ts`：列表页加载后立即打开任务详情。
